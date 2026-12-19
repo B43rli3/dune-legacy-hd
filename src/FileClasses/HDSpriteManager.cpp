@@ -60,6 +60,7 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
         info.muzzleSpread  = ini.getFloatValue("Sprite", "MuzzleSpread", info.muzzleSpread);
         info.mask       = ini.getStringValue("Sprite", "Mask", "");
         info.accent     = ini.getStringValue("Sprite", "Accent", "");
+        info.emissive   = ini.getStringValue("Sprite", "Emissive", "");
 
         HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
         HDImage mask;
@@ -72,7 +73,12 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
             accent = HDSpriteUtil::decodePNG(readWholeFile(dir + info.accent));
         }
 
-        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale), accent);
+        HDImage emissive;
+        if(!info.emissive.empty()) {
+            emissive = HDSpriteUtil::decodePNG(readWholeFile(dir + info.emissive));
+        }
+
+        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale), accent, emissive);
         SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {
