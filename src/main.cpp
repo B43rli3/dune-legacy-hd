@@ -59,6 +59,7 @@
 #include <CursorManager.h>
 #include <Game.h>
 #include <HDUI.h>
+#include <LightPass.h>
 #include <GameInitSettings.h>
 #include <sand.h>
 
@@ -223,11 +224,16 @@ void setVideoMode(SDL_DisplayID displayIndex)
         if(settings.video.height < 480) settings.video.height = 480;
     }
 
-    // Prefer Direct3D on Windows, let SDL choose best renderer on other platforms
+    // The "gpu" renderer (Direct3D 12 or Vulkan on Windows, Metal on the Mac) is the only one that runs our shaders.
+    // SDL tries the list from left to right; the environment variable SDL_RENDER_DRIVER overrides it.
+    const bool shadersWanted = settings.video.hdEffects && ((settings.video.lightQuality < 0) || (settings.video.lightQuality > static_cast<int>(LightQuality::Low)));
 #ifdef _WIN32
-    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, shadersWanted ? "gpu,direct3d11" : "direct3d11");
+#elif defined(__APPLE__)
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, shadersWanted ? "gpu,metal" : "");
 #else
-    // On non-Windows platforms, let SDL choose the best renderer
+    // let SDL choose the best renderer
+    static_cast<void>(shadersWanted);
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
 #endif
     // the window size is in points (SDL_WINDOW_HIGH_PIXEL_DENSITY gives the full pixels for drawing)
@@ -251,6 +257,7 @@ void setVideoMode(SDL_DisplayID displayIndex)
         fprintf(stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
+    SDL_Log("Renderer: %s", SDL_GetRendererName(renderer));
     // SDL2 scaled textures with nearest neighbour unless told otherwise; SDL3 defaults to linear
     SDL_SetDefaultTextureScaleMode(renderer, SDL_SCALEMODE_NEAREST);
     
@@ -541,6 +548,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "HD Graphics = true          # Classic/HD switch (F8 in game): false = original graphics everywhere\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
                                 "HD Effects = true           # Particles, light and smoke on explosions and rockets\n"
+                                "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"
@@ -875,6 +883,7 @@ int main(int argc, char *argv[]) {
             settings.video.hdGraphics = myINIFile.getBoolValue("Video","HD Graphics",true);
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
             settings.video.hdEffects = myINIFile.getBoolValue("Video","HD Effects",true);
+            settings.video.lightQuality = static_cast<int>(LightPass::qualityFromName(myINIFile.getStringValue("Video","Light Quality","auto")));
             settings.video.hdTerrain = myINIFile.getBoolValue("Video","HD Terrain",true);
             settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");

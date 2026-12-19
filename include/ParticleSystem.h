@@ -19,6 +19,7 @@
 #define PARTICLESYSTEM_H
 
 #include <DataTypes.h>
+#include <LightPass.h>
 #include <misc/SDL2pp.h>
 
 #include <SDL3/SDL.h>
@@ -133,6 +134,8 @@ private:
     void addDust(float x, float y, float scale, int count, Uint32 cycle);
 
     bool createTexture();
+    bool prepareLight();
+    void addToPicture(const Particle& particle, float age, float originX, float originY, float zoom);
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
@@ -146,6 +149,7 @@ private:
 
     sdl2::texture_ptr       texture;
     bool                    textureFailed = false;
+    LightPass               lightPass;      ///< lights the world; without it lights are drawn as glowing dots
     std::vector<SDL_Vertex> smokeQuads;
     std::vector<SDL_Vertex> glowQuads;
     std::vector<int>        indices;
