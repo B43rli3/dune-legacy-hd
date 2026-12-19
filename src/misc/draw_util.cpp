@@ -185,7 +185,7 @@ namespace {
     };
     std::array<HouseRamp, 2> houseRamps = { {
         { PALCOLOR_FREMEN,    { 212, 170,  90, 255 }, {}, false },
-        { PALCOLOR_MERCENARY, { 240, 120,   0, 255 }, {}, false },
+        { PALCOLOR_MERCENARY, {  20, 190, 200, 255 }, {}, false },
     } };
 }
 

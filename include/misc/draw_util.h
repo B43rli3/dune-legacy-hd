@@ -84,7 +84,7 @@ inline void renderFillRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer);
 
 /**
-    House colors of the HD remake (2026-12-19): Fremen sand, Mercenaries orange. The original IBM.PAL
+    House colors of the HD remake (2026-12-19): Fremen sand, Mercenaries turquoise. The original IBM.PAL
     has Fremen orange (192-198) and Mercenaries gold (224-230), and the same palette entries are used by
     UI graphics (e.g. the gold rope border), so the global palette stays as it is. Instead, house colored
     graphics and house color lookups use recolored ramps (same brightness steps).
