@@ -253,13 +253,39 @@ SDL_Rect scaleToScreenTexture(const SDL_Rect& rect) {
 
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer) {
     assert(renderer == ::renderer);
-    SDL_Rect rendererSize = getRendererSize();
-    if(SDL_Texture* pTarget = SDL_GetRenderTarget(renderer)) {
-        // render target textures (screenTexture on 4K/Retina) can be larger than the logical screen
+    // Read the whole target in physical pixels (screenTexture on 4K/Retina, or a HiDPI window).
+    // Render scale and logical size are switched off while reading: with them, SDL (and sdl2-compat
+    // on macOS) interpret the rect in scaled coordinates and read past the end of the buffer.
+    SDL_Rect rendererSize = { 0, 0, 0, 0 };
+    SDL_Texture* pTarget = SDL_GetRenderTarget(renderer);
+    if(pTarget != nullptr) {
         SDL_QueryTexture(pTarget, nullptr, nullptr, &rendererSize.w, &rendererSize.h);
+    } else {
+        SDL_GetRendererOutputSize(renderer, &rendererSize.w, &rendererSize.h);
     }
+
+    float oldScaleX = 1.0f;
+    float oldScaleY = 1.0f;
+    int oldLogicalW = 0;
+    int oldLogicalH = 0;
+    SDL_RenderGetScale(renderer, &oldScaleX, &oldScaleY);
+    SDL_RenderGetLogicalSize(renderer, &oldLogicalW, &oldLogicalH);
+    if(pTarget == nullptr && oldLogicalW > 0) {
+        SDL_RenderSetLogicalSize(renderer, 0, 0);
+    }
+    SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+    SDL_RenderSetViewport(renderer, nullptr);
+
     sdl2::surface_ptr pScreen{ SDL_CreateRGBSurface(0, rendererSize.w, rendererSize.h, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
-    if((pScreen == nullptr) || (SDL_RenderReadPixels(renderer, nullptr, SCREEN_FORMAT, pScreen->pixels, pScreen->pitch) != 0)) {
+    const bool bOK = (pScreen != nullptr) && (SDL_RenderReadPixels(renderer, &rendererSize, SCREEN_FORMAT, pScreen->pixels, pScreen->pitch) == 0);
+
+    if(pTarget == nullptr && oldLogicalW > 0) {
+        SDL_RenderSetLogicalSize(renderer, oldLogicalW, oldLogicalH);
+    } else {
+        SDL_RenderSetScale(renderer, oldScaleX, oldScaleY);
+    }
+
+    if(!bOK) {
         SDL_Log("Warning: renderReadSurface() failed: %s", SDL_GetError());
         return nullptr;
     }

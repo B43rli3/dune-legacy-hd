@@ -134,6 +134,21 @@ int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) 
     }
 }
 
+/**
+    Display modes are in pixels, but with SDL_WINDOW_ALLOW_HIGHDPI a window size is in points
+    (macOS Retina: 3456x2234 pixels = 1728x1117 points). Keep the window inside the display.
+*/
+static void clampWindowSizeToDisplay(int displayIndex, int& w, int& h) {
+    SDL_Rect bounds;
+    if(SDL_GetDisplayBounds(displayIndex, &bounds) == 0 && bounds.w > 0 && bounds.h > 0) {
+        if(w > bounds.w || h > bounds.h) {
+            const float f = std::min(static_cast<float>(bounds.w) / w, static_cast<float>(bounds.h) / h);
+            w = std::max(1, static_cast<int>(w * f));
+            h = std::max(1, static_cast<int>(h * f));
+        }
+    }
+}
+
 void setVideoMode(int displayIndex)
 {
     // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
@@ -186,9 +201,13 @@ void setVideoMode(int displayIndex)
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");  // Use nearest-neighbor scaling for pixel-perfect look
     SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");       // Enable render batching for performance
 
+    int windowW = settings.video.physicalWidth;
+    int windowH = settings.video.physicalHeight;
+    clampWindowSizeToDisplay(displayIndex, windowW, windowH);
+
     window = SDL_CreateWindow("Dune Legacy",
                               SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex),
-                              settings.video.physicalWidth, settings.video.physicalHeight,
+                              windowW, windowH,
                               videoFlags);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -233,7 +252,10 @@ void toogleFullscreen()
         SDL_Log("Switching to windowed mode.");
         SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
 
-        SDL_SetWindowSize(window, settings.video.physicalWidth, settings.video.physicalHeight);
+        int windowW = settings.video.physicalWidth;
+        int windowH = settings.video.physicalHeight;
+        clampWindowSizeToDisplay(std::max(0, SDL_GetWindowDisplayIndex(window)), windowW, windowH);
+        SDL_SetWindowSize(window, windowW, windowH);
         SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
     } else {
         // switch to fullscreen mode
