@@ -168,6 +168,36 @@ void ParticleSystem::addPuff(float x, float y, float size0, float size1, SDL_Col
     add(p);
 }
 
+void ParticleSystem::addVehicleDust(Uint32 seed, float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+    constexpr Uint32 INTERVAL = 3;      // game cycles between two puffs
+    if(!isEnabled() || ((cycle + seed) % INTERVAL != 0) || (currentGameMap == nullptr)) {
+        return;
+    }
+    const float speed = std::sqrt(dx*dx + dy*dy);
+    if(speed <= 0.0f) {
+        return;
+    }
+    dx /= speed;
+    dy /= speed;
+
+    // at the rear, alternating behind the left and the right track
+    const float side = (((cycle + seed) / INTERVAL) % 2 == 0) ? 11.0f : -11.0f;
+    x += (-26.0f * dx - side * dy) * scale;
+    y += (-26.0f * dy + side * dx) * scale;
+
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    if(!currentGameMap->tileExists(tileX, tileY)) {
+        return;
+    }
+    const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+    if(!pTile->isSand() && !pTile->isDunes() && !pTile->isSpice()) {
+        return;
+    }
+    const SDL_Color color = pTile->isSpice() ? SDL_Color{ 222, 152, 98, 255 } : SDL_Color{ 246, 222, 180, 255 };
+    addPuff(x, y, 13.0f * scale, random(34.0f, 50.0f) * scale, color, 0.6f, 0.10f, cycle, static_cast<Uint32>(random(55.0f, 90.0f)));
+}
+
 void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cycle) {
     const int tileX = static_cast<int>(std::floor(x / TILESIZE));
     const int tileY = static_cast<int>(std::floor(y / TILESIZE));

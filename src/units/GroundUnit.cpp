@@ -246,6 +246,24 @@ void GroundUnit::move() {
     }
 
     UnitBase::move();
+
+    // only drawn, the simulation does not know about it
+    if(moving && !justStoppedMoving && !isInfantry() && (itemID != Unit_Sandworm) && isVisible(pLocalHouse->getTeamID())
+       && !currentGameMap->getTile(location)->isFoggedByTeam(pLocalHouse->getTeamID())) {
+        float scale = 1.0f;
+        switch(itemID) {
+            case Unit_Trike:
+            case Unit_RaiderTrike:
+            case Unit_Quad:         scale = 0.75f;  break;
+            case Unit_SiegeTank:
+            case Unit_Harvester:
+            case Unit_MCV:          scale = 1.3f;   break;
+            case Unit_Devastator:   scale = 1.6f;   break;
+            default:                                break;
+        }
+        currentGame->getParticleSystem().addVehicleDust(getObjectID(), realX.toFloat(), realY.toFloat(), xSpeed.toFloat(), ySpeed.toFloat(),
+                                                        scale, currentGame->getGameCycleCount());
+    }
 }
 
 void GroundUnit::navigate() {
