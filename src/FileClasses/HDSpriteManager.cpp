@@ -78,6 +78,8 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
         info.muzzleForward = ini.getFloatValue("Sprite", "MuzzleForward", info.muzzleForward);
         info.muzzleHeight  = ini.getFloatValue("Sprite", "MuzzleHeight", info.muzzleHeight);
         info.muzzleSpread  = ini.getFloatValue("Sprite", "MuzzleSpread", info.muzzleSpread);
+        info.cannonForward = ini.getFloatValue("Sprite", "MuzzleCannonForward", info.cannonForward);
+        info.cannonHeight  = ini.getFloatValue("Sprite", "MuzzleCannonHeight", info.cannonHeight);
         info.classicFrames = HDSpriteUtil::parseClassicFrames(ini.getStringValue("Sprite", "ClassicFrames", ""), info.frames);
         info.mask       = ini.getStringValue("Sprite", "Mask", "");
         info.accent     = ini.getStringValue("Sprite", "Accent", "");

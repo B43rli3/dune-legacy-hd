@@ -27,6 +27,9 @@
 
 #include <players/HumanPlayer.h>
 
+#include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
+
 #include <cmath>
 
 namespace {
@@ -234,16 +237,70 @@ void TurretBase::turnRight() {
     curAnimFrame = firstAnimFrame = lastAnimFrame = ((10-drawnAngle) % 8) + 2;
 }
 
+const HDSprite* TurretBase::getHDGunSprite() const {
+    return pGFXManager->getHDSprite((itemID == Structure_RocketTurret) ? "RocketTurret_Gun" : "GunTurret_Gun");
+}
+
+const HDSprite* TurretBase::getHDStructureSprite() const {
+    if(getConstructionSiteFrame() >= 0) {
+        if(const HDSprite* pSite = getHDConstructionSite()) {
+            return pSite;
+        }
+    }
+    return (getHDGunSprite() != nullptr) ? pGFXManager->getHDSprite((itemID == Structure_RocketTurret) ? "RocketTurret_Base" : "GunTurret_Base") : nullptr;
+}
+
+float TurretBase::getHDGunAngle() const {
+    if(fogged) {
+        return static_cast<float>((12 - lastVisibleFrame) % NUM_ANGLES);     // reverse of the classic frame, see turnLeft()
+    }
+    const float simulationAngle = angle.toFloat();
+    if(!shotFired || (currentGame->getGameCycleCount() - shotCycle > static_cast<Uint32>(getWeaponReloadTime() + MILLI2CYCLES(1000)))) {
+        return simulationAngle;
+    }
+    // further away the turret has turned to something else
+    const float difference = std::abs(std::remainder(shotAngle - simulationAngle, static_cast<float>(NUM_ANGLES)));
+    return (difference <= 1.0f) ? shotAngle : simulationAngle;
+}
+
+float TurretBase::getDrawnDirection() const {
+    const HDSprite* pGun = getHDGunSprite();
+    if(pGun == nullptr) {
+        return static_cast<float>(drawnAngle) * 6.2831853f / NUM_ANGLES;
+    }
+    const int directions = pGun->getInfo().directions;
+    return static_cast<float>(HDSpriteUtil::directionForAngle(getHDGunAngle(), directions)) * 6.2831853f / static_cast<float>(directions);
+}
+
+void TurretBase::drawHDTop(int screenX, int screenY, int tilePixels) const {
+    if(const HDSprite* pGun = getHDGunSprite()) {
+        pGun->draw(renderer, getHDGunAngle(), screenX, screenY, tilePixels, getOwner()->getHouseID());
+    }
+}
+
 SDL_FPoint TurretBase::getMuzzleOffset() const {
+    if(const HDSprite* pGun = getHDGunSprite()) {
+        const HDSpriteInfo& info = pGun->getInfo();
+        if(info.muzzleForward > 0.0f) {
+            // at close range the rocket turret shoots shells out of its cannon
+            const bool bCannon = (bulletType == Bullet_TurretRocket) && (shotBulletID == Bullet_ShellTurret) && (info.cannonForward > 0.0f);
+            const SDL_FPoint muzzle = bCannon ? HDSpriteUtil::cannonOffset(info, getHDGunAngle())
+                                              : HDSpriteUtil::muzzleOffset(info, getHDGunAngle(), shotBarrel);
+            return { muzzle.x * TILESIZE, muzzle.y * TILESIZE };
+        }
+    }
+
     constexpr float BARREL_LENGTH = 0.42f * TILESIZE;       // the classic barrels end just inside the tile
-    const float direction = static_cast<float>(drawnAngle) * 6.2831853f / NUM_ANGLES;
+    const float direction = getDrawnDirection();
     return { BARREL_LENGTH * std::cos(direction), -BARREL_LENGTH * std::sin(direction) };
 }
 
-void TurretBase::showShot(Bullet* pBullet) {
+void TurretBase::showShot(Bullet* pBullet, const Coord& target) {
     shotFired = true;
     shotCycle = currentGame->getGameCycleCount();
     shotBulletID = pBullet->getBulletID();
+    shotBarrel = -shotBarrel;
+    shotAngle = destinationAngleRad(getCenterPoint(), target).toFloat() * static_cast<float>(NUM_ANGLES) / 6.2831853f;
     if(ParticleSystem::isEnabled()) {
         const SDL_FPoint muzzle = getMuzzleOffset();
         const Coord center = getCenterPoint();
@@ -258,7 +315,7 @@ void TurretBase::blitToScreen() {
         const SDL_FPoint muzzle = getMuzzleOffset();
         const Coord center = getCenterPoint();
         currentGame->getParticleSystem().showMuzzleFlash(shotBulletID, center.x + muzzle.x, center.y + muzzle.y,
-                                                         static_cast<float>(drawnAngle) * 6.2831853f / NUM_ANGLES, shotCycle,
+                                                         getDrawnDirection(), shotCycle,
                                                          currentGame->getGameCycleCount());
     }
 }
@@ -273,7 +330,7 @@ void TurretBase::attack() {
                                                currentGame->objectData.data[itemID][originalHouseID].weapondamage,
                                                pObject->isAFlyingUnit(),
                                                pObject) );
-        showShot(bulletList.back());
+        showShot(bulletList.back(), targetCenterPoint);
 
         currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
         soundPlayer->playSoundAt(attackSound, location);

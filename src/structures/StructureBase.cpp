@@ -167,11 +167,14 @@ const HDSprite* StructureBase::getHDStructureSprite() const {
         }
     }
 
-    // the frame of a wall or turret selects its shape or direction, not an animation step
-    if((graphicID < 0) || (itemID == Structure_Wall) || (itemID == Structure_GunTurret) || (itemID == Structure_RocketTurret)) {
+    if(graphicID < 0) {
         return nullptr;
     }
     return pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID));
+}
+
+int StructureBase::getHDFrame(const HDSpriteInfo& info, int classicFrame) const {
+    return HDSpriteUtil::structureFrame(info, classicFrame);
 }
 
 void StructureBase::blitToScreen() {
@@ -179,22 +182,26 @@ void StructureBase::blitToScreen() {
 
     const HDSprite* pHDSprite = getHDStructureSprite();
     int hdFrame = 0;
+    bool bFinished = false;
     if(pHDSprite != nullptr) {
         const int siteFrame = getConstructionSiteFrame();
         if((siteFrame >= 0) && (pHDSprite == getHDConstructionSite())) {
             hdFrame = siteFrame;
-        } else if(index >= 2) {
-            hdFrame = HDSpriteUtil::structureFrame(pHDSprite->getInfo(), index);
+        } else if((index >= 2) || (itemID == Structure_Wall)) {
+            hdFrame = getHDFrame(pHDSprite->getInfo(), index);
+            bFinished = true;
         } else {
             pHDSprite = nullptr;    // no HD construction site: show the classic one, HD packs start with frame 2
         }
     }
     if(pHDSprite != nullptr) {
         const int tilePixels = world2zoomedWorld(TILESIZE);
-        pHDSprite->draw(renderer, 0.0f,
-                        screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2,
-                        screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2,
-                        tilePixels, getOwner()->getHouseID(), hdFrame);
+        const int centerX = screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2;
+        const int centerY = screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2;
+        pHDSprite->draw(renderer, 0.0f, centerX, centerY, tilePixels, getOwner()->getHouseID(), hdFrame);
+        if(bFinished) {
+            drawHDTop(centerX, centerY, tilePixels);
+        }
     } else {
         int indexX = index % numImagesX;
         int indexY = index / numImagesX;

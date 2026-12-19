@@ -56,6 +56,9 @@ public:
     inline void setLocation(const Coord& location) { setLocation(location.x, location.y); }
     void setLocation(int xPos, int yPos) override;
 
+protected:
+    int getHDFrame(const HDSpriteInfo& info, int classicFrame) const override;
+
 private:
     inline void setWallTile(int newTile) {
         curAnimFrame = firstAnimFrame = lastAnimFrame = newTile;

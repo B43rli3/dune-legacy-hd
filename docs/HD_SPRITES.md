@@ -71,6 +71,12 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   needs `ClassicFrames`: the HD frames for classic frame 2, 3, 4, ... (the last entry counts for all later ones).
   The refinery uses classic 2-3 when idle, 2-7 while it waits for a harvester and 8-9 with a harvester in the dock,
   so a pack with an empty and a full dock has `Frames = 2` and `ClassicFrames = 0,0,0,0,0,0,1,1`.
+- Turrets have two packs, like tanks: `GunTurret_Base` and `RocketTurret_Base` (one picture) and `GunTurret_Gun` and
+  `RocketTurret_Gun` (16 directions, pivot in the middle). Both must exist, otherwise the classic turret is drawn. At close
+  range the rocket turret shoots shells out of a cannon between the rockets: `MuzzleCannonForward`, `MuzzleCannonHeight`.
+- `Wall` has 12 frames in the classic order: alone, left-right, up-right, up-down, down-right, up-down-right, up-left,
+  up-left-right, down-left, up-down-left, down-left-right, all four. Broken ends show the same shape without damage.
+  Test map for both: `tests/maps/hd_walls_test.ini`.
 - `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
   except walls: frame 0, then frame 1, then the structure, about 4 seconds in all. The classic graphics blink instead.
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left

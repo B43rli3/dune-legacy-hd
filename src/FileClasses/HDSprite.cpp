@@ -18,6 +18,8 @@
 #include <misc/SDL3Compat.h>
 #include <FileClasses/HDSprite.h>
 
+#include <structures/Wall.h>
+
 #include <FileClasses/lodepng.h>
 
 #include <algorithm>
@@ -148,6 +150,32 @@ int structureFrame(const HDSpriteInfo& info, int classicFrame) {
 int directionForAngle(float angle8, int directions) {
     const int dir = static_cast<int>(std::lround(angle8 * directions / 8.0f));
     return ((dir % directions) + directions) % directions;
+}
+
+int wallFrame(int classicFrame) {
+    // last classic frame of each group with broken ends, see Wall::fixWall()
+    struct Group { int last; int shape; };
+    static constexpr Group groups[] = { { 16, Wall::Wall_LeftRight }, { 19, Wall::Wall_UpDown }, { 22, Wall::Wall_UpRight },
+                                        { 25, Wall::Wall_DownRight }, { 28, Wall::Wall_DownLeft }, { 31, Wall::Wall_UpLeft },
+                                        { 38, Wall::Wall_UpDownRight }, { 45, Wall::Wall_DownLeftRight }, { 52, Wall::Wall_UpDownLeft },
+                                        { 59, Wall::Wall_UpLeftRight } };
+    if(classicFrame <= Wall::Wall_Full) {
+        return std::max(classicFrame, static_cast<int>(Wall::Wall_Standalone)) - Wall::Wall_Standalone;
+    }
+    for(const Group& group : groups) {
+        if(classicFrame <= group.last) {
+            return group.shape - Wall::Wall_Standalone;
+        }
+    }
+    return Wall::Wall_Full - Wall::Wall_Standalone;
+}
+
+SDL_FPoint cannonOffset(const HDSpriteInfo& info, float angle8) {
+    HDSpriteInfo cannon;
+    cannon.directions = info.directions;
+    cannon.muzzleForward = info.cannonForward;
+    cannon.muzzleHeight = info.cannonHeight;
+    return muzzleOffset(cannon, angle8, 0);
 }
 
 SDL_FPoint muzzleOffset(const HDSpriteInfo& info, float angle8, int barrel) {

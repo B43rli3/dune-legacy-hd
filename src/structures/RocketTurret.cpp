@@ -88,7 +88,7 @@ void RocketTurret::attack() {
                                                        currentGame->objectData.data[Structure_GunTurret][originalHouseID].weapondamage,
                                                        pObject->isAFlyingUnit(),
                                                        pObject ) );
-                showShot(bulletList.back());
+                showShot(bulletList.back(), targetCenterPoint);
 
                 currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
                 soundPlayer->playSoundAt(Sound_ExplosionSmall, location);
@@ -105,7 +105,7 @@ void RocketTurret::attack() {
                                                    currentGame->objectData.data[itemID][originalHouseID].weapondamage,
                                                    pObject->isAFlyingUnit(),
                                                    pObject ) );
-            showShot(bulletList.back());
+            showShot(bulletList.back(), targetCenterPoint);
 
             currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
             soundPlayer->playSoundAt(attackSound, location);

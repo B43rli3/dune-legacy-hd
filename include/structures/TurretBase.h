@@ -67,6 +67,9 @@ public:
 
     void blitToScreen() override;
 
+    /// the base of the turret, only if there is an HD gun for it as well
+    const HDSprite* getHDStructureSprite() const override;
+
     inline int getTurretAngle() const { return lround(angle); }
 
 protected:
@@ -77,7 +80,9 @@ protected:
     void updateStructureSpecificStuff() override;
 
     /// starts the muzzle flash of a shot (HD effects): only drawn, not saved
-    void showShot(Bullet* pBullet);
+    void showShot(Bullet* pBullet, const Coord& target);
+
+    void drawHDTop(int screenX, int screenY, int tilePixels) const override;
 
     // constant for all turrets of the same type
     int bulletType;             ///< The type of bullet used
@@ -91,10 +96,21 @@ private:
     /// end of the barrel relative to the center in world coordinates, for the direction that is drawn
     SDL_FPoint getMuzzleOffset() const;
 
+    /// the HD gun on top of the base; nullptr = the classic turret is drawn
+    const HDSprite* getHDGunSprite() const;
+
+    /// drawn angle of the HD gun (8 = 360 degrees): the simulation knows 8 directions, the gun points at the target of the last shot
+    float getHDGunAngle() const;
+
+    /// direction of the drawn barrel in radians
+    float getDrawnDirection() const;
+
     // last shot, for drawing only
     bool    shotFired = false;
     Uint32  shotCycle = 0;
     int     shotBulletID = 0;
+    float   shotAngle = 0.0f;   ///< 8 = 360 degrees
+    int     shotBarrel = -1;    ///< -1 = left, 1 = right
 };
 
 #endif //TURRETBASE_H
