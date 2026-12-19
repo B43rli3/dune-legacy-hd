@@ -36,3 +36,9 @@ msgstr "ENG"
 msgid "LanguagePakFiles"
 msgstr "ENGLISH.PAK,HARK.PAK,ATRE.PAK,ORDOS.PAK"
 
+
+msgid "HD graphics (F8: classic)"
+msgstr ""
+
+msgid "Classic graphics (F8: HD)"
+msgstr ""

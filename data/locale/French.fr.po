@@ -2714,3 +2714,9 @@ msgstr "Vous ne pouvez pas déployer ici."
 
 #~ msgid "Double Buffering"
 #~ msgstr "Double Buffering"
+
+msgid "HD graphics (F8: classic)"
+msgstr ""
+
+msgid "Classic graphics (F8: HD)"
+msgstr ""

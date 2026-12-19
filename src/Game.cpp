@@ -66,6 +66,7 @@ std::mutex Game::performanceLogMutex;
 #include <Explosion.h>
 #include <GameInitSettings.h>
 #include <ScreenBorder.h>
+#include <SoftFog.h>
 #include <sand.h>
 
 #include <structures/StructureBase.h>
@@ -1403,7 +1404,12 @@ void Game::drawScreen()
 
 //////////////////////////////draw unexplored/shade
 
-    if(debug == false) {
+    if((debug == false) && settings.video.hdGraphics) {
+        // HD look: soft gradients instead of the classic edge tiles
+        softFog.draw(screenborder->getTopLeftTile().x - 1, screenborder->getTopLeftTile().y - 1,
+                     screenborder->getBottomRightTile().x + 1, screenborder->getBottomRightTile().y + 1,
+                     pLocalHouse->getTeamID(), gameInitSettings.getGameOptions().fogOfWar);
+    } else if(debug == false) {
         SDL_Texture* hiddenTexZoomed = pGFXManager->getZoomedObjPic(ObjPic_Terrain_Hidden, currentZoomlevel);
         SDL_Texture* hiddenFogTexZoomed = pGFXManager->getZoomedObjPic(ObjPic_Terrain_HiddenFog, currentZoomlevel);
         int zoomedTileSize = world2zoomedWorld(TILESIZE);
@@ -3644,7 +3650,10 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_F8: {
-            toggleHDGraphics();
+            // a held key must not switch back and forth (and rewrite the config file every time)
+            if(keyboardEvent.repeat == 0) {
+                toggleHDGraphics();
+            }
         } break;
 
         case SDLK_F10: {

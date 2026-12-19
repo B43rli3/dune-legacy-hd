@@ -2761,3 +2761,9 @@ msgstr "Kann hier nicht eingesetzt werden."
 
 #~ msgid "Double Buffering"
 #~ msgstr "Double Buffering"
+
+msgid "HD graphics (F8: classic)"
+msgstr "HD-Grafik (F8: klassisch)"
+
+msgid "Classic graphics (F8: HD)"
+msgstr "Klassische Grafik (F8: HD)"
