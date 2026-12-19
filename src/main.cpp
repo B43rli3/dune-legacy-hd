@@ -680,34 +680,6 @@ std::string getUserLanguage() {
     The first house section found in the map is played by the local human player, all others by qBotDefend.
     All houses share one team so nobody wins or loses during the test.
 */
-/**
-    Recolors the 7-step brightness ramp of a house in the palette (base..base+6) to the given color,
-    keeping each entry's brightness. Entry base+7 is a special color in IBM.PAL and stays as it is.
-*/
-static void recolorHouseRamp(Palette& pal, int base, SDL_Color color, const char* name) {
-    const SDL_Color first = pal[base];
-    const float firstValue = std::max(1, std::max<int>(first.r, std::max(first.g, first.b))) / 255.0f;
-    for(int i = 0; i < 7; i++) {
-        SDL_Color& c = pal[base + i];
-        const float value = std::max<int>(c.r, std::max(c.g, c.b)) / 255.0f;
-        const float f = std::min(1.0f, value / firstValue);
-        c.r = static_cast<Uint8>(std::lround(color.r * f));
-        c.g = static_cast<Uint8>(std::lround(color.g * f));
-        c.b = static_cast<Uint8>(std::lround(color.b * f));
-    }
-    SDL_Log("House colors: %s ramp %d-%d recolored to %d,%d,%d", name, base, base + 6, color.r, color.g, color.b);
-}
-
-/**
-    House colors decided for the HD remake (2026-12-19): Fremen sand, Mercenaries orange.
-    In the original palette the Fremen are orange and the Mercenaries gold; recolor both ramps so
-    classic graphics, infantry, minimap and sidebar match the HD units (HDSpriteUtil::houseColors).
-*/
-static void applyHouseColors(Palette& pal) {
-    recolorHouseRamp(pal, PALCOLOR_FREMEN, SDL_Color{ 212, 170, 90, 255 }, "Fremen");
-    recolorHouseRamp(pal, PALCOLOR_MERCENARY, SDL_Color{ 240, 120, 0, 255 }, "Mercenary");
-}
-
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
     std::ifstream in(mapFile, std::ios::binary);
     if(!in) {
@@ -1110,7 +1082,7 @@ int main(int argc, char *argv[]) {
                 pTextManager->loadData();
 
                 palette = LoadPalette_RW(pFileManager->openFile("IBM.PAL").get());
-                applyHouseColors(palette);
+                initHouseRampColors(palette);
 
                 SDL_Log("Setting video mode...");
                 setVideoMode(currentDisplayIndex);

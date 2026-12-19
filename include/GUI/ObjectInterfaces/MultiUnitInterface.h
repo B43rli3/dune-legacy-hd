@@ -21,6 +21,7 @@
 #include "ObjectInterface.h"
 
 #include <globals.h>
+#include <misc/draw_util.h>
 #include <Game.h>
 
 #include <GUI/StaticContainer.h>
@@ -48,7 +49,7 @@ public:
 
 protected:
     MultiUnitInterface() : ObjectInterface() {
-        Uint32 color = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()]+3]);
+        Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
         addWidget(&topBox,Point(0,0),Point(SIDEBARWIDTH - 25,80));
 

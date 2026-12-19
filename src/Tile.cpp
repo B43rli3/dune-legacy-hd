@@ -1026,9 +1026,9 @@ Uint32 Tile::getRadarColor(House* pHouse, bool radar) {
             case HOUSE_HARKONNEN:   color = SDL2RGB(palette[PALCOLOR_HARKONNEN]);  break;
             case HOUSE_ATREIDES:    color = SDL2RGB(palette[PALCOLOR_ATREIDES]);   break;
             case HOUSE_ORDOS:       color = SDL2RGB(palette[PALCOLOR_ORDOS]);      break;
-            case HOUSE_FREMEN:      color = SDL2RGB(palette[PALCOLOR_FREMEN]);     break;
+            case HOUSE_FREMEN:      color = SDL2RGB(getHouseRampColor(PALCOLOR_FREMEN));     break;
             case HOUSE_SARDAUKAR:   color = SDL2RGB(palette[PALCOLOR_SARDAUKAR]);  break;
-            case HOUSE_MERCENARY:   color = SDL2RGB(palette[PALCOLOR_MERCENARY]);  break;
+            case HOUSE_MERCENARY:   color = SDL2RGB(getHouseRampColor(PALCOLOR_MERCENARY));  break;
             default:                color = COLOR_BLACK;                           break;
             }
         }

@@ -20,6 +20,7 @@
 
 #include <Colors.h>
 #include <misc/SDL2pp.h>
+#include <FileClasses/Palette.h>
 
 /**
     Return the pixel value at (x, y) in surface
@@ -81,6 +82,21 @@ inline void renderFillRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y
 }
 
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer);
+
+/**
+    House colors of the HD remake (2026-12-19): Fremen sand, Mercenaries orange. The original IBM.PAL
+    has Fremen orange (192-198) and Mercenaries gold (224-230), and the same palette entries are used by
+    UI graphics (e.g. the gold rope border), so the global palette stays as it is. Instead, house colored
+    graphics and house color lookups use recolored ramps (same brightness steps).
+    Call once after the palette is loaded.
+*/
+void initHouseRampColors(const Palette& pal);
+
+/// palette color for a house color index (houseToPaletteIndex[house] + step), with the recolored ramps
+SDL_Color getHouseRampColor(int paletteIndex);
+
+/// sets the recolored ramp starting at houseRampStart in the surface's own palette (8-bit surfaces only)
+void applyHouseRampToSurface(SDL_Surface* pSurface, int houseRampStart);
 
 void replaceColor(SDL_Surface *surface, Uint32 oldColor, Uint32 newColor);
 void mapColor(SDL_Surface *surface, Uint8 colorMap[256]);

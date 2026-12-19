@@ -837,6 +837,7 @@ SDL_Texture* GFXManager::getZoomedObjPic(unsigned int id, int house, unsigned in
         }
 
         objPic[id][house][z] = mapSurfaceColorRange(objPic[id][HOUSE_HARKONNEN][z].get(), PALCOLOR_HARKONNEN, houseToPaletteIndex[house]);
+        applyHouseRampToSurface(objPic[id][house][z].get(), houseToPaletteIndex[house]);
     }
 
     if(objPicTex[id][house][z] == nullptr) {
@@ -899,6 +900,7 @@ SDL_Surface* GFXManager::getUIGraphicSurface(unsigned int id, int house) {
         }
 
         uiGraphic[id][house] = mapSurfaceColorRange(uiGraphic[id][HOUSE_HARKONNEN].get(), PALCOLOR_HARKONNEN, houseToPaletteIndex[house]);
+        applyHouseRampToSurface(uiGraphic[id][house].get(), houseToPaletteIndex[house]);
     }
 
     return uiGraphic[id][house].get();
@@ -1181,7 +1183,8 @@ sdl2::surface_ptr GFXManager::generateMapChoiceArrowFrames(SDL_Surface* arrowPic
 
     for(int i = 0; i < 4; i++) {
         for(int k = 0; k < 4; k++) {
-            SDL_SetPaletteColors(arrowPic->format->palette, &palette[houseToPaletteIndex[house]+((i+k)%4)], 251+k, 1);
+            const SDL_Color arrowColor = getHouseRampColor(houseToPaletteIndex[house]+((i+k)%4));
+            SDL_SetPaletteColors(arrowPic->format->palette, &arrowColor, 251+k, 1);
         }
 
         SDL_BlitSurface(arrowPic, nullptr, returnPic.get(), &dest);

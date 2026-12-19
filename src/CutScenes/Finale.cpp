@@ -89,7 +89,7 @@ Finale::Finale(int house) {
 
     const auto pIntroText = std::make_unique<IndexedTextFile>(pFileManager->openFile("INTRO." + _("LanguageFileExtension")).get());
 
-    const Uint32 color = SDL2RGB(palette[houseToPaletteIndex[house]+1]);
+    const Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[house]+1));
     const Uint32 sardaukarColor = SDL2RGB(palette[PALCOLOR_SARDAUKAR+1]);
 
     switch(house) {

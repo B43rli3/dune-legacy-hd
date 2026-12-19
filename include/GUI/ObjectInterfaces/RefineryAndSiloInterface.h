@@ -21,6 +21,7 @@
 #include "DefaultStructureInterface.h"
 
 #include <FileClasses/FontManager.h>
+#include <misc/draw_util.h>
 #include <FileClasses/TextManager.h>
 
 #include <House.h>
@@ -40,7 +41,7 @@ public:
 
 protected:
     explicit RefineryAndSiloInterface(int objectID) : DefaultStructureInterface(objectID) {
-        Uint32 color = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()]+3]);
+        Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
         mainHBox.addWidget(&textVBox);
 

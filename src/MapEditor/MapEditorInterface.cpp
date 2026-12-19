@@ -51,7 +51,7 @@
 MapEditorInterface::MapEditorInterface(MapEditor* pMapEditor)
  : Window(0,0,0,0), pMapEditor(pMapEditor), radarView(pMapEditor) {
     house = HOUSE_HARKONNEN;
-    color = SDL2RGB(palette[houseToPaletteIndex[house] + 3]);
+    color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[house] + 3));
 
     currentTerrainType = -1;
     currentTerrainPenSize = -1;
@@ -1257,7 +1257,7 @@ void MapEditorInterface::changeHouseDropDown(HOUSETYPE newHouse) {
 
 void MapEditorInterface::changeInterfaceColor(HOUSETYPE newHouse) {
     house = newHouse;
-    color = SDL2RGB(palette[houseToPaletteIndex[newHouse] + 3]);
+    color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[newHouse] + 3));
 
     terrainButton.setTextColor(color);
     structuresButton.setTextColor(color);

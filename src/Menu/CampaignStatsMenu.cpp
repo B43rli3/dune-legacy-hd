@@ -18,6 +18,7 @@
 #include <Menu/CampaignStatsMenu.h>
 
 #include <globals.h>
+#include <misc/draw_util.h>
 
 #include <FileClasses/GFXManager.h>
 #include <FileClasses/TextManager.h>
@@ -42,7 +43,7 @@ CampaignStatsMenu::CampaignStatsMenu(int level) : MenuBase()
 {
     calculateScore(level);
 
-    Uint32 colorYou = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()] + 1]);
+    Uint32 colorYou = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()] + 1));
     Uint32 colorEnemy = SDL2RGB(palette[PALCOLOR_SARDAUKAR + 1]);
 
     // set up window

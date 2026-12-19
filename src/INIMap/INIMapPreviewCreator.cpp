@@ -408,7 +408,7 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
                 int house = getHouseByName(HouseStr);
                 Uint32 color = COLOR_WHITE;
                 if(house != HOUSE_INVALID) {
-                    color = SDL2RGB(palette[houseToPaletteIndex[house]]);
+                    color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[house]));
                 } else {
                     convertToLower(HouseStr);
                     if(HouseStr.length() == 7 && HouseStr.substr(0,6) == "player") {
@@ -447,7 +447,7 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
                 int house = getHouseByName(HouseStr);
                 Uint32 color = COLOR_WHITE;
                 if(house != HOUSE_INVALID) {
-                    color = SDL2RGB(palette[houseToPaletteIndex[house]]);
+                    color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[house]));
                 } else {
                     convertToLower(HouseStr);
                     if(HouseStr.length() == 7 && HouseStr.substr(0,6) == "player") {

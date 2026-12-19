@@ -31,7 +31,7 @@ const std::array<SDL_Color, 6> houseColors = { {
     { 190,  30,  25, 255 },
     {  40,  80, 200, 255 },
     {  40, 150,  60, 255 },
-    { 190, 150,  70, 255 },
+    { 212, 170,  90, 255 },   // Fremen: sand, same as the palette ramp (initHouseRampColors)
     { 130,  50, 160, 255 },
     { 240, 120,   0, 255 },   // Mercenaries: orange (was gold, too close to the Fremen sand)
 } };
