@@ -29,7 +29,7 @@
 #include <exception>
 
 namespace {
-    const char* const layerNames[HDTerrain::NUM_LAYERS] = { "Sand", "Dunes", "Spice", "ThickSpice", "Rock", "Mountain" };
+    const char* const layerNames[HDTerrain::NUM_LAYERS] = { "Sand", "Spice", "ThickSpice", "Dunes", "Rock", "Mountain" };
 
     std::vector<uint8_t> readFile(const std::string& filename) {
         sdl2::RWops_ptr rw = pFileManager->openFile(filename);
@@ -69,6 +69,22 @@ namespace {
             case HDTerrain::Layer_Mountain:   return pTile->isMountain();
             default:                          return false;
         }
+    }
+
+    /// highest layer the tile belongs to
+    int topLayer(const Tile* pTile) {
+        for(int l = HDTerrain::NUM_LAYERS - 1; l > 0; l--) {
+            if(pTile != nullptr && inLayer(pTile, l)) {
+                return l;
+            }
+        }
+        return HDTerrain::Layer_Sand;
+    }
+
+    /// for the masks of layer l: a neighbor counts as "same" if it belongs to l or is covered by a higher layer
+    /// (the lower layer continues underneath it)
+    bool sameFor(const Tile* pTile, int layer) {
+        return (pTile == nullptr) || inLayer(pTile, layer) || (topLayer(pTile) > layer);
     }
 
     sdl2::texture_ptr createTexture(SDL_Renderer* renderer, const HDImage& img) {
@@ -279,7 +295,20 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
 
     for(int l = 0; l < NUM_LAYERS; l++) {
         const LayerData& layer = layers[l];
-        if(!layer.present || !inLayer(&tile, l)) {
+        if(!layer.present) {
+            continue;
+        }
+        // draw the layer on tiles that belong to it, and under the edges of higher layers next to it
+        bool drawLayer = inLayer(&tile, l);
+        if(!drawLayer && topLayer(&tile) > l) {
+            for(int dy = -1; dy <= 1 && !drawLayer; dy++) {
+                for(int dx = -1; dx <= 1 && !drawLayer; dx++) {
+                    const Tile* pN = neighbor(dx, dy);
+                    drawLayer = (pN != nullptr) && ((dx != 0) || (dy != 0)) && inLayer(pN, l);
+                }
+            }
+        }
+        if(!drawLayer) {
             continue;
         }
 
@@ -295,19 +324,19 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
             continue;
         }
 
-        const bool up = inLayer(nUp, l);
-        const bool right = inLayer(nRight, l);
-        const bool down = inLayer(nDown, l);
-        const bool left = inLayer(nLeft, l);
+        const bool up = sameFor(nUp, l);
+        const bool right = sameFor(nRight, l);
+        const bool down = sameFor(nDown, l);
+        const bool left = sameFor(nLeft, l);
         const int maskIndex = (up ? 1 : 0) | (right ? 2 : 0) | (down ? 4 : 0) | (left ? 8 : 0);
         const SDL_Rect maskSrc = { (maskIndex % 4) * ts, (maskIndex / 4) * ts, ts, ts };
 
         // inner corners: both sides belong to the layer, the diagonal neighbor does not
         const bool cornerNeeded[4] = {
-            layer.hasCorners && up && left && !inLayer(neighbor(-1, -1), l),
-            layer.hasCorners && up && right && !inLayer(neighbor(1, -1), l),
-            layer.hasCorners && down && right && !inLayer(neighbor(1, 1), l),
-            layer.hasCorners && down && left && !inLayer(neighbor(-1, 1), l),
+            layer.hasCorners && up && left && !sameFor(neighbor(-1, -1), l),
+            layer.hasCorners && up && right && !sameFor(neighbor(1, -1), l),
+            layer.hasCorners && down && right && !sameFor(neighbor(1, 1), l),
+            layer.hasCorners && down && left && !sameFor(neighbor(-1, 1), l),
         };
         auto multiplyCorners = [&]() {
             static const int cellX[4] = { 0, 1, 1, 0 };

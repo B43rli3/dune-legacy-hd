@@ -35,13 +35,15 @@ class Tile;
       where both sides of a corner are the same kind but the diagonal neighbor is not (inner corners)
     - <Type>/shade.png (optional, only used together with corners.png): 4x4 atlas like masks.png, drop shadow
       darkening what lies below: below *= 1 - shade * corner
-    Layers from bottom to top: Sand, Dunes, Spice, ThickSpice, Rock, Mountain. Each layer is drawn with its mask as alpha:
+    Layers from bottom to top: Sand, Spice, ThickSpice, Dunes, Rock, Mountain. Each layer is laid with its mask over what
+    already lies below; a lower layer also runs under the edge of a higher one (e.g. spice under the soft edge of rock),
+    so there is no sand seam between two non-sand kinds. Each layer is drawn with its mask as alpha:
     the mask is written into the destination alpha with a custom blend mode, then the color is blended with it.
     Without custom blend mode support (software renderer) HD terrain switches itself off.
 */
 class HDTerrain {
 public:
-    enum Layer { Layer_Sand, Layer_Dunes, Layer_Spice, Layer_ThickSpice, Layer_Rock, Layer_Mountain, NUM_LAYERS };
+    enum Layer { Layer_Sand, Layer_Spice, Layer_ThickSpice, Layer_Dunes, Layer_Rock, Layer_Mountain, NUM_LAYERS };
 
     static constexpr int NUM_LODS = 3;
 
