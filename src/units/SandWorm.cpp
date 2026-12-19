@@ -31,12 +31,14 @@
 
 #include <units/InfantryBase.h>
 
+#include <algorithm>
 #include <limits>
 
 #define MAX_SANDWORMSLEEPTIME 50000
 #define MIN_SANDWORMSLEEPTIME 10000
 
 #define SANDWORM_ATTACKFRAMETIME 10
+#define SANDWORM_ATTACKFRAMES 9
 
 Sandworm::Sandworm(House* newOwner) : GroundUnit(newOwner) {
 
@@ -81,7 +83,7 @@ void Sandworm::init() {
     graphic = pGFXManager->getObjPic(graphicID,getOwner()->getHouseID());
 
     numImagesX = 1;
-    numImagesY = 9;
+    numImagesY = SANDWORM_ATTACKFRAMES;
 
     drawnFrame = INVALID;
     
@@ -137,6 +139,7 @@ bool Sandworm::attack() {
             soundPlayer->playSoundAt(Sound_WormAttack, location);
             drawnFrame = 0;
             attackFrameTimer = SANDWORM_ATTACKFRAMETIME;
+            throwUpSand(58.0f, 1.5f, 24);
             primaryWeaponTimer = getWeaponReloadTime();
             return true;
         }
@@ -197,6 +200,16 @@ void Sandworm::blitToScreen() {
     }
 
     if(drawnFrame != INVALID) {
+        if(const HDSprite* pHDSprite = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
+            // the pack may have any number of frames: spread them over the duration of the classic animation
+            const int cycles = drawnFrame*SANDWORM_ATTACKFRAMETIME + (SANDWORM_ATTACKFRAMETIME - attackFrameTimer);
+            const int frames = pHDSprite->getInfo().frames;
+            const int frame = std::clamp(cycles * frames / (SANDWORM_ATTACKFRAMES*SANDWORM_ATTACKFRAMETIME), 0, frames - 1);
+            pHDSprite->draw(renderer, 0.0f, screenborder->world2screenX(realX), screenborder->world2screenY(realY),
+                            world2zoomedWorld(TILESIZE), getOwner()->getHouseID(), frame);
+            return;
+        }
+
         SDL_Rect dest = calcSpriteDrawingRect(  graphic[currentZoomlevel],
                                                 screenborder->world2screenX(realX),
                                                 screenborder->world2screenY(realY),
@@ -204,6 +217,13 @@ void Sandworm::blitToScreen() {
                                                 HAlign::Center, VAlign::Center);
         SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel], 0, numImagesX, drawnFrame, numImagesY);
         sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
+    }
+}
+
+void Sandworm::throwUpSand(float radius, float scale, int count) const {
+    if(isVisible(pLocalHouse->getTeamID()) && currentGameMap->tileExists(location)
+       && !currentGameMap->getTile(location)->isFoggedByTeam(pLocalHouse->getTeamID())) {
+        currentGame->getParticleSystem().addWormSand(realX.toFloat(), realY.toFloat(), radius, scale, count, currentGame->getGameCycleCount());
     }
 }
 
@@ -370,6 +390,9 @@ bool Sandworm::update() {
             lastLocs[0].x = lround(realX);
             lastLocs[0].y = lround(realY);
             shimmerOffsetIndex = ((currentGame->getGameCycleCount() + getObjectID()) % 48)/6;
+            if((currentGame->getGameCycleCount() + getObjectID()) % 5 == 0) {
+                throwUpSand(0.0f, 1.2f, 1);
+            }
         }
 
         if(attackFrameTimer > 0) {
@@ -378,7 +401,7 @@ bool Sandworm::update() {
             //death frame has started
             if(attackFrameTimer == 0) {
                 drawnFrame++;
-                if(drawnFrame >= 9) {
+                if(drawnFrame >= SANDWORM_ATTACKFRAMES) {
                     drawnFrame = INVALID;
                     if(kills >= 3) {
                         if(sleepOrDie() == false) {
@@ -388,6 +411,7 @@ bool Sandworm::update() {
                 } else {
                     attackFrameTimer = SANDWORM_ATTACKFRAMETIME;
                     if(drawnFrame == 1) {
+                        throwUpSand(58.0f, 1.3f, 16);
                         // the close mouth bit of graphic is currently shown => eat unit
                         if(target && target.getObjPointer() != nullptr) {
                             bool wasAlive = target.getObjPointer()->isVisible(getOwner()->getTeamID());  //see if unit was alive before attack

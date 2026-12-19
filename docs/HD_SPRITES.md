@@ -38,10 +38,11 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
+| Sandworm | `Sandworm` | only the mouth while it eats, see below |
 | Structures except walls and turrets | their ObjPic | e.g. `ConstructionYard`, see below |
 
 Units with a turret switch to HD only when hull **and** turret packs exist, so a classic
-pixel-art turret never sits on an HD hull. Units not listed (infantry, aircraft, sandworm)
+pixel-art turret never sits on an HD hull. Units not listed
 still draw classic graphics.
 
 ## From the design pipeline
@@ -165,3 +166,10 @@ of the game state.
 Blooms need no pack: `HDTerrain` draws HD sand and puts a computed mound on it, which swells and sinks a little. As in
 the classic graphics the special bloom differs only a little in its shape, so it does not give away what it is. When a
 bloom bursts, its animation is followed by spice dust over the new field. Test map: `tests/maps/hd_bloom_test.ini`.
+
+## Sandworm
+
+`Sandworm` (Directions=1, any number of Frames) shows the mouth while the worm eats; without the pack the classic
+picture is drawn. The frames are spread over 90 game cycles, the length of the classic animation. The victim disappears
+after the first 10 cycles, so the mouth should close there for the first time, and the last frame should be almost empty.
+While the worm moves, the classic shimmer stays and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.
