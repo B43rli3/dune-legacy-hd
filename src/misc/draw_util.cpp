@@ -199,6 +199,12 @@ void updateScreenTexture() {
     float scale = std::min(static_cast<float>(outputW) / logicalW, static_cast<float>(outputH) / logicalH);
     scale = std::max(1.0f, scale);
 
+    // snap to a whole number when it is that close (e.g. 2234 / 745 = 2.9987): uniform pixels, no 1 px seams
+    const float roundedScale = std::round(scale);
+    if(std::fabs(scale - roundedScale) < 0.01f * scale) {
+        scale = roundedScale;
+    }
+
     SDL_RendererInfo info;
     if(SDL_GetRendererInfo(renderer, &info) == 0 && info.max_texture_width > 0 && info.max_texture_height > 0) {
         scale = std::min(scale, std::min(static_cast<float>(info.max_texture_width) / logicalW,

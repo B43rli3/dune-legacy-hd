@@ -176,8 +176,8 @@ void setVideoMode(int displayIndex)
         if(factor < 1.0f) {
             factor = 1.0f;
         }
-        settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
-        settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
+        settings.video.width = static_cast<int>(std::floor(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::floor(settings.video.physicalHeight / factor));
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
         if(settings.video.height < 480) settings.video.height = 480;
@@ -189,8 +189,8 @@ void setVideoMode(int displayIndex)
         if(factor < 1.0f) {
             factor = 1.0f;
         }
-        settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
-        settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
+        settings.video.width = static_cast<int>(std::floor(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::floor(settings.video.physicalHeight / factor));
         
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
@@ -1031,8 +1031,8 @@ int main(int argc, char *argv[]) {
                 const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h));
                 settings.video.physicalWidth = displayMode.w;
                 settings.video.physicalHeight = displayMode.h;
-                settings.video.width = static_cast<int>(std::lround(displayMode.w / factor));
-                settings.video.height = static_cast<int>(std::lround(displayMode.h / factor));
+                settings.video.width = static_cast<int>(std::floor(displayMode.w / factor));
+                settings.video.height = static_cast<int>(std::floor(displayMode.h / factor));
                 settings.video.preferredZoomLevel = 1;
 
                 myINIFile.setIntValue("Video","Width",settings.video.width);

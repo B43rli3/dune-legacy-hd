@@ -364,8 +364,8 @@ void OptionsMenu::onOptionsOK() {
     if(factor < 1.0f) {
         factor = 1.0f;
     }
-    settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
-    settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
+    settings.video.width = static_cast<int>(std::floor(settings.video.physicalWidth / factor));
+    settings.video.height = static_cast<int>(std::floor(settings.video.physicalHeight / factor));
     
     // Ensure minimum dimensions
     if(settings.video.width < SCREEN_MIN_WIDTH) settings.video.width = SCREEN_MIN_WIDTH;
