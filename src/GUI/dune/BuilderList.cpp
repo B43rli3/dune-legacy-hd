@@ -261,6 +261,18 @@ void BuilderList::drawHD(Point position) {
                     SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
                 }
 
+                if(part == HDUI::SlotHover) {
+                    // hover: the picture lights up a little, like the hover of the HD buttons
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+                    SDL_SetRenderDrawColor(renderer, 36, 36, 36, 255);
+                    const SDL_FRect lit = { slot.x + 3.0f, slot.y + 3.0f, slot.w - 6.0f, slot.h - 6.0f };
+                    SDL_RenderFillRect(renderer, &lit);
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                    // and a bright edge in the house color around the picture
+                    SDL_SetRenderDrawColor(renderer, glowColor.r, glowColor.g, glowColor.b, 255);
+                    SDL_RenderRect(renderer, &lit);
+                }
+
                 if(isStructure(buildItem.itemID)) {
                     SDL_Texture* pLattice = pGFXManager->getUIGraphic(UI_StructureSizeLattice);
                     SDL_Rect destLattice = calcDrawingRect(pLattice, static_cast<int>(slot.x) + 5, static_cast<int>(slot.y) + 5);
@@ -472,9 +484,9 @@ void BuilderList::drawOverlay(Point position) {
         }
 
         if(HDUI* pUI = HDUI::get()) {
-            const SDL_Rect screen = getRendererSize();
+            const SDL_FPoint screen = HDUI::getLogicalScreenSize();
             pUI->drawTooltip(text, static_cast<float>(position.x + getButtonPosition(btn).x - 6), static_cast<float>(position.y + lastMousePos.y),
-                             1.0f, 0.5f, static_cast<float>(screen.w), static_cast<float>(screen.h));
+                             1.0f, 0.5f, screen.x, screen.y);
             return;
         }
 

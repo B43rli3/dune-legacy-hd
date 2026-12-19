@@ -36,6 +36,18 @@
 
 #include <algorithm>
 
+namespace {
+    /// "OPTIONEN" -> "Optionen" (the translations only have the classic upper case words)
+    std::string titleCase(std::string s) {
+        for(size_t i = 1; i < s.size(); i++) {
+            if(s[i] >= 'A' && s[i] <= 'Z' && s[i-1] != ' ') {
+                s[i] = static_cast<char>(s[i] - 'A' + 'a');
+            }
+        }
+        return s;
+    }
+}
+
 GameInterface::GameInterface() : Window(0,0,0,0) {
     pObjectContainer = nullptr;
     objectID = NONE_ID;
@@ -50,6 +62,7 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     SDL_Texture* pTopBarTex = pGFXManager->getUIGraphic(UI_TopBar, pLocalHouse->getHouseID());
     topBar.setTexture(pTopBarTex);
     windowWidget.addWidget(&topBar,Point(0,0),Point(getWidth(pTopBarTex),getHeight(pTopBarTex) - 12));
+    topBar.setHDExtraHeight(12);    // the map starts below the classic decorative edge: no black gap in the HD look
 
     // side bar
     SDL_Texture* pSideBarTex = pGFXManager->getUIGraphic(UI_SideBar, pLocalHouse->getHouseID());
@@ -68,7 +81,7 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     optionsButton.setTextures(  pGFXManager->getUIGraphic(UI_Options, pLocalHouse->getHouseID()),
                                 pGFXManager->getUIGraphic(UI_Options_Pressed, pLocalHouse->getHouseID()));
     optionsButton.setOnClick(std::bind(&Game::onOptions, currentGame));
-    optionsButton.setHDLabel(_("Options"));
+    optionsButton.setHDLabel(titleCase(_("OPTIONS")));
     topBarHBox.addWidget(&optionsButton);
 
     topBarHBox.addWidget(Spacer::create());
@@ -76,7 +89,7 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     mentatButton.setTextures(   pGFXManager->getUIGraphic(UI_Mentat, pLocalHouse->getHouseID()),
                                 pGFXManager->getUIGraphic(UI_Mentat_Pressed, pLocalHouse->getHouseID()));
     mentatButton.setOnClick(std::bind(&Game::onMentat, currentGame));
-    mentatButton.setHDLabel(_("Mentat"));
+    mentatButton.setHDLabel(titleCase(_("MENTAT")));
     topBarHBox.addWidget(&mentatButton);
 
     topBarHBox.addWidget(Spacer::create());

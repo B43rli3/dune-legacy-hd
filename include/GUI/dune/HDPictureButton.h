@@ -83,6 +83,9 @@ class HDPanelLabel : public PictureLabel {
 public:
     void setGlowAlpha(Uint8 alpha) { glowAlpha = alpha; }
 
+    /// draw the HD panel this much taller than the widget (the classic top bar has a decorative edge below the widget)
+    void setHDExtraHeight(int extra) { extraHeight = extra; }
+
     void draw(Point position) override {
         lastPosition = position;
         HDUI* pUI = HDUI::get();
@@ -93,7 +96,7 @@ public:
         SDL_Color glow = pUI->getGlowColor();
         glow.a = glowAlpha;
         pUI->drawPart(HDUI::Panel, SDL_FRect{ static_cast<float>(position.x), static_cast<float>(position.y),
-                                              static_cast<float>(getSize().x), static_cast<float>(getSize().y) }, glow);
+                                              static_cast<float>(getSize().x), static_cast<float>(getSize().y + extraHeight) }, glow);
     }
 
     /// where this label was drawn last
@@ -101,6 +104,7 @@ public:
 
 private:
     Uint8 glowAlpha = 160;
+    int extraHeight = 0;
     Point lastPosition;
 };
 

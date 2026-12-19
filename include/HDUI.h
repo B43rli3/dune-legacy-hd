@@ -79,6 +79,9 @@ public:
     */
     void drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH);
 
+    /// size of the screen in the coordinates the GUI draws with (also while drawing into the game's screen texture)
+    static SDL_FPoint getLogicalScreenSize();
+
     /// width of a line of text in logical pixels
     float getTextWidth(const std::string& text, Font font, float sizePx);
 
