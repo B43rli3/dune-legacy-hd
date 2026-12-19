@@ -969,7 +969,6 @@ void CustomGamePlayers::onNext()
             SDL_Log("Config file locations:");
             SDL_Log("  QuantBot Config: %s", getQuantBotConfigFilepath().c_str());
             SDL_Log("  ObjectData.ini:  %s", getObjectDataFilepath().c_str());
-            SDL_Log("");
             SDL_Log("Config being sent:");
             SDL_Log("  Game version: %s", VERSIONSTRING);
             SDL_Log("  QuantBot Config.ini hash: %s", quantBotHash.c_str());

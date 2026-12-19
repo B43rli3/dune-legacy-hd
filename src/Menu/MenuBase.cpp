@@ -52,8 +52,6 @@ int MenuBase::showMenu() {
     quiting = false;
 
     while(!quiting) {
-        int frameStart = SDL_GetTicks();
-
         update();
 
         if(pNetworkManager != nullptr) {

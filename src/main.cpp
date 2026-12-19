@@ -46,7 +46,6 @@
 #include <misc/exceptions.h>
 #include <misc/format.h>
 #include <misc/SDL2pp.h>
-#include <misc/md5.h>
 
 #include <players/QuantBotConfig.h>
 #include <mod/ModManager.h>
@@ -349,67 +348,6 @@ std::string getObjectDataTemplateFilepath()
 {
     // Template ObjectData.ini.default is in config subdirectory of game directory
     return getDuneLegacyDataDir() + "/config/ObjectData.ini.default";
-}
-
-static std::string getQuantBotTemplateFilepath()
-{
-    return getDuneLegacyDataDir() + "/config/QuantBot Config.ini.default";
-}
-
-static bool computeFileDigest(const std::string& filepath, std::array<unsigned char, 16>& digest)
-{
-    if(md5_file(filepath.c_str(), digest.data()) != 0) {
-        return false;
-    }
-    return true;
-}
-
-static bool areConfigFilesOutOfSync(bool& objectDataOutOfSync, bool& quantBotOutOfSync)
-{
-    objectDataOutOfSync = false;
-    quantBotOutOfSync = false;
-
-    const std::string objectTemplate = getObjectDataTemplateFilepath();
-    const std::string objectUser = getObjectDataConfigFilepath();
-
-    if(!existsFile(objectTemplate)) {
-        SDL_Log("Warning: Template ObjectData.ini.default missing at %s", objectTemplate.c_str());
-        objectDataOutOfSync = true;
-    } else if(!existsFile(objectUser)) {
-        SDL_Log("ObjectData.ini missing at %s", objectUser.c_str());
-        objectDataOutOfSync = true;
-    } else {
-        std::array<unsigned char, 16> templateDigest{};
-        std::array<unsigned char, 16> userDigest{};
-        if(!computeFileDigest(objectTemplate, templateDigest) || !computeFileDigest(objectUser, userDigest)) {
-            SDL_Log("Warning: Unable to compare ObjectData configuration files.");
-            objectDataOutOfSync = true;
-        } else if(templateDigest != userDigest) {
-            objectDataOutOfSync = true;
-        }
-    }
-
-    const std::string quantTemplate = getQuantBotTemplateFilepath();
-    const std::string quantUser = getQuantBotConfigFilepath();
-
-    if(!existsFile(quantTemplate)) {
-        SDL_Log("Warning: Template QuantBot Config.ini.default missing at %s", quantTemplate.c_str());
-        quantBotOutOfSync = true;
-    } else if(!existsFile(quantUser)) {
-        SDL_Log("QuantBot Config.ini missing at %s", quantUser.c_str());
-        quantBotOutOfSync = true;
-    } else {
-        std::array<unsigned char, 16> templateDigest{};
-        std::array<unsigned char, 16> userDigest{};
-        if(!computeFileDigest(quantTemplate, templateDigest) || !computeFileDigest(quantUser, userDigest)) {
-            SDL_Log("Warning: Unable to compare QuantBot configuration files.");
-            quantBotOutOfSync = true;
-        } else if(templateDigest != userDigest) {
-            quantBotOutOfSync = true;
-        }
-    }
-
-    return objectDataOutOfSync || quantBotOutOfSync;
 }
 
 static bool copyTemplateFile(const std::string& templateRelativePath, const std::string& destinationPath)
