@@ -82,6 +82,23 @@ inline void renderFillRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y
 
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer);
 
+/**
+    (Re)creates the global screenTexture so that it has the physical size of the area the logical
+    screen is shown in (e.g. 3840x2160 for a 1920x1080 logical screen on 4K). The game draws into it with
+    SDL_RenderSetScale(screenTextureScale), so classic graphics look as before and HD graphics
+    get the full display resolution. Must be called while the window is the render target.
+*/
+void updateScreenTexture();
+
+/**
+    Same as SDL_SetRenderTarget, but restores the render scale when switching back to screenTexture
+    (SDL resets the scale on every target switch).
+*/
+void setRenderTarget(SDL_Texture* target);
+
+/// converts a rect in logical screen coordinates to pixels of screenTexture
+SDL_Rect scaleToScreenTexture(const SDL_Rect& rect);
+
 void replaceColor(SDL_Surface *surface, Uint32 oldColor, Uint32 newColor);
 void mapColor(SDL_Surface *surface, Uint8 colorMap[256]);
 

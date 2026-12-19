@@ -39,6 +39,7 @@
 #include <Menu/OptionsMenu.h>
 
 #include <misc/fnkdat.h>
+#include <misc/draw_util.h>
 #include <misc/FileSystem.h>
 #include <misc/Scaler.h>
 #include <misc/string_util.h>
@@ -135,7 +136,8 @@ int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) 
 
 void setVideoMode(int displayIndex)
 {
-    int videoFlags = 0;
+    // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
+    int videoFlags = SDL_WINDOW_ALLOW_HIGHDPI;
 
     if(settings.video.fullscreen) {
         videoFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -210,18 +212,11 @@ void setVideoMode(int displayIndex)
         SDL_Log("VSync disabled");
     }
     SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
-    screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, settings.video.width, settings.video.height);
-
-    // Check if texture creation failed
-    if (!screenTexture) {
-        fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
-        exit(EXIT_FAILURE);
-    }
+    // the in-game screen is rendered at the full physical resolution (4K, Retina), see updateScreenTexture()
+    updateScreenTexture();
 
     // Enable hardware acceleration
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetTextureScaleMode(screenTexture, SDL_ScaleModeNearest);
-
     SDL_ShowCursor(SDL_ENABLE);
 }
 
@@ -961,7 +956,6 @@ int main(int argc, char *argv[]) {
                 SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
                 SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
                 SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
-                SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "1");
                 SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
                 // VSync disabled by default - controlled via renderer flags in setVideoMode()
                 SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");

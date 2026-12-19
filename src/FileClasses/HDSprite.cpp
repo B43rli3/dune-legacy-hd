@@ -121,9 +121,10 @@ int directionForAngle(float angle8, int directions) {
 } // namespace HDSpriteUtil
 
 
-int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info) {
-    // 80 px per tile keeps about 1.7x the size the largest zoom level (48 px per tile) shows
-    return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f)));
+int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale) {
+    // 80 px per tile keeps about 1.7x the size the largest zoom level (48 px per tile) shows;
+    // displayScale = physical pixels per logical pixel (2-4 on 4K/Retina)
+    return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f * std::max(1.0f, displayScale))));
 }
 
 HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame)
@@ -195,11 +196,18 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         createTextures(renderer);
     }
 
-    const int size = std::max(1, static_cast<int>(std::lround(info.worldScale * tilePixels)));
+    const float size = std::max(1.0f, info.worldScale * tilePixels);
+
+    // the game may render at a higher resolution than its logical coordinates (4K, Retina):
+    // pick the level by the size in physical pixels
+    float scaleX = 1.0f;
+    float scaleY = 1.0f;
+    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    const float physicalSize = size * std::max(1.0f, std::max(scaleX, scaleY));
 
     // smallest level that is still at least as big as the frame on screen
     int lod = 0;
-    while(lod + 1 < numLods && lodFrameSize[lod + 1] >= size) {
+    while(lod + 1 < numLods && lodFrameSize[lod + 1] >= physicalSize) {
         lod++;
     }
 
@@ -207,15 +215,13 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     const int dir = HDSpriteUtil::directionForAngle(angle8, info.directions);
     const int cell = (((frame % info.frames) + info.frames) % info.frames) * info.directions + dir;
     const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
-    const SDL_Rect dest = { screenX - static_cast<int>(std::lround(info.anchorX * size)),
-                            screenY - static_cast<int>(std::lround(info.anchorY * size)),
-                            size, size };
+    const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
 
-    SDL_RenderCopy(renderer, colorTex[lod].get(), &src, &dest);
+    SDL_RenderCopyF(renderer, colorTex[lod].get(), &src, &dest);
 
     if(hasPaint && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
         SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
-        SDL_RenderCopy(renderer, paintTex[lod].get(), &src, &dest);
+        SDL_RenderCopyF(renderer, paintTex[lod].get(), &src, &dest);
     }
 }

@@ -2217,7 +2217,8 @@ void Game::initializeGameLoop() {
 void Game::renderFrame() {
     const Uint64 renderStart = SDL_GetPerformanceCounter();
     
-    SDL_SetRenderTarget(renderer, screenTexture);
+    updateScreenTexture();   // follows fullscreen toggles / display changes
+    setRenderTarget(screenTexture);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     
