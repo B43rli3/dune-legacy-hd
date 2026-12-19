@@ -244,9 +244,6 @@ void setVideoMode(int displayIndex)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_ShowCursor(SDL_ENABLE);
 
-    // keep the mouse inside the window (also in windowed mode) so edge scrolling works at every border,
-    // e.g. the bottom edge on macOS where the mouse would otherwise run into the Dock
-    SDL_SetWindowGrab(window, SDL_TRUE);
 }
 
 void toogleFullscreen()
@@ -580,6 +577,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "Scaler = ScaleHD            # Scaler to use: ScaleHD = apply manual drawn mask to upscale, Scale2x = smooth edges, ScaleNN = nearest neighbour, \n"
                                 "RotateUnitGraphics = false  # Freely rotate unit graphics, e.g. carryall graphics\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
+                                "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"
                                 "[Audio]\n"
                                 "# There are three different possibilities to play music\n"
@@ -904,6 +902,7 @@ int main(int argc, char *argv[]) {
             settings.video.scaler = myINIFile.getStringValue("Video","Scaler","ScaleHD");
             settings.video.rotateUnitGraphics = myINIFile.getBoolValue("Video","RotateUnitGraphics",false);
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
+            settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");
             settings.audio.playMusic = myINIFile.getBoolValue("Audio","Play Music", true);
             settings.audio.musicVolume = myINIFile.getIntValue("Audio","Music Volume", 64);
