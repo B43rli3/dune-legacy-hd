@@ -119,7 +119,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -675,6 +675,8 @@ std::string getUserLanguage() {
     The first house section found in the map is played by the local human player, all others by qBotDefend.
     All houses share one team so nobody wins or loses during the test.
 */
+static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
+
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
     std::ifstream in(mapFile, std::ios::binary);
     if(!in) {
@@ -710,6 +712,7 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
         currentGame->testScreenshotFile = screenshotFile;
         currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
     }
+    currentGame->testSelectAll = testSelectAllUnits;
     currentGame->runMainLoop();
     delete currentGame;
     currentGame = nullptr;
@@ -739,7 +742,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0)) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -946,6 +949,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter == "--test-select") {
+                    testSelectAllUnits = true;
                 }
             }
 
@@ -963,6 +968,10 @@ int main(int argc, char *argv[]) {
                 SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");      // Enable render batching
                 SDL_SetHint(SDL_HINT_RENDER_LINE_METHOD, "3");   // Best line rendering quality
 
+#if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_AWARENESS)
+                // without this Windows scales the window itself and the game never sees the 4K pixels
+                SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
                 if(SDL_Init(SDL_INIT_TIMER | SDL_INIT_VIDEO) < 0) {
                     THROW(sdl_error, "Couldn't initialize SDL: %s!", SDL_GetError());
                 }

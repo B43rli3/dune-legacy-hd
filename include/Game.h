@@ -781,6 +781,8 @@ public:
     /// Automated visual test (--test-map): save the rendered screen to this file at testScreenshotCycle and quit
     std::string testScreenshotFile;
     Uint32      testScreenshotCycle = 0;
+    /// --test-select: select all own units once the game runs (to check selection boxes)
+    bool        testSelectAll = false;
 private:
 
     SDL_Rect    powerIndicatorPos = {14, 146, 4, 0};    ///< position of the power indicator in the right game bar

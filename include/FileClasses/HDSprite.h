@@ -127,8 +127,8 @@ private:
     bool hasPaint = false;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
-    std::array<HDImage, NUM_LODS> colorImg;
-    std::array<HDImage, NUM_LODS> paintImg;
+    mutable std::array<HDImage, NUM_LODS> colorImg;   ///< freed once the textures exist
+    mutable std::array<HDImage, NUM_LODS> paintImg;
     mutable bool texturesCreated = false;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;

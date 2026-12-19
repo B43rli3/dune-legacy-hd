@@ -134,7 +134,8 @@ void Harvester::blitToScreen()
         }
 
         // HD sand plume: same pivot as the HD body, Frames = LASTSANDFRAME+1 in its sprite.ini
-        if(blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, frame)) {
+        // (only on an HD body: an HD plume next to the classic harvester would not line up)
+        if(bHDBody && blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, frame)) {
             if(isBadlyDamaged()) {
                 drawSmoke(x, y);
             }

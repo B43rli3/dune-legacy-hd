@@ -187,6 +187,9 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
         if(hasPaint) {
             paintTex[i] = createTextureFromImage(renderer, paintImg[i]);
         }
+        // the pixels live on the GPU now: free the CPU copies
+        colorImg[i] = HDImage{};
+        paintImg[i] = HDImage{};
     }
     texturesCreated = true;
 }

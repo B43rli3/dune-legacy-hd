@@ -71,6 +71,8 @@
 #include <units/Trooper.h>
 
 #include <array>
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 ObjectBase::ObjectBase(House* newOwner) : originalHouseID(newOwner->getHouseID()), owner(newOwner) {
@@ -373,7 +375,17 @@ bool ObjectBase::canAttack(const ObjectBase* object) const {
 
 bool ObjectBase::isOnScreen() const {
     const Coord position{ lround(getRealX()), lround(getRealY()) };
-    const Coord size{ getWidth(graphic[currentZoomlevel]) / numImagesX, getHeight(graphic[currentZoomlevel]) / numImagesY };
+    Coord size{ getWidth(graphic[currentZoomlevel]) / numImagesX, getHeight(graphic[currentZoomlevel]) / numImagesY };
+
+    // HD units are drawn larger than the classic graphic: use their frame size (in world units)
+    // so they don't pop in and out at the screen edge
+    if(graphicID >= 0) {
+        if(const HDSprite* pHD = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
+            const int hdSize = static_cast<int>(std::ceil(pHD->getInfo().worldScale * TILESIZE));
+            size.x = std::max(size.x, hdSize);
+            size.y = std::max(size.y, hdSize);
+        }
+    }
 
     return screenborder->isInsideScreen(position,size);
 }

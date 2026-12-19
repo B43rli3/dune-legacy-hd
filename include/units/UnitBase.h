@@ -274,6 +274,9 @@ protected:
         Draws only if both the hull and the turret have an HD pack.
         \return false if not drawn; the caller then draws the classic graphics
     */
+    /// draws the selection box graphic centered on the unit, grown to the size of an HD unit; returns where it was drawn
+    SDL_Rect drawSelectionBoxGraphic(SDL_Texture* selectionBox) const;
+
     bool blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8);
     bool blitHDHullAndTurret(int screenX, int screenY, const class HDSprite* pTurret, float turretAngle8);
 

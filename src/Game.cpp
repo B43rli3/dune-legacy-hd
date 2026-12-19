@@ -2222,6 +2222,16 @@ void Game::renderFrame() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     
+    if(testSelectAll) {
+        testSelectAll = false;
+        for(UnitBase* pUnit : unitList) {
+            if(pUnit->getOwner() == pLocalHouse) {
+                selectedList.insert(pUnit->getObjectID());
+                pUnit->setSelected(true);
+            }
+        }
+    }
+
     drawScreen();
 
     if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
