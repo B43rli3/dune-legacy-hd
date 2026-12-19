@@ -226,7 +226,7 @@ void MentatMenu::update() {
     }
 
     const Point mouse(drawnMouseX - getPosition().x, drawnMouseY - getPosition().y);
-    bool bPressed = (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(SDL_BUTTON_LEFT));
+    bool bPressed = (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_MASK(SDL_BUTTON_LEFT));
 
     const Point eyesPos = windowWidget.getWidgetPosition(&eyesAnim);
     const Point& eyesSize = eyesAnim.getSize();

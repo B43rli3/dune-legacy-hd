@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <misc/draw_util.h>
 #include <misc/exceptions.h>
 
@@ -27,7 +28,7 @@
 
 
 Uint32 getPixel(SDL_Surface *surface, int x, int y) {
-    int bpp = surface->format->BytesPerPixel;
+    int bpp = SDL_BYTESPERPIXEL(surface->format);
     /* Here p is the address to the pixel we want to retrieve */
     Uint8 *p = (Uint8 *)surface->pixels + (y * surface->pitch) + (x * bpp);
 
@@ -48,7 +49,7 @@ Uint32 getPixel(SDL_Surface *surface, int x, int y) {
         Uint32 value;
         value = *(Uint32 *)p;
         Uint8 r,g,b,a;
-        SDL_GetRGBA(value,surface->format,&r,&g,&b,&a);
+        sdl3::getRGBA(value, surface,&r,&g,&b,&a);
         return COLOR_RGBA(r,g,b,a);
 
     default:
@@ -59,7 +60,7 @@ Uint32 getPixel(SDL_Surface *surface, int x, int y) {
 
 void putPixel(SDL_Surface *surface, int x, int y, Uint32 color) {
     if(x >= 0 && x < surface->w && y >=0 && y < surface->h) {
-        int bpp = surface->format->BytesPerPixel;
+        int bpp = SDL_BYTESPERPIXEL(surface->format);
         /* Here p is the address to the pixel want to set */
         Uint8 *p = (Uint8 *)surface->pixels + y * surface->pitch + x * bpp;
 
@@ -85,7 +86,7 @@ void putPixel(SDL_Surface *surface, int x, int y, Uint32 color) {
             break;
 
         case 4:
-            *(Uint32 *)p = MapRGBA(surface->format, color);
+            *(Uint32 *)p = MapRGBA(surface, color);
             break;
         }
     }
@@ -125,7 +126,7 @@ void drawVLineNoLock(SDL_Surface *surface, int x, int y1, int y2, Uint32 color) 
 
 
 void drawHLine(SDL_Surface *surface, int x1, int y, int x2, Uint32 color) {
-    if(!SDL_MUSTLOCK(surface) || (SDL_LockSurface(surface) == 0)) {
+    if(!SDL_MUSTLOCK(surface) || SDL_LockSurface(surface)) {
         drawHLineNoLock(surface, x1, y, x2, color);
 
         if(SDL_MUSTLOCK(surface)) {
@@ -136,7 +137,7 @@ void drawHLine(SDL_Surface *surface, int x1, int y, int x2, Uint32 color) {
 
 
 void drawVLine(SDL_Surface *surface, int x, int y1, int y2, Uint32 color) {
-    if(!SDL_MUSTLOCK(surface) || (SDL_LockSurface(surface) == 0)) {
+    if(!SDL_MUSTLOCK(surface) || SDL_LockSurface(surface)) {
         drawVLineNoLock(surface, x, y1, y2, color);
 
         if (SDL_MUSTLOCK(surface)) {
@@ -147,7 +148,7 @@ void drawVLine(SDL_Surface *surface, int x, int y1, int y2, Uint32 color) {
 
 
 void drawRect(SDL_Surface *surface, int x1, int y1, int x2, int y2, Uint32 color) {
-    if(!SDL_MUSTLOCK(surface) || (SDL_LockSurface(surface) == 0)) {
+    if(!SDL_MUSTLOCK(surface) || SDL_LockSurface(surface)) {
         int min = x1;
         int max = x2;
 
@@ -190,12 +191,12 @@ void updateScreenTexture() {
     const int logicalH = settings.video.height;
     int outputW = logicalW;
     int outputH = logicalH;
-    if(SDL_GetRendererOutputSize(renderer, &outputW, &outputH) != 0 || outputW <= 0 || outputH <= 0) {
+    if(!SDL_GetCurrentRenderOutputSize(renderer, &outputW, &outputH) || outputW <= 0 || outputH <= 0) {
         outputW = logicalW;
         outputH = logicalH;
     }
 
-    // same letterboxing as SDL_RenderSetLogicalSize: the smaller ratio wins
+    // same letterboxing as SDL_SetRenderLogicalPresentation: the smaller ratio wins
     float scale = std::min(static_cast<float>(outputW) / logicalW, static_cast<float>(outputH) / logicalH);
     scale = std::max(1.0f, scale);
 
@@ -205,10 +206,10 @@ void updateScreenTexture() {
         scale = roundedScale;
     }
 
-    SDL_RendererInfo info;
-    if(SDL_GetRendererInfo(renderer, &info) == 0 && info.max_texture_width > 0 && info.max_texture_height > 0) {
-        scale = std::min(scale, std::min(static_cast<float>(info.max_texture_width) / logicalW,
-                                         static_cast<float>(info.max_texture_height) / logicalH));
+    const int maxTextureSize = static_cast<int>(SDL_GetNumberProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0));
+    if(maxTextureSize > 0) {
+        scale = std::min(scale, std::min(static_cast<float>(maxTextureSize) / logicalW,
+                                         static_cast<float>(maxTextureSize) / logicalH));
         scale = std::max(1.0f, scale);
     }
 
@@ -218,7 +219,7 @@ void updateScreenTexture() {
     if(screenTexture != nullptr) {
         int w = 0;
         int h = 0;
-        SDL_QueryTexture(screenTexture, nullptr, nullptr, &w, &h);
+        sdl3::queryTexture(screenTexture, nullptr, nullptr, &w, &h);
         if(w == texW && h == texH) {
             return;
         }
@@ -236,7 +237,7 @@ void updateScreenTexture() {
         fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
-    SDL_SetTextureScaleMode(screenTexture, SDL_ScaleModeNearest);
+    SDL_SetTextureScaleMode(screenTexture, SDL_SCALEMODE_NEAREST);
     screenTextureScale = (texW == logicalW && texH == logicalH) ? 1.0f : scale;
     SDL_Log("Screen: logical %dx%d, rendered at %dx%d (scale %.2f)", logicalW, logicalH, texW, texH, screenTextureScale);
 }
@@ -244,7 +245,7 @@ void updateScreenTexture() {
 void setRenderTarget(SDL_Texture* target) {
     SDL_SetRenderTarget(renderer, target);
     if(target != nullptr && target == screenTexture && screenTextureScale != 1.0f) {
-        SDL_RenderSetScale(renderer, screenTextureScale, screenTextureScale);
+        SDL_SetRenderScale(renderer, screenTextureScale, screenTextureScale);
     }
 }
 
@@ -296,22 +297,22 @@ SDL_Color getHouseRampColor(int paletteIndex) {
 }
 
 void applyHouseRampToSurface(SDL_Surface* pSurface, int houseRampStart) {
-    if(pSurface == nullptr || pSurface->format->BytesPerPixel != 1 || pSurface->format->palette == nullptr) {
+    if(pSurface == nullptr || SDL_BYTESPERPIXEL(pSurface->format) != 1 || sdl3::palette(pSurface) == nullptr) {
         return;
     }
     for(const HouseRamp& ramp : houseRamps) {
-        if(ramp.initialized && ramp.start == houseRampStart && pSurface->format->palette->ncolors >= ramp.start + 7) {
+        if(ramp.initialized && ramp.start == houseRampStart && sdl3::palette(pSurface)->ncolors >= ramp.start + 7) {
             // give the surface its own palette first: a converted surface may share the palette object
             // with its source (sdl2-compat), and the Harkonnen original must keep the original colors
-            SDL_Palette* pOld = pSurface->format->palette;
-            SDL_Palette* pOwn = SDL_AllocPalette(pOld->ncolors);
+            SDL_Palette* pOld = sdl3::palette(pSurface);
+            SDL_Palette* pOwn = SDL_CreatePalette(pOld->ncolors);
             if(pOwn == nullptr) {
                 return;
             }
             SDL_SetPaletteColors(pOwn, pOld->colors, 0, pOld->ncolors);
             SDL_SetPaletteColors(pOwn, ramp.colors.data(), ramp.start, 7);
             SDL_SetSurfacePalette(pSurface, pOwn);
-            SDL_FreePalette(pOwn);   // the surface holds its own reference
+            SDL_DestroyPalette(pOwn);   // the surface holds its own reference
         }
     }
 }
@@ -324,30 +325,33 @@ sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer) {
     SDL_Rect rendererSize = { 0, 0, 0, 0 };
     SDL_Texture* pTarget = SDL_GetRenderTarget(renderer);
     if(pTarget != nullptr) {
-        SDL_QueryTexture(pTarget, nullptr, nullptr, &rendererSize.w, &rendererSize.h);
+        sdl3::queryTexture(pTarget, nullptr, nullptr, &rendererSize.w, &rendererSize.h);
     } else {
-        SDL_GetRendererOutputSize(renderer, &rendererSize.w, &rendererSize.h);
+        SDL_GetCurrentRenderOutputSize(renderer, &rendererSize.w, &rendererSize.h);
     }
 
     float oldScaleX = 1.0f;
     float oldScaleY = 1.0f;
     int oldLogicalW = 0;
     int oldLogicalH = 0;
-    SDL_RenderGetScale(renderer, &oldScaleX, &oldScaleY);
-    SDL_RenderGetLogicalSize(renderer, &oldLogicalW, &oldLogicalH);
+    SDL_GetRenderScale(renderer, &oldScaleX, &oldScaleY);
+    sdl3::getLogicalSize(renderer, &oldLogicalW, &oldLogicalH);
     if(pTarget == nullptr && oldLogicalW > 0) {
-        SDL_RenderSetLogicalSize(renderer, 0, 0);
+        sdl3::setLogicalSize(renderer, 0, 0);
     }
-    SDL_RenderSetScale(renderer, 1.0f, 1.0f);
-    SDL_RenderSetViewport(renderer, nullptr);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    SDL_SetRenderViewport(renderer, nullptr);
 
-    sdl2::surface_ptr pScreen{ SDL_CreateRGBSurface(0, rendererSize.w, rendererSize.h, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
-    const bool bOK = (pScreen != nullptr) && (SDL_RenderReadPixels(renderer, &rendererSize, SCREEN_FORMAT, pScreen->pixels, pScreen->pitch) == 0);
+    sdl2::surface_ptr pScreen;
+    if(sdl2::surface_ptr pRead{ SDL_RenderReadPixels(renderer, &rendererSize) }) {
+        pScreen = sdl2::surface_ptr{ SDL_ConvertSurface(pRead.get(), SCREEN_FORMAT) };
+    }
+    const bool bOK = (pScreen != nullptr);
 
     if(pTarget == nullptr && oldLogicalW > 0) {
-        SDL_RenderSetLogicalSize(renderer, oldLogicalW, oldLogicalH);
+        sdl3::setLogicalSize(renderer, oldLogicalW, oldLogicalH);
     } else {
-        SDL_RenderSetScale(renderer, oldScaleX, oldScaleY);
+        SDL_SetRenderScale(renderer, oldScaleX, oldScaleY);
     }
 
     if(!bOK) {
@@ -355,25 +359,12 @@ sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer) {
         return nullptr;
     }
 
-    SDL_version version;
-    SDL_GetVersion(&version);
-
-    if((version.major <= 2) && (version.minor <= 0) && (version.patch <= 4)) {
-        // Fix bug in SDL2 OpenGL Backend (SDL bug #2740 and #3350) in SDL version <= 2.0.4
-        SDL_RendererInfo rendererInfo;
-        SDL_GetRendererInfo(renderer, &rendererInfo);
-        if(strcmp(rendererInfo.name, "opengl") == 0) {
-            if(SDL_GetRenderTarget(renderer) != nullptr) {
-                return flipHSurface(pScreen.get());
-            }
-        }
-    }
 
     return pScreen;
 }
 
 void replaceColor(SDL_Surface *surface, Uint32 oldColor, Uint32 newColor) {
-    if(!SDL_MUSTLOCK(surface) || (SDL_LockSurface(surface) == 0)) {
+    if(!SDL_MUSTLOCK(surface) || SDL_LockSurface(surface)) {
         for(int y = 0; y < surface->h; y++) {
             Uint8 *p = (Uint8 *)surface->pixels + (y * surface->pitch);
 
@@ -392,7 +383,7 @@ void replaceColor(SDL_Surface *surface, Uint32 oldColor, Uint32 newColor) {
 }
 
 void mapColor(SDL_Surface *surface, Uint8 colorMap[256]) {
-    if(!SDL_MUSTLOCK(surface) || (SDL_LockSurface(surface) == 0)) {
+    if(!SDL_MUSTLOCK(surface) || SDL_LockSurface(surface)) {
         for(int y = 0; y < surface->h; y++) {
             Uint8 *p = (Uint8 *)surface->pixels + (y * surface->pitch);
 
@@ -410,7 +401,7 @@ void mapColor(SDL_Surface *surface, Uint8 colorMap[256]) {
 
 sdl2::surface_ptr copySurface(SDL_Surface* inSurface) {
     //return SDL_DisplayFormat(inSurface);
-    sdl2::surface_ptr surface{ SDL_ConvertSurface(inSurface, inSurface->format, inSurface->flags) };
+    sdl2::surface_ptr surface{ sdl3::copySurface(inSurface) };
     if( surface == nullptr) {
         THROW(std::invalid_argument, std::string("copySurface(): SDL_ConvertSurface() failed: ") + std::string(SDL_GetError()));
     }
@@ -425,9 +416,9 @@ sdl2::surface_ptr copySurface(SDL_Surface* inSurface) {
 
 sdl2::surface_ptr convertSurfaceToDisplayFormat(SDL_Surface* inSurface) {
 
-    sdl2::surface_ptr pSurface{ SDL_ConvertSurfaceFormat(inSurface, SCREEN_FORMAT, 0) };
+    sdl2::surface_ptr pSurface{ SDL_ConvertSurface(inSurface, SCREEN_FORMAT) };
     if(pSurface == nullptr) {
-        THROW(std::invalid_argument, std::string("convertSurfaceToDisplayFormat(): SDL_ConvertSurfaceFormat() failed: ") + std::string(SDL_GetError()));
+        THROW(std::invalid_argument, std::string("convertSurfaceToDisplayFormat(): SDL_ConvertSurface() failed: ") + std::string(SDL_GetError()));
     }
 
     return pSurface;
@@ -467,18 +458,18 @@ sdl2::texture_ptr convertSurfaceToTexture(SDL_Surface* inSurface) {
 
 sdl2::surface_ptr scaleSurface(SDL_Surface *surf, double ratio) {
 
-    sdl2::surface_ptr scaled{ SDL_CreateRGBSurface(0, static_cast<int>(surf->w * ratio),static_cast<int>(surf->h * ratio),8,0,0,0,0) };
+    sdl2::surface_ptr scaled{ sdl3::createRGBSurface(0, static_cast<int>(surf->w * ratio),static_cast<int>(surf->h * ratio),8,0,0,0,0) };
     if(scaled == nullptr) {
         return nullptr;
     }
-    SDL_SetPaletteColors(scaled->format->palette, surf->format->palette->colors, 0, surf->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(scaled), sdl3::palette(surf)->colors, 0, sdl3::palette(surf)->ncolors);
     Uint32 ckey;
-    const auto has_ckey = !SDL_GetColorKey(surf, &ckey);
+    const auto has_ckey = SDL_GetSurfaceColorKey(surf, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(scaled.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(scaled.get(), true, ckey);
     }
-    if (surf->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(scaled.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(surf)) {
+        SDL_SetSurfaceRLE(scaled.get(), true);
     }
 
     sdl2::surface_lock lock_scaled{ scaled.get() };
@@ -503,22 +494,22 @@ sdl2::surface_ptr getSubPicture(SDL_Surface* pic, int left, int top, int width, 
     sdl2::surface_ptr returnPic;
 
     // create new picture surface
-    if(pic->format->BitsPerPixel == 8) {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
+    if(SDL_BITSPERPIXEL(pic->format) == 8) {
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
         if(returnPic == nullptr) {
             THROW(std::runtime_error, "getSubPicture(): Cannot create new Picture!");
         }
-        SDL_SetPaletteColors(returnPic->format->palette, pic->format->palette->colors, 0, pic->format->palette->ncolors);
+        SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(pic)->colors, 0, sdl3::palette(pic)->ncolors);
         Uint32 ckey;
-        const auto has_ckey = !SDL_GetColorKey(pic, &ckey);
+        const auto has_ckey = SDL_GetSurfaceColorKey(pic, &ckey);
         if (has_ckey) {
-            SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+            SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
         }
-        if (pic->flags & SDL_RLEACCEL) {
-            SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+        if (SDL_SurfaceHasRLE(pic)) {
+            SDL_SetSurfaceRLE(returnPic.get(), true);
         }
     } else {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
         if(returnPic == nullptr) {
             THROW(std::runtime_error, "getSubPicture(): Cannot create new Picture!");
         }
@@ -567,19 +558,19 @@ sdl2::surface_ptr rotateSurfaceLeft(SDL_Surface* inputPic) {
     }
 
     // create new picture surface
-    sdl2::surface_ptr returnPic{ SDL_CreateRGBSurface(0, inputPic->h, inputPic->w, 8, 0, 0, 0, 0) };
+    sdl2::surface_ptr returnPic{ sdl3::createRGBSurface(0, inputPic->h, inputPic->w, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         THROW(std::runtime_error, "rotateSurface(): Cannot create new Picture!");
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, inputPic->format->palette->colors, 0, inputPic->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(inputPic)->colors, 0, sdl3::palette(inputPic)->ncolors);
     Uint32 ckey;
-    const auto has_ckey = !SDL_GetColorKey(inputPic, &ckey);
+    const auto has_ckey = SDL_GetSurfaceColorKey(inputPic, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (inputPic->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(inputPic)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     sdl2::surface_lock lock_pic{ returnPic.get() };
@@ -603,19 +594,19 @@ sdl2::surface_ptr rotateSurfaceRight(SDL_Surface* inputPic) {
     }
 
     // create new picture surface
-    sdl2::surface_ptr returnPic{ SDL_CreateRGBSurface(0, inputPic->h, inputPic->w, 8, 0, 0, 0, 0) };
+    sdl2::surface_ptr returnPic{ sdl3::createRGBSurface(0, inputPic->h, inputPic->w, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         THROW(std::runtime_error, "rotateSurface(): Cannot create new Picture!");
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, inputPic->format->palette->colors, 0, inputPic->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(inputPic)->colors, 0, sdl3::palette(inputPic)->ncolors);
     Uint32 ckey;
-    const auto has_ckey = !SDL_GetColorKey(inputPic, &ckey);
+    const auto has_ckey = SDL_GetSurfaceColorKey(inputPic, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (inputPic->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(inputPic)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     sdl2::surface_lock lock_pic{ returnPic.get() };
@@ -641,23 +632,23 @@ sdl2::surface_ptr flipHSurface(SDL_Surface* inputPic) {
     sdl2::surface_ptr returnPic;
 
     // create new picture surface
-    if (inputPic->format->BitsPerPixel == 8) {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, inputPic->w, inputPic->h, 8, 0, 0, 0, 0) };
+    if (SDL_BITSPERPIXEL(inputPic->format) == 8) {
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, inputPic->w, inputPic->h, 8, 0, 0, 0, 0) };
         if (returnPic == nullptr) {
             THROW(std::runtime_error, "flipHSurface(): Cannot create new Picture!");
         }
-        SDL_SetPaletteColors(returnPic->format->palette, inputPic->format->palette->colors, 0, inputPic->format->palette->ncolors);
+        SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(inputPic)->colors, 0, sdl3::palette(inputPic)->ncolors);
         Uint32 ckey;
-        const auto has_ckey = !SDL_GetColorKey(inputPic, &ckey);
+        const auto has_ckey = SDL_GetSurfaceColorKey(inputPic, &ckey);
         if (has_ckey) {
-            SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+            SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
         }
-        if (inputPic->flags & SDL_RLEACCEL) {
-            SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+        if (SDL_SurfaceHasRLE(inputPic)) {
+            SDL_SetSurfaceRLE(returnPic.get(), true);
         }
     }
     else {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, inputPic->w, inputPic->h, 32, RMASK, GMASK, BMASK, AMASK) };
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, inputPic->w, inputPic->h, 32, RMASK, GMASK, BMASK, AMASK) };
         if (returnPic == nullptr) {
             THROW(std::runtime_error, "flipHSurface(): Cannot create new Picture!");
         }
@@ -685,23 +676,23 @@ sdl2::surface_ptr flipVSurface(SDL_Surface* inputPic) {
     sdl2::surface_ptr returnPic;
 
     // create new picture surface
-    if (inputPic->format->BitsPerPixel == 8) {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, inputPic->w, inputPic->h, 8, 0, 0, 0, 0) };
+    if (SDL_BITSPERPIXEL(inputPic->format) == 8) {
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, inputPic->w, inputPic->h, 8, 0, 0, 0, 0) };
         if (returnPic == nullptr) {
             THROW(std::runtime_error, "flipHSurface(): Cannot create new Picture!");
         }
-        SDL_SetPaletteColors(returnPic->format->palette, inputPic->format->palette->colors, 0, inputPic->format->palette->ncolors);
+        SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(inputPic)->colors, 0, sdl3::palette(inputPic)->ncolors);
         Uint32 ckey;
-        const auto has_ckey = !SDL_GetColorKey(inputPic, &ckey);
+        const auto has_ckey = SDL_GetSurfaceColorKey(inputPic, &ckey);
         if (has_ckey) {
-            SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+            SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
         }
-        if (inputPic->flags & SDL_RLEACCEL) {
-            SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+        if (SDL_SurfaceHasRLE(inputPic)) {
+            SDL_SetSurfaceRLE(returnPic.get(), true);
         }
     }
     else {
-        returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, inputPic->w, inputPic->h, 32, RMASK, GMASK, BMASK, AMASK) };
+        returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, inputPic->w, inputPic->h, 32, RMASK, GMASK, BMASK, AMASK) };
         if (returnPic == nullptr) {
             THROW(std::runtime_error, "flipHSurface(): Cannot create new Picture!");
         }
@@ -726,13 +717,13 @@ sdl2::surface_ptr createShadowSurface(SDL_Surface* source) {
         THROW(std::invalid_argument, "createShadowSurface(): source == nullptr!");
     }
 
-    sdl2::surface_ptr retPic{ SDL_ConvertSurface(source, source->format, source->flags) };
+    sdl2::surface_ptr retPic{ sdl3::copySurface(source) };
 
     if(retPic == nullptr) {
         THROW(std::runtime_error, "createShadowSurface(): Cannot copy image!");
     }
 
-    if(retPic->format->BytesPerPixel == 1) {
+    if(SDL_BYTESPERPIXEL(retPic->format) == 1) {
         SDL_SetSurfaceBlendMode(retPic.get(), SDL_BLENDMODE_NONE);
     }
 
@@ -748,7 +739,7 @@ sdl2::surface_ptr createShadowSurface(SDL_Surface* source) {
     }
 
     SDL_Color transparent = { 0, 0, 0, 128 };
-    SDL_SetPaletteColors(retPic->format->palette, &transparent, PALCOLOR_BLACK, 1);
+    SDL_SetPaletteColors(sdl3::palette(retPic), &transparent, PALCOLOR_BLACK, 1);
 
     return retPic;
 }
@@ -758,12 +749,12 @@ sdl2::surface_ptr mapSurfaceColorRange(SDL_Surface* source, int srcColor, int de
     if (!source)
         THROW(std::runtime_error, "mapSurfaceColorRange(): Null source!");
 
-    sdl2::surface_ptr retPic{ SDL_ConvertSurface(source,source->format,source->flags) };
+    sdl2::surface_ptr retPic{ sdl3::copySurface(source) };
 
     if (!source)
         THROW(std::runtime_error, "mapSurfaceColorRange(): Cannot copy image!");
 
-    if (retPic->format->BytesPerPixel == 1) {
+    if (SDL_BYTESPERPIXEL(retPic->format) == 1) {
         SDL_SetSurfaceBlendMode(retPic.get(), SDL_BLENDMODE_NONE);
     }
 

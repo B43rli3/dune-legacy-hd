@@ -36,19 +36,19 @@ Pakfile::Pakfile(const std::string& pakfilename, bool write)
 
     if(write == false) {
         // Open for reading
-        if( (fPakFile = SDL_RWFromFile(filename.c_str(), "rb")) == nullptr) {
+        if( (fPakFile = SDL_IOFromFile(filename.c_str(), "rb")) == nullptr) {
             THROW(std::invalid_argument, "Pakfile::Pakfile(): Cannot open " + pakfilename + "!");
         }
 
         try {
             readIndex();
         } catch (std::exception&) {
-            SDL_RWclose(fPakFile);
+            SDL_CloseIO(fPakFile);
             throw;
         }
     } else {
         // Open for writing
-        if( (fPakFile = SDL_RWFromFile(filename.c_str(), "wb")) == nullptr) {
+        if( (fPakFile = SDL_IOFromFile(filename.c_str(), "wb")) == nullptr) {
             THROW(std::invalid_argument, "Pakfile::Pakfile(): Cannot open " + pakfilename + "!");
         }
     }
@@ -76,18 +76,18 @@ Pakfile::~Pakfile()
             #else
             Uint32 startoffset = fileEntries[i].startOffset + headersize;
             #endif
-            SDL_RWwrite(fPakFile,(char*) &startoffset,sizeof(Uint32),1);
-            SDL_RWwrite(fPakFile,fileEntries[i].filename.c_str(), fileEntries[i].filename.length() + 1,1);
+            sdl3::writeIO(fPakFile,(char*) &startoffset,sizeof(Uint32),1);
+            sdl3::writeIO(fPakFile,fileEntries[i].filename.c_str(), fileEntries[i].filename.length() + 1,1);
         }
         Uint32 tmp = 0;
-        SDL_RWwrite(fPakFile,(char*) &tmp, sizeof(Uint32), 1);
+        sdl3::writeIO(fPakFile,(char*) &tmp, sizeof(Uint32), 1);
 
         // write out data
-        SDL_RWwrite(fPakFile,writeOutData,numWriteOutData,1);
+        sdl3::writeIO(fPakFile,writeOutData,numWriteOutData,1);
     }
 
     if(fPakFile != nullptr) {
-        SDL_RWclose(fPakFile);
+        SDL_CloseIO(fPakFile);
     }
 
     if(writeOutData != nullptr) {
@@ -118,7 +118,7 @@ const std::string& Pakfile::getFilename(unsigned int index) const {
     \param  rwop        Data to add (the SDL_RWop can be read-only but must support seeking)
     \param  filename    This is the filename the data is added with
 */
-void Pakfile::addFile(SDL_RWops* rwop, const std::string& filename) {
+void Pakfile::addFile(SDL_IOStream* rwop, const std::string& filename) {
     if(write == false) {
         THROW(std::runtime_error, "Pakfile::addFile(): Pakfile is opened for read-only!");
     }
@@ -128,7 +128,7 @@ void Pakfile::addFile(SDL_RWops* rwop, const std::string& filename) {
     }
 
 
-    size_t filelength = static_cast<size_t>(SDL_RWsize(rwop));
+    size_t filelength = static_cast<size_t>(SDL_GetIOSize(rwop));
 
     char* extendedBuffer;
     if((extendedBuffer = (char*) realloc(writeOutData,numWriteOutData+filelength)) == nullptr) {
@@ -137,7 +137,7 @@ void Pakfile::addFile(SDL_RWops* rwop, const std::string& filename) {
         writeOutData = extendedBuffer;
     }
 
-    if(SDL_RWread(rwop,writeOutData + numWriteOutData,1,filelength) != filelength) {
+    if(sdl3::readIO(rwop,writeOutData + numWriteOutData,1,filelength) != filelength) {
         // revert the buffer to the original size
         char* shrinkedBuffer;
         if((shrinkedBuffer = (char*) realloc(writeOutData,numWriteOutData)) == nullptr) {
@@ -145,7 +145,7 @@ void Pakfile::addFile(SDL_RWops* rwop, const std::string& filename) {
             THROW(std::runtime_error, "Pakfile::addFile(): realloc failed!");
         }
         writeOutData = shrinkedBuffer;
-        THROW(std::runtime_error, "Pakfile::addFile(): SDL_RWread failed!");
+        THROW(std::runtime_error, "Pakfile::addFile(): SDL_ReadIO failed!");
     }
 
     PakFileEntry newPakFileEntry;
@@ -157,18 +157,18 @@ void Pakfile::addFile(SDL_RWops* rwop, const std::string& filename) {
 
     numWriteOutData += filelength;
 
-    SDL_RWseek(rwop,0,SEEK_SET);
+    SDL_SeekIO(rwop,0,SDL_IO_SEEK_SET);
 }
 
 /// Opens a file in this PAK-File.
 /**
     This method opens the file specified by filename. It is only allowed if the Pakfile is opened for reading.
-    The returned SDL_RWops-structure can be used readonly with SDL_RWread, SDL_RWsize, SDL_RWseek and SDL_RWclose. No writing
+    The returned SDL_IOStream-structure can be used readonly with SDL_ReadIO, SDL_GetIOSize, SDL_SeekIO and SDL_CloseIO. No writing
     is supported.<br>
-    NOTICE: The returned SDL_RWops-Structure is only valid as long as this Pakfile-Object exists. It gets
+    NOTICE: The returned SDL_IOStream-Structure is only valid as long as this Pakfile-Object exists. It gets
     invalid as soon as Pakfile:~Pakfile() is executed.
     \param  filename    The name of this file
-    \return SDL_RWops for this file
+    \return SDL_IOStream for this file
 */
 sdl2::RWops_ptr Pakfile::openFile(const std::string& filename) {
     if(write == true) {
@@ -188,26 +188,24 @@ sdl2::RWops_ptr Pakfile::openFile(const std::string& filename) {
         THROW(io_error, "Pakfile::openFile(): Cannot find file with name '%s' in this PAK file!", filename.c_str());
     }
 
-    // alloc RWop
-    SDL_RWops *pRWop;
-    if((pRWop = SDL_AllocRW()) == nullptr) {
-        throw std::bad_alloc();
-    }
-
-    // alloc RWopData
     RWopData* pRWopData = new RWopData();
-
-    pRWop->type = PAKFILE_RWOP_TYPE;
     pRWopData->curPakfile = this;
     pRWopData->fileOffset = 0;
     pRWopData->fileIndex = index;
 
-    pRWop->read = Pakfile::ReadFile;
-    pRWop->write = Pakfile::WriteFile;
-    pRWop->size = Pakfile::SizeFile;
-    pRWop->seek = Pakfile::SeekFile;
-    pRWop->close = Pakfile::CloseFile;
-    pRWop->hidden.unknown.data1 = (void*) pRWopData;
+    SDL_IOStreamInterface iface;
+    SDL_INIT_INTERFACE(&iface);
+    iface.size = Pakfile::SizeFile;
+    iface.seek = Pakfile::SeekFile;
+    iface.read = Pakfile::ReadFile;
+    iface.write = Pakfile::WriteFile;
+    iface.close = Pakfile::CloseFile;
+
+    SDL_IOStream* pRWop = SDL_OpenIO(&iface, pRWopData);
+    if(pRWop == nullptr) {
+        delete pRWopData;
+        throw std::bad_alloc();
+    }
 
     return sdl2::RWops_ptr{ pRWop };
 }
@@ -223,134 +221,92 @@ bool Pakfile::exists(const std::string& filename) const {
 }
 
 
-size_t Pakfile::ReadFile(SDL_RWops* pRWop, void *ptr, size_t size, size_t n) {
-    if((pRWop == nullptr) || (ptr == nullptr) || (pRWop->hidden.unknown.data1 == nullptr)
-        || (pRWop->type != PAKFILE_RWOP_TYPE)) {
-            return 0;
+size_t SDLCALL Pakfile::ReadFile(void* userdata, void* ptr, size_t size, SDL_IOStatus* status) {
+    RWopData* pRWopData = static_cast<RWopData*>(userdata);
+    if((pRWopData == nullptr) || (ptr == nullptr)) {
+        *status = SDL_IO_STATUS_ERROR;
+        return 0;
     }
 
-    int bytes2read = size*n;
-
-    RWopData* pRWopData = static_cast<RWopData*>(pRWop->hidden.unknown.data1);
     Pakfile* pPakfile = pRWopData->curPakfile;
-    if(pPakfile == nullptr) {
+    if((pPakfile == nullptr) || (pRWopData->fileIndex >= pPakfile->fileEntries.size())) {
+        *status = SDL_IO_STATUS_ERROR;
         return 0;
     }
 
-    if(pRWopData->fileIndex >= pPakfile->fileEntries.size()) {
+    const PakFileEntry& entry = pPakfile->fileEntries[pRWopData->fileIndex];
+    const uint64_t readstartoffset = static_cast<uint64_t>(entry.startOffset) + pRWopData->fileOffset;
+    if(readstartoffset > entry.endOffset) {
+        *status = SDL_IO_STATUS_EOF;
         return 0;
     }
 
-    uint32_t readstartoffset = pPakfile->fileEntries[pRWopData->fileIndex].startOffset + pRWopData->fileOffset;
-
-    if(readstartoffset > pPakfile->fileEntries[pRWopData->fileIndex].endOffset) {
+    size_t bytes2read = size;
+    if(readstartoffset + bytes2read > static_cast<uint64_t>(entry.endOffset) + 1) {
+        bytes2read = static_cast<size_t>(static_cast<uint64_t>(entry.endOffset) + 1 - readstartoffset);
+    }
+    if(bytes2read == 0) {
+        *status = SDL_IO_STATUS_EOF;
         return 0;
     }
 
-    if(readstartoffset + bytes2read > pPakfile->fileEntries[pRWopData->fileIndex].endOffset) {
-        bytes2read = pPakfile->fileEntries[pRWopData->fileIndex].endOffset + 1 - readstartoffset;
-        // round to last full block
-        bytes2read /= size;
-        bytes2read *= size;
-        if(bytes2read == 0) {
-            return 0;
-        }
-    }
-
-    if(SDL_RWseek(pPakfile->fPakFile,readstartoffset,SEEK_SET) < 0) {
+    if(SDL_SeekIO(pPakfile->fPakFile, static_cast<Sint64>(readstartoffset), SDL_IO_SEEK_SET) < 0) {
+        *status = SDL_IO_STATUS_ERROR;
         return 0;
     }
 
-    if(SDL_RWread(pPakfile->fPakFile,ptr,bytes2read,1) != 1) {
-        return 0;
+    const size_t bytesRead = SDL_ReadIO(pPakfile->fPakFile, ptr, bytes2read);
+    pRWopData->fileOffset += bytesRead;
+    if(bytesRead < size) {
+        *status = SDL_IO_STATUS_EOF;
     }
-
-    pRWopData->fileOffset += bytes2read;
-    return bytes2read/size;
+    return bytesRead;
 }
 
-size_t Pakfile::WriteFile(SDL_RWops *pRWop, const void *ptr, size_t size, size_t n) {
+size_t SDLCALL Pakfile::WriteFile(void* /*userdata*/, const void* /*ptr*/, size_t /*size*/, SDL_IOStatus* status) {
+    *status = SDL_IO_STATUS_READONLY;
     return 0;
 }
 
-Sint64 Pakfile::SizeFile(SDL_RWops *pRWop) {
-    if((pRWop == nullptr) || (pRWop->hidden.unknown.data1 == nullptr)
-        || (pRWop->type != PAKFILE_RWOP_TYPE)) {
+Sint64 SDLCALL Pakfile::SizeFile(void* userdata) {
+    RWopData* pRWopData = static_cast<RWopData*>(userdata);
+    if(pRWopData == nullptr) {
         return -1;
     }
-
-    RWopData* pRWopData = static_cast<RWopData*>(pRWop->hidden.unknown.data1);
     Pakfile* pPakfile = pRWopData->curPakfile;
-    if(pPakfile == nullptr) {
+    if((pPakfile == nullptr) || (pRWopData->fileIndex >= pPakfile->fileEntries.size())) {
         return -1;
     }
-
-    if(pRWopData->fileIndex >= pPakfile->fileEntries.size()) {
-        return -1;
-    }
-
-    return static_cast<Sint64>(pPakfile->fileEntries[pRWopData->fileIndex].endOffset - pPakfile->fileEntries[pRWopData->fileIndex].startOffset + 1);
+    const PakFileEntry& entry = pPakfile->fileEntries[pRWopData->fileIndex];
+    return static_cast<Sint64>(entry.endOffset - entry.startOffset + 1);
 }
 
-Sint64 Pakfile::SeekFile(SDL_RWops *pRWop, Sint64 offset, int whence) {
-    if((pRWop == nullptr) || (pRWop->hidden.unknown.data1 == nullptr)
-        || (pRWop->type != PAKFILE_RWOP_TYPE)) {
-        return -1;
-    }
-
-    RWopData* pRWopData = static_cast<RWopData*>(pRWop->hidden.unknown.data1);
-    Pakfile* pPakfile = pRWopData->curPakfile;
-    if(pPakfile == nullptr) {
-        return -1;
-    }
-
-    if(pRWopData->fileIndex >= pPakfile->fileEntries.size()) {
+Sint64 SDLCALL Pakfile::SeekFile(void* userdata, Sint64 offset, SDL_IOWhence whence) {
+    RWopData* pRWopData = static_cast<RWopData*>(userdata);
+    const Sint64 fileSize = SizeFile(userdata);
+    if(fileSize < 0) {
         return -1;
     }
 
     Sint64 newOffset;
-
     switch(whence) {
-        case SEEK_SET:
-        {
-            newOffset = offset;
-        } break;
-
-        case SEEK_CUR:
-        {
-            newOffset = pRWopData->fileOffset + offset;
-        } break;
-
-        case SEEK_END:
-        {
-            newOffset = pPakfile->fileEntries[pRWopData->fileIndex].endOffset - pPakfile->fileEntries[pRWopData->fileIndex].startOffset + 1 + offset;
-        } break;
-
-        default:
-        {
-            return -1;
-        } break;
+        case SDL_IO_SEEK_SET:   newOffset = offset; break;
+        case SDL_IO_SEEK_CUR:   newOffset = static_cast<Sint64>(pRWopData->fileOffset) + offset; break;
+        case SDL_IO_SEEK_END:   newOffset = fileSize + offset; break;
+        default:                return SDL_SetError("Pakfile: invalid whence"), -1;
     }
 
-    if(newOffset > (pPakfile->fileEntries[pRWopData->fileIndex].endOffset - pPakfile->fileEntries[pRWopData->fileIndex].startOffset + 1)) {
-        return -1;
+    if(newOffset < 0 || newOffset > fileSize) {
+        return SDL_SetError("Pakfile: seek outside of the file"), -1;
     }
 
     pRWopData->fileOffset = static_cast<size_t>(newOffset);
     return newOffset;
 }
 
-int Pakfile::CloseFile(SDL_RWops *pRWop) {
-    if((pRWop == nullptr) || (pRWop->hidden.unknown.data1 == nullptr)
-        || (pRWop->type != PAKFILE_RWOP_TYPE)) {
-        return -1;
-    }
-
-    RWopData* pRWopData = static_cast<RWopData*>(pRWop->hidden.unknown.data1);
-    delete pRWopData;
-    pRWop->hidden.unknown.data1 = nullptr;
-    SDL_FreeRW(pRWop);
-    return 0;
+bool SDLCALL Pakfile::CloseFile(void* userdata) {
+    delete static_cast<RWopData*>(userdata);
+    return true;
 }
 
 void Pakfile::readIndex()
@@ -358,12 +314,12 @@ void Pakfile::readIndex()
     while(1) {
         PakFileEntry newEntry;
 
-        if(SDL_RWread(fPakFile,(void*) &newEntry.startOffset, sizeof(newEntry.startOffset), 1) != 1) {
-            THROW(std::runtime_error, "Pakfile::readIndex(): SDL_RWread() failed!");
+        if(sdl3::readIO(fPakFile,(void*) &newEntry.startOffset, sizeof(newEntry.startOffset), 1) != 1) {
+            THROW(std::runtime_error, "Pakfile::readIndex(): sdl3::readIO() failed!");
         }
 
         //pak-files are always little endian encoded
-        newEntry.startOffset = SDL_SwapLE32(newEntry.startOffset);
+        newEntry.startOffset = SDL_Swap32LE(newEntry.startOffset);
         newEntry.endOffset = 0;
 
         if(newEntry.startOffset == 0) {
@@ -372,8 +328,8 @@ void Pakfile::readIndex()
 
         while(1) {
             char tmp;
-            if(SDL_RWread(fPakFile,&tmp,1,1) != 1) {
-                THROW(std::runtime_error, "Pakfile::readIndex(): SDL_RWread() failed!");
+            if(sdl3::readIO(fPakFile,&tmp,1,1) != 1) {
+                THROW(std::runtime_error, "Pakfile::readIndex(): sdl3::readIO() failed!");
             }
 
             if(tmp == '\0') {
@@ -390,9 +346,9 @@ void Pakfile::readIndex()
         fileEntries.push_back(newEntry);
     }
 
-    Sint64 filesize = SDL_RWsize(fPakFile);
+    Sint64 filesize = SDL_GetIOSize(fPakFile);
     if(filesize < 0) {
-        THROW(std::runtime_error, "Pakfile::readIndex(): SDL_RWsize() failed!");
+        THROW(std::runtime_error, "Pakfile::readIndex(): SDL_GetIOSize() failed!");
     }
 
     fileEntries.back().endOffset = static_cast<size_t>(filesize) - 1;

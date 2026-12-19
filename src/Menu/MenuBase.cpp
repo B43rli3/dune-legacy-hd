@@ -70,6 +70,8 @@ int MenuBase::showMenu() {
         SDL_RenderPresent(renderer);
 
         while(SDL_PollEvent(&event)) {
+        // SDL3 reports the mouse in window coordinates, the game works in logical coordinates
+        SDL_ConvertEventToRenderCoordinates(renderer, &event);
             //check the events
             if(doInput(event) == false) {
                 break;
@@ -85,7 +87,7 @@ int MenuBase::showMenu() {
 
 void MenuBase::draw() {
     SDL_Rect clipRect { getPosition().x, getPosition().y, getSize().x, getSize().y };
-    SDL_RenderSetClipRect(renderer, &clipRect);
+    SDL_SetRenderClipRect(renderer, &clipRect);
 
     Window::draw();
 
@@ -93,7 +95,7 @@ void MenuBase::draw() {
 
     Window::drawOverlay();
 
-    SDL_RenderSetClipRect(renderer, nullptr);
+    SDL_SetRenderClipRect(renderer, nullptr);
 }
 
 void MenuBase::drawSpecificStuff() {
@@ -101,9 +103,9 @@ void MenuBase::drawSpecificStuff() {
 
 bool MenuBase::doInput(SDL_Event &event) {
     switch (event.type) {
-        case (SDL_KEYDOWN): {
+        case (SDL_EVENT_KEY_DOWN): {
             // Look for a keypress
-            switch(event.key.keysym.sym) {
+            switch(event.key.key) {
 
                 case SDLK_ESCAPE: {
                     if((pChildWindow == nullptr) && (bAllowQuiting == true)) {
@@ -112,13 +114,13 @@ bool MenuBase::doInput(SDL_Event &event) {
                 } break;
 
                 case SDLK_RETURN: {
-                    if(SDL_GetModState() & KMOD_ALT) {
+                    if(SDL_GetModState() & SDL_KMOD_ALT) {
                         toogleFullscreen();
                     }
                 } break;
 
-                case SDLK_p: {
-                    if(SDL_GetModState() & KMOD_CTRL) {
+                case SDLK_P: {
+                    if(SDL_GetModState() & SDL_KMOD_CTRL) {
                         // fall through to SDLK_PRINT
                     } else {
                         break;  // do not fall through
@@ -140,7 +142,7 @@ bool MenuBase::doInput(SDL_Event &event) {
                 } break;
 
                 case SDLK_TAB: {
-                    if(SDL_GetModState() & KMOD_ALT) {
+                    if(SDL_GetModState() & SDL_KMOD_ALT) {
                         SDL_MinimizeWindow(window);
                     }
                 } break;
@@ -150,13 +152,13 @@ bool MenuBase::doInput(SDL_Event &event) {
             }
         } break;
 
-        case SDL_MOUSEMOTION: {
+        case SDL_EVENT_MOUSE_MOTION: {
             SDL_MouseMotionEvent* mouse = &event.motion;
-            drawnMouseX = std::max(0, std::min(mouse->x, settings.video.width-1));
-            drawnMouseY = std::max(0, std::min(mouse->y, settings.video.height-1));
+            drawnMouseX = std::max(0, std::min(static_cast<int>(mouse->x), settings.video.width-1));
+            drawnMouseY = std::max(0, std::min(static_cast<int>(mouse->y), settings.video.height-1));
         } break;
 
-        case SDL_QUIT: {
+        case SDL_EVENT_QUIT: {
             if((pChildWindow == nullptr) && (bAllowQuiting == true)) {
                 quit();
             }

@@ -1,3 +1,4 @@
+#include <misc/SDL3Compat.h>
 #include <INIMap/INIMapPreviewCreator.h>
 
 #include <FileClasses/FileManager.h>
@@ -34,13 +35,13 @@ INIMapPreviewCreator::~INIMapPreviewCreator() = default;
 sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth, Uint32 borderColor) {
     checkFeatures();
 
-    auto pMinimap = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 128+2*borderWidth, 128+2*borderWidth, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    auto pMinimap = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 128+2*borderWidth, 128+2*borderWidth, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(pMinimap == nullptr) {
         return nullptr;
     }
-    SDL_FillRect(pMinimap.get(), nullptr, borderColor);
+    SDL_FillSurfaceRect(pMinimap.get(), nullptr, borderColor);
     SDL_Rect dest = { borderWidth, borderWidth, pMinimap->w - 2*borderWidth, pMinimap->h - 2*borderWidth};
-    SDL_FillRect(pMinimap.get(), &dest, COLOR_BLACK);
+    SDL_FillSurfaceRect(pMinimap.get(), &dest, COLOR_BLACK);
 
     int version = inifile->getIntValue("BASIC", "Version", 1);
 
@@ -257,7 +258,7 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
         scaleInfo.offsetX += borderWidth;
         scaleInfo.offsetY += borderWidth;
 
-        std::vector<Uint32> tileColors(sizeX * sizeY, MapRGBA(pMinimap->format, COLOR_BLACK));
+        std::vector<Uint32> tileColors(sizeX * sizeY, MapRGBA(pMinimap, COLOR_BLACK));
 
         for(int y=0;y<sizeY;y++) {
             std::string rowKey = fmt::sprintf("%.3d", y);
@@ -321,11 +322,11 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
                     } break;
                 }
 
-                tileColors[y * sizeX + x] = MapRGBA(pMinimap->format, color);
+                tileColors[y * sizeX + x] = MapRGBA(pMinimap, color);
             }
 
             for(int x=rowLength; x < sizeX; x++) {
-                tileColors[y * sizeX + x] = MapRGBA(pMinimap->format, COLOR_DESERTSAND);
+                tileColors[y * sizeX + x] = MapRGBA(pMinimap, COLOR_DESERTSAND);
             }
         }
 
@@ -430,7 +431,7 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
                     int y = pos / logicalSizeX - logicalOffsetY;
 
                     if(x >= 0 && x < sizeX && y >= 0 && y < sizeY) {
-                        const Uint32 surfaceColor = MapRGBA(pMinimap->format, color);
+                        const Uint32 surfaceColor = MapRGBA(pMinimap, color);
                         paintTileRect(x, y, 1, 1, surfaceColor);
                     }
                 }
@@ -466,7 +467,7 @@ sdl2::surface_ptr INIMapPreviewCreator::createMinimapImageOfMap(int borderWidth,
 
                 int posX = pos % logicalSizeX - logicalOffsetX;
                 int posY = pos / logicalSizeX - logicalOffsetY;
-                const Uint32 surfaceColor = MapRGBA(pMinimap->format, color);
+                const Uint32 surfaceColor = MapRGBA(pMinimap, color);
                 paintTileRect(posX, posY, size.x, size.y, surfaceColor);
             }
         }

@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <structures/StructureBase.h>
 
 #include <globals.h>
@@ -169,7 +170,7 @@ void StructureBase::blitToScreen() {
                                                 numImagesX, numImagesY);
         SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel],indexX,numImagesX,indexY,numImagesY);
 
-        SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+        sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
     }
 
     if(!fogged) {
@@ -188,7 +189,7 @@ void StructureBase::blitToScreen() {
             }
 
             smokeSource.x = smokeFrame * smokeSource.w;
-            SDL_RenderCopy(renderer, pSmokeTex, &smokeSource, &smokeDest);
+            sdl3::renderTexture(renderer, pSmokeTex, &smokeSource, &smokeDest);
         }
     }
 }
@@ -294,8 +295,8 @@ void StructureBase::drawGatheringPointLine() {
                                                         HAlign::Center, VAlign::Center);
 
         // Render twice
-        SDL_RenderCopy(renderer, pUIIndicator, &source, &drawLocation);
-        SDL_RenderCopy(renderer, pUIIndicator, &source, &drawLocation);
+        sdl3::renderTexture(renderer, pUIIndicator, &source, &drawLocation);
+        sdl3::renderTexture(renderer, pUIIndicator, &source, &drawLocation);
     }
 }
 

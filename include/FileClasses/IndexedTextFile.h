@@ -32,7 +32,7 @@
 class IndexedTextFile
 {
 public:
-    IndexedTextFile(SDL_RWops* rwop, bool bDecode = false);
+    IndexedTextFile(SDL_IOStream* rwop, bool bDecode = false);
     ~IndexedTextFile();
 
 

@@ -386,7 +386,7 @@ int fnkdat(const _TCHAR* target, _TCHAR* buffer, int len, int flags) {
 #include <unistd.h>
 #include <cstdlib>
 
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
 #include <misc/MacFunctions.h>
 #endif
 
@@ -438,7 +438,7 @@ int fnkdat(const char* target, char* buffer, int len, int flags) {
 
    if (rawflags == FNKDAT_USER) {
 
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
       getMacApplicationSupportFolder(buffer, len);
       FNKDAT_S(strncat(buffer, "/Dune Legacy", len));
 #else

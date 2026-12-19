@@ -19,7 +19,7 @@
 
 #include <misc/exceptions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -131,7 +131,7 @@ Uint16 IFileStream::readUint16()
         }
     }
 
-    return SDL_SwapLE16(tmp);
+    return SDL_Swap16LE(tmp);
 }
 
 Uint32 IFileStream::readUint32()
@@ -145,7 +145,7 @@ Uint32 IFileStream::readUint32()
         }
     }
 
-    return SDL_SwapLE32(tmp);
+    return SDL_Swap32LE(tmp);
 }
 
 Uint64 IFileStream::readUint64()
@@ -158,7 +158,7 @@ Uint64 IFileStream::readUint64()
             THROW(InputStream::error, "IFileStream::readUint64(): An I/O-Error occurred!");
         }
     }
-    return SDL_SwapLE64(tmp);
+    return SDL_Swap64LE(tmp);
 }
 
 bool IFileStream::readBool()

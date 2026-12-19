@@ -170,7 +170,7 @@ static Uint16 SeedRand() {
     Uint8 old_carry;
 
     // little endian is more useful for this algorithm
-    Seed = SDL_SwapLE32(Seed);
+    Seed = SDL_Swap32LE(Seed);
     Uint8* pSeed = (Uint8*) &Seed;
 
     // shift right
@@ -210,7 +210,7 @@ static Uint16 SeedRand() {
     a = pSeed[0] ^ pSeed[1];
 
     // convert back to native endianess
-    Seed = SDL_SwapLE32(Seed);
+    Seed = SDL_Swap32LE(Seed);
 
     return ((Uint16) a);
 

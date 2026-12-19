@@ -18,7 +18,7 @@
 #ifndef CUTSCENESOUNDTRIGGER_H
 #define CUTSCENESOUNDTRIGGER_H
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 #include <SoundPlayer.h>
 

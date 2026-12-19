@@ -18,7 +18,7 @@
 #ifndef CURSORMANAGER_H
 #define CURSORMANAGER_H
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <vector>
 
 class CursorManager {

@@ -20,7 +20,7 @@
 
 #include <FileClasses/SFXManager.h>
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 // forward declaration
 class Coord;

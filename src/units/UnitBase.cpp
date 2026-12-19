@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <units/UnitBase.h>
 
 #include <globals.h>
@@ -346,7 +347,7 @@ void UnitBase::blitToScreen() {
     SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX, drawnFrame, numImagesY);
     SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, numImagesY, HAlign::Center, VAlign::Center);
 
-    SDL_RenderCopy(renderer, pUnitGraphic, &source, &dest);
+    sdl3::renderTexture(renderer, pUnitGraphic, &source, &dest);
 
     if(isBadlyDamaged()) {
         drawSmoke(x, y);
@@ -490,7 +491,7 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
 
     const SDL_Rect dest = { centerX - w/2, centerY - h/2, w, h };
     if(w == boxW && h == boxH) {
-        SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+        sdl3::renderTexture(renderer, selectionBox, nullptr, &dest);
         return dest;
     }
 
@@ -503,7 +504,7 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
         { { halfW, halfH, boxW - halfW, boxH - halfH }, { dest.x + w - (boxW - halfW),  dest.y + h - (boxH - halfH),  boxW - halfW, boxH - halfH } },
     };
     for(const auto& corner : corners) {
-        SDL_RenderCopy(renderer, selectionBox, &corner[0], &corner[1]);
+        sdl3::renderTexture(renderer, selectionBox, &corner[0], &corner[1]);
     }
     return dest;
 }
@@ -2003,7 +2004,7 @@ void UnitBase::drawSmoke(int x, int y) const {
     SDL_Rect dest = calcSpriteDrawingRect(pSmokeTex, x, y, 3, 1, HAlign::Center, VAlign::Bottom);
     SDL_Rect source = calcSpriteSourceRect(pSmokeTex, frame, 3);
 
-    SDL_RenderCopy(renderer, pSmokeTex, &source, &dest);
+    sdl3::renderTexture(renderer, pSmokeTex, &source, &dest);
 }
 
 void UnitBase::playAttackSound() {

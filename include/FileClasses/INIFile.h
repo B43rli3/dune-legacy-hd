@@ -230,7 +230,7 @@ public:
 
     INIFile(bool bWhitespace, const std::string& firstLineComment);
     INIFile(const std::string& filename, bool bWhitespace = true);
-    INIFile(SDL_RWops * RWopsFile, bool bWhitespace = true);
+    INIFile(SDL_IOStream * RWopsFile, bool bWhitespace = true);
     INIFile(const INIFile& o) = delete;
     ~INIFile();
 
@@ -260,7 +260,7 @@ public:
     KeyIterator end(const std::string& section) const;
 
     bool saveChangesTo(const std::string& filename, bool bDOSLineEnding = false) const;
-    bool saveChangesTo(SDL_RWops * file, bool bDOSLineEnding = false) const;
+    bool saveChangesTo(SDL_IOStream * file, bool bDOSLineEnding = false) const;
 
 private:
     INIFileLine* firstLine;
@@ -268,7 +268,7 @@ private:
     bool bWhitespace;
 
     void flush() const;
-    void readfile(SDL_RWops * file);
+    void readfile(SDL_IOStream * file);
 
     void insertSection(Section* newSection);
 

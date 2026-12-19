@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/Button.h>
 
 #include <globals.h>
@@ -85,12 +86,12 @@ bool Button::handleKeyPress(SDL_KeyboardEvent& key) {
         return true;
     }
 
-    if(key.keysym.sym == SDLK_TAB) {
+    if(key.key == SDLK_TAB) {
         setInactive();
         return true;
     }
 
-    if(key.keysym.sym == SDLK_SPACE) {
+    if(key.key == SDLK_SPACE) {
         if(bToggleButton) {
             bool oldState = getToggleState();
             setToggleState(!bToggleState);
@@ -106,7 +107,7 @@ bool Button::handleKeyPress(SDL_KeyboardEvent& key) {
         }
     }
 
-    if((bToggleButton == false) && (SDL_GetModState() == KMOD_NONE) && (key.keysym.sym == SDLK_RETURN)) {
+    if((bToggleButton == false) && (SDL_GetModState() == SDL_KMOD_NONE) && (key.key == SDLK_RETURN)) {
         soundPlayer->playSound(Sound_ButtonClick);
 
         if(pOnClick) {
@@ -160,7 +161,7 @@ void Button::draw(Point position) {
     }
 
     SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);
-    SDL_RenderCopy(renderer, tex, nullptr, &dest);
+    sdl3::renderTexture(renderer, tex, nullptr, &dest);
 }
 
 void Button::drawOverlay(Point position) {
@@ -183,7 +184,7 @@ void Button::drawOverlay(Point position) {
         dest.y = renderRect.h - dest.h;
     }
 
-    SDL_RenderCopy(renderer, tooltipTexture.get(), nullptr, &dest);
+    sdl3::renderTexture(renderer, tooltipTexture.get(), nullptr, &dest);
 }
 
 void Button::invalidateTextures() {

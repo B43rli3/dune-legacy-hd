@@ -16,7 +16,7 @@
     #include <unistd.h>
 #endif
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 // File-scope state for crash handler (must be POD types for signal safety)
 static FILE* crashLogFile = nullptr;

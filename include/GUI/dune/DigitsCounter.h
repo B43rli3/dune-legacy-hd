@@ -18,6 +18,7 @@
 #ifndef DIGITSCOUNTER_H
 #define DIGITSCOUNTER_H
 
+#include <misc/SDL3Compat.h>
 #include <GUI/Widget.h>
 
 #include <FileClasses/GFXManager.h>
@@ -63,7 +64,7 @@ public:
         SDL_Texture* tex = pGFXManager->getUIGraphic(UI_MissionSelect);
 
         SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);
-        SDL_RenderCopy(renderer, tex, nullptr, &dest);
+        sdl3::renderTexture(renderer, tex, nullptr, &dest);
 
         SDL_Texture* digitsTex = pGFXManager->getUIGraphic(UI_CreditsDigits);
 
@@ -74,7 +75,7 @@ public:
         for(int i=digits-1; i>=0; i--) {
             SDL_Rect source = calcSpriteSourceRect(digitsTex, creditsBuffer[i] - '0', 10);
             SDL_Rect dest2 = calcSpriteDrawingRect(digitsTex, position.x + 40 + (6 - digits + i)*10, position.y + 16, 10);
-            SDL_RenderCopy(renderer, digitsTex, &source, &dest2);
+            sdl3::renderTexture(renderer, digitsTex, &source, &dest2);
         }
 
     };

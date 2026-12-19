@@ -137,7 +137,7 @@ void GameInterface::draw(Point position) {
     for (yCount = 0; yCount < yCount2; yCount++) {
         for (xCount = 1; xCount < powerIndicatorPos.w - 1; xCount++) {
             if(((yCount/2) % 3) != 0) {
-                SDL_RenderDrawPoint(renderer, xCount + powerIndicatorPos.x, powerIndicatorPos.y + powerIndicatorPos.h - yCount);
+                SDL_RenderPoint(renderer, xCount + powerIndicatorPos.x, powerIndicatorPos.y + powerIndicatorPos.h - yCount);
             }
         }
     }
@@ -157,7 +157,7 @@ void GameInterface::draw(Point position) {
     for (yCount = 0; yCount < yCount2; yCount++) {
         for (xCount = 1; xCount < spiceIndicatorPos.w - 1; xCount++) {
             if(((yCount/2) % 3) != 0) {
-                SDL_RenderDrawPoint(renderer, xCount + spiceIndicatorPos.x, spiceIndicatorPos.y + spiceIndicatorPos.h - yCount);
+                SDL_RenderPoint(renderer, xCount + spiceIndicatorPos.x, spiceIndicatorPos.y + spiceIndicatorPos.h - yCount);
             }
         }
     }
@@ -171,7 +171,7 @@ void GameInterface::draw(Point position) {
     for(int i=NumDigits-1; i>=0; i--) {
         SDL_Rect source = calcSpriteSourceRect(digitsTex, CreditsBuffer[i] - '0', 10);
         SDL_Rect dest = calcSpriteDrawingRect(digitsTex, getRendererWidth() - sideBar.getSize().x + 49 + (6 - NumDigits + i)*10, 135, 10);
-        SDL_RenderCopy(renderer, digitsTex, &source, &dest);
+        sdl3::renderTexture(renderer, digitsTex, &source, &dest);
     }
 }
 

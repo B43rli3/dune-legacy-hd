@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/LoadSavePNG.h>
 #include <FileClasses/lodepng.h>
 #include <misc/draw_util.h>
@@ -32,7 +33,7 @@ struct free_deleter
 typedef std::unique_ptr<unsigned char, free_deleter> lodepng_ptr;
 
 
-sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
+sdl2::surface_ptr LoadPNG_RW(SDL_IOStream* RWop) {
     if(RWop == nullptr) {
         return nullptr;
     }
@@ -46,7 +47,7 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
 
     try {
         // read complete file into memory
-        Sint64 endOffset = SDL_RWsize(RWop);
+        Sint64 endOffset = SDL_GetIOSize(RWop);
         if(endOffset <= 0) {
             THROW(std::runtime_error, "LoadPNG_RW(): Cannot determine size of this *.png-File!");
         }
@@ -54,7 +55,7 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
         size_t filesize = static_cast<size_t>(endOffset);
         auto pFiledata = std::make_unique<unsigned char[]>(filesize);
 
-        if(SDL_RWread(RWop, pFiledata.get(), filesize, 1) != 1) {
+        if(sdl3::readIO(RWop, pFiledata.get(), filesize, 1) != 1) {
             THROW(std::runtime_error, "LoadPNG_RW(): Reading this *.png-File failed!");
         }
 
@@ -82,13 +83,13 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
             lodepng_ptr pImageOut{ lode_out };
 
             // create new picture surface
-            pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
+            pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
             if(pic == nullptr) {
                 THROW(std::runtime_error, "LoadPNG_RW(): SDL_CreateRGBSurface has failed!");
             }
 
             SDL_Color* colors = (SDL_Color*) lodePNGState.info_png.color.palette;
-            SDL_SetPaletteColors(pic->format->palette, colors, 0, lodePNGState.info_png.color.palettesize);
+            SDL_SetPaletteColors(SDL_GetSurfacePalette(pic.get()), colors, 0, lodePNGState.info_png.color.palettesize);
 
             sdl2::surface_lock pic_lock{pic.get()};
 
@@ -119,7 +120,7 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
             lodepng_ptr pImageOut{ lode_out };
 
             // create new picture surface
-            pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
+            pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
             if(pic == nullptr) {
                 THROW(std::runtime_error, "LoadPNG_RW(): SDL_CreateRGBSurface has failed!");
             }
@@ -134,7 +135,7 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
                 const unsigned char* in = image_out + y * 4*width;
                 unsigned char* out = pic_surface + y * pic->pitch;
                 for(unsigned int x = 0; x < width; x++) {
-                    *((Uint32*) out) = SDL_SwapLE32(*((Uint32*) in));
+                    *((Uint32*) out) = SDL_Swap32LE(*((Uint32*) in));
                     in += 4;
                     out += 4;
                 }
@@ -154,7 +155,7 @@ sdl2::surface_ptr LoadPNG_RW(SDL_RWops* RWop) {
     }
 }
 
-int SavePNG_RW(SDL_Surface* surface, SDL_RWops* RWop) {
+int SavePNG_RW(SDL_Surface* surface, SDL_IOStream* RWop) {
     if(surface == nullptr) {
         return -1;
     }
@@ -172,7 +173,7 @@ int SavePNG_RW(SDL_Surface* surface, SDL_RWops* RWop) {
             unsigned char* out = image.data() + y * 4*width;
             for(unsigned int x = 0; x < width; x++) {
                 Uint32 pixel = getPixel(surface, x, y);
-                SDL_GetRGBA(pixel, surface->format, &out[0], &out[1], &out[2], &out[3]);
+                sdl3::getRGBA(pixel, surface, &out[0], &out[1], &out[2], &out[3]);
                 out += 4;
             }
         }
@@ -188,7 +189,7 @@ int SavePNG_RW(SDL_Surface* surface, SDL_RWops* RWop) {
         return -1;
     }
 
-    if(SDL_RWwrite(RWop, ppngFile, 1, pngFileSize) != pngFileSize) {
+    if(sdl3::writeIO(RWop, ppngFile, 1, pngFileSize) != pngFileSize) {
         SDL_Log("%s", SDL_GetError());
         free(ppngFile);
         return -1;

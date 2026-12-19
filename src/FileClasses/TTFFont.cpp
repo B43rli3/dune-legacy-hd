@@ -32,14 +32,16 @@ TTFFont::TTFFont(sdl2::RWops_ptr pRWOP, int fontsize)
         THROW(std::invalid_argument, "TTFFont::TTFFont(): pRWOP == nullptr!");
     }
 
-    pTTFFont = font_ptr { TTF_OpenFontRW(pRWOP.release(), 1, fontsize) };
+    pTTFFont = font_ptr { TTF_OpenFontIO(pRWOP.release(), true, static_cast<float>(fontsize)) };
     if(!pTTFFont) {
-        THROW(std::invalid_argument, "TTFFont::TTFFont(): TTF_OpenFontRW() failed: %s!", TTF_GetError());
+        THROW(std::invalid_argument, "TTFFont::TTFFont(): TTF_OpenFontRW() failed: %s!", SDL_GetError());
     }
 
     TTF_SetFontHinting(pTTFFont.get(), TTF_HINTING_MONO);
+    // SDL2_ttf's default: no kerning between letters changes the text widths the menus were laid out for
+    TTF_SetFontKerning(pTTFFont.get(), false);
 
-    characterHeight = TTF_FontHeight(pTTFFont.get());
+    characterHeight = TTF_GetFontHeight(pTTFFont.get());
 }
 
 /// Destructor
@@ -52,9 +54,9 @@ TTFFont::~TTFFont() = default;
 void TTFFont::drawTextOnSurface(SDL_Surface* pSurface, const std::string& text, Uint32 baseColor) {
 
     if(!text.empty()) {
-        sdl2::surface_ptr pTextSurface { TTF_RenderUTF8_Solid(pTTFFont.get(), text.c_str(), RGBA2SDL(baseColor)) };
+        sdl2::surface_ptr pTextSurface { TTF_RenderText_Solid(pTTFFont.get(), text.c_str(), 0, RGBA2SDL(baseColor)) };
         if(!pTextSurface) {
-            THROW(std::invalid_argument, "TTFFont::drawTextOnSurface(): TTF_RenderUTF8_Solid() failed: %s!", TTF_GetError());
+            THROW(std::invalid_argument, "TTFFont::drawTextOnSurface(): TTF_RenderUTF8_Solid() failed: %s!", SDL_GetError());
         }
 
         SDL_Rect dest { 0, -2, pTextSurface->w, pTextSurface->h };
@@ -71,8 +73,8 @@ void TTFFont::drawTextOnSurface(SDL_Surface* pSurface, const std::string& text, 
 int TTFFont::getTextWidth(const std::string& text) const {
 
     int width = 0;
-    if(TTF_SizeUTF8(pTTFFont.get(), text.c_str(), &width, nullptr) < 0) {
-        THROW(std::invalid_argument, "TTFFont::getTextWidth(): TTF_SizeText() failed: %s!", TTF_GetError());
+    if(!TTF_GetStringSize(pTTFFont.get(), text.c_str(), 0, &width, nullptr)) {
+        THROW(std::invalid_argument, "TTFFont::getTextWidth(): TTF_SizeText() failed: %s!", SDL_GetError());
     }
 
     return width;

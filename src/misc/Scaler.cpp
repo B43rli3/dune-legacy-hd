@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <misc/Scaler.h>
 
 #include <algorithm>
@@ -64,19 +65,19 @@ sdl2::surface_ptr Scaler::doubleSurfaceNN(SDL_Surface* src) {
     }
 
     // create new picture surface
-    auto returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, src->w * 2, src->h * 2, 8, 0, 0, 0, 0) };
+    auto returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, src->w * 2, src->h * 2, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         return nullptr;
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, src->format->palette->colors, 0, src->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(src)->colors, 0, sdl3::palette(src)->ncolors);
     Uint32 ckey;
-    bool has_ckey = !SDL_GetColorKey(src, &ckey);
+    bool has_ckey = SDL_GetSurfaceColorKey(src, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (src->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(src)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     sdl2::surface_lock return_lock{ returnPic.get() };
@@ -120,19 +121,19 @@ sdl2::surface_ptr Scaler::tripleSurfaceNN(SDL_Surface* src) {
     }
 
     // create new picture surface
-    auto returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, src->w * 3, src->h * 3, 8, 0, 0, 0, 0) };
+    auto returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, src->w * 3, src->h * 3, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         return nullptr;
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, src->format->palette->colors, 0, src->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(src)->colors, 0, sdl3::palette(src)->ncolors);
     Uint32 ckey;
-    bool has_ckey = !SDL_GetColorKey(src, &ckey);
+    bool has_ckey = SDL_GetSurfaceColorKey(src, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (src->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(src)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     sdl2::surface_lock return_lock{ returnPic.get() };
@@ -199,19 +200,19 @@ sdl2::surface_ptr Scaler::doubleTiledSurfaceScale2x(SDL_Surface* src, int tilesX
     int srcHeight = src->h;
 
     // create new picture surface
-    auto returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, srcWidth*2, srcHeight*2, 8, 0, 0, 0, 0) };
+    auto returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, srcWidth*2, srcHeight*2, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         return nullptr;
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, src->format->palette->colors, 0, src->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(src)->colors, 0, sdl3::palette(src)->ncolors);
     Uint32 ckey;
-    bool has_ckey = !SDL_GetColorKey(src, &ckey);
+    bool has_ckey = SDL_GetSurfaceColorKey(src, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (src->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(src)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     Uint8* srcPixels = (Uint8*) src->pixels;
@@ -305,19 +306,19 @@ sdl2::surface_ptr Scaler::tripleTiledSurfaceScale3x(SDL_Surface* src, int tilesX
     int srcHeight = src->h;
 
     // create new picture surface
-    auto returnPic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, srcWidth*3, srcHeight*3, 8, 0, 0, 0, 0) };
+    auto returnPic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, srcWidth*3, srcHeight*3, 8, 0, 0, 0, 0) };
     if (returnPic == nullptr) {
         return nullptr;
     }
 
-    SDL_SetPaletteColors(returnPic->format->palette, src->format->palette->colors, 0, src->format->palette->ncolors);
+    SDL_SetPaletteColors(sdl3::palette(returnPic), sdl3::palette(src)->colors, 0, sdl3::palette(src)->ncolors);
     Uint32 ckey;
-    bool has_ckey = !SDL_GetColorKey(src, &ckey);
+    bool has_ckey = SDL_GetSurfaceColorKey(src, &ckey);
     if (has_ckey) {
-        SDL_SetColorKey(returnPic.get(), SDL_TRUE, ckey);
+        SDL_SetSurfaceColorKey(returnPic.get(), true, ckey);
     }
-    if (src->flags & SDL_RLEACCEL) {
-        SDL_SetSurfaceRLE(returnPic.get(), SDL_TRUE);
+    if (SDL_SurfaceHasRLE(src)) {
+        SDL_SetSurfaceRLE(returnPic.get(), true);
     }
 
     Uint8* srcPixels = (Uint8*) src->pixels;

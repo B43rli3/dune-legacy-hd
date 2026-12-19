@@ -18,7 +18,7 @@
 #ifndef FINALE_H
 #define FINALE_H
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 #include <misc/sound_util.h>
 
 #include <CutScenes/CutScene.h>

@@ -21,7 +21,7 @@
 
 #include <Definitions.h>
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 //! \enum MUSICTYPE
 /*! Types of music available in the game*/

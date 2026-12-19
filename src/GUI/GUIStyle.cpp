@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/GUIStyle.h>
 
 std::unique_ptr<GUIStyle> GUIStyle::currentGUIStyle;
@@ -28,13 +29,13 @@ GUIStyle::~GUIStyle() {
 }
 
 sdl2::surface_ptr GUIStyle::createEmptySurface(Uint32 width, Uint32 height, bool transparent)  {
-    sdl2::surface_ptr pSurface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr pSurface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 32, RMASK, GMASK, BMASK, AMASK) };
 
     if(!pSurface) {
         return nullptr;
     }
-    SDL_FillRect(pSurface.get(), nullptr, COLOR_TRANSPARENT);
-    SDL_SetColorKey(pSurface.get(), SDL_TRUE, COLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(pSurface.get(), nullptr, COLOR_TRANSPARENT);
+    SDL_SetSurfaceColorKey(pSurface.get(), true, COLOR_TRANSPARENT);
 
     return pSurface;
 }

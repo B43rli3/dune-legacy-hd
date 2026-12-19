@@ -57,9 +57,9 @@ option(DUNELEGACY_STATIC_RUNTIME "Use static runtime libraries" OFF)
 
 # Find required packages
 # When using vcpkg, these will be automatically found via CMAKE_TOOLCHAIN_FILE
-find_package(SDL2 CONFIG REQUIRED)
-find_package(SDL2_mixer CONFIG REQUIRED)
-find_package(SDL2_ttf CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
+find_package(SDL3_mixer CONFIG REQUIRED)
+find_package(SDL3_ttf CONFIG REQUIRED)
 find_package(CURL REQUIRED)
 
 # Platform-specific settings
@@ -124,7 +124,7 @@ if(DUNELEGACY_BUILD_HD_TOOLS)
         src/FileClasses/lodepng.cpp
     )
     target_include_directories(hdsprite_preview PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_link_libraries(hdsprite_preview PRIVATE SDL2::SDL2)
+    target_link_libraries(hdsprite_preview PRIVATE SDL3::SDL3)
     # console tool with a plain main(): keep SDL from renaming it to SDL_main on Windows
     target_compile_definitions(hdsprite_preview PRIVATE SDL_MAIN_HANDLED)
 endif()
@@ -354,7 +354,7 @@ elseif(APPLE)
 else()
     set(CPACK_GENERATOR "DEB;RPM;TGZ")
     set(CPACK_DEBIAN_PACKAGE_SECTION "games")
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl2-2.0-0, libsdl2-mixer-2.0-0, libsdl2-ttf-2.0-0")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsdl3-0, libsdl3-mixer0, libsdl3-ttf0")
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Dune Legacy Team")
     set(CPACK_RPM_PACKAGE_LICENSE "GPL-2.0+")
     set(CPACK_RPM_PACKAGE_GROUP "Amusements/Games")

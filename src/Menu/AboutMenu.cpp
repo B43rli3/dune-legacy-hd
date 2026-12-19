@@ -64,7 +64,7 @@ AboutMenu::~AboutMenu()
 
 bool AboutMenu::doInput(SDL_Event &event)
 {
-    if(event.type == SDL_MOUSEBUTTONUP) {
+    if(event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
         quit();
     }
 

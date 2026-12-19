@@ -25,7 +25,7 @@
 
 #include <vector>
 #include <string>
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 // Forward declarations
 class CadlPlayer;

@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <RadarView.h>
 
 #include <globals.h>
@@ -38,11 +39,11 @@ RadarView::RadarView()
 {
     radarStaticAnimation = pGFXManager->getUIGraphic(UI_RadarAnimation);
 
-    radarSurface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 128, 128, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    radarSurface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 128, 128, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(radarSurface == nullptr) {
         THROW(std::runtime_error, "RadarView::RadarView(): Cannot create new surface!");
     }
-    SDL_FillRect(radarSurface.get(), nullptr, COLOR_BLACK);
+    SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     radarTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, 128, 128) };
 }
@@ -76,7 +77,7 @@ void RadarView::draw(Point position)
             SDL_UpdateTexture(radarTexture.get(), nullptr, radarSurface->pixels, radarSurface->pitch);
 
             SDL_Rect dest = calcDrawingRect(radarTexture.get(), radarPosition.x, radarPosition.y);
-            SDL_RenderCopy(renderer, radarTexture.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, radarTexture.get(), nullptr, &dest);
 
             SDL_Rect radarRect;
             const float viewLeftTiles = screenborder->getLeft() / static_cast<float>(TILESIZE);
@@ -131,7 +132,7 @@ void RadarView::draw(Point position)
                                                     radarPosition.y,
                                                     NUM_STATIC_ANIMATIONS_PER_ROW,
                                                     (NUM_STATIC_FRAMES + NUM_STATIC_ANIMATIONS_PER_ROW - 1) / NUM_STATIC_ANIMATIONS_PER_ROW);
-            SDL_RenderCopy(renderer, radarStaticAnimation, &source, &dest);
+            sdl3::renderTexture(renderer, radarStaticAnimation, &source, &dest);
         } break;
     }
 }
@@ -195,7 +196,7 @@ void RadarView::switchRadarMode(bool bOn) {
 }
 
 void RadarView::updateRadarSurface(int mapSizeX, int mapSizeY, const RadarScaleInfo& scaleInfo) {
-    SDL_FillRect(radarSurface.get(), nullptr, COLOR_BLACK);
+    SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     sdl2::surface_lock lock{ radarSurface.get() };
 
@@ -207,7 +208,7 @@ void RadarView::updateRadarSurface(int mapSizeX, int mapSizeY, const RadarScaleI
 
         /* Selecting the right color is handled in Tile::getRadarColor() */
         Uint32 color = pTile->getRadarColor(pLocalHouse, ((currentRadarMode == RadarMode::RadarOn) || (currentRadarMode == RadarMode::AnimationRadarOff)));
-        return MapRGBA(radarSurface->format, color);
+        return MapRGBA(radarSurface, color);
     };
 
     for(int pixelY = 0; pixelY < scaleInfo.scaledHeight; ++pixelY) {

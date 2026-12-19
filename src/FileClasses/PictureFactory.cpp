@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/PictureFactory.h>
 
 #include <globals.h>
@@ -53,7 +54,7 @@ PictureFactory::PictureFactory() {
     creditsBorder = getSubPicture(ScreenPic.get() ,257,2,63,13);
 
     // background
-    background = sdl2::surface_ptr{ SDL_CreateRGBSurface(0,settings.video.width,settings.video.height,8,0,0,0,0) };
+    background = sdl2::surface_ptr{ sdl3::createRGBSurface(0,settings.video.width,settings.video.height,8,0,0,0,0) };
     if(background == nullptr) {
         THROW(std::runtime_error, "PictureFactory::PictureFactory: Cannot create new Picture!");
     }
@@ -166,12 +167,12 @@ PictureFactory::PictureFactory() {
     frame[DecorationFrame2].vborder = getSubPicture(ChoamPic.get(),121,51,4,1);
 
     for(auto & f : frame) {
-        SDL_SetColorKey(f.leftUpperCorner.get(), SDL_TRUE, 0);
-        SDL_SetColorKey(f.leftLowerCorner.get(), SDL_TRUE, 0);
-        SDL_SetColorKey(f.rightUpperCorner.get(), SDL_TRUE, 0);
-        SDL_SetColorKey(f.rightLowerCorner.get(), SDL_TRUE, 0);
-        SDL_SetColorKey(f.hborder.get(), SDL_TRUE, 0);
-        SDL_SetColorKey(f.vborder.get(), SDL_TRUE, 0);
+        SDL_SetSurfaceColorKey(f.leftUpperCorner.get(), true, 0);
+        SDL_SetSurfaceColorKey(f.leftLowerCorner.get(), true, 0);
+        SDL_SetSurfaceColorKey(f.rightUpperCorner.get(), true, 0);
+        SDL_SetSurfaceColorKey(f.rightLowerCorner.get(), true, 0);
+        SDL_SetSurfaceColorKey(f.hborder.get(), true, 0);
+        SDL_SetSurfaceColorKey(f.vborder.get(), true, 0);
     }
 
     // House Logos
@@ -204,12 +205,12 @@ PictureFactory::PictureFactory() {
 
 
     // create builder list upper cap
-    builderListUpperCap = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 112, 21, 8, 0, 0, 0, 0) };
+    builderListUpperCap = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 112, 21, 8, 0, 0, 0, 0) };
     if(builderListUpperCap == nullptr) {
         THROW(std::runtime_error, "PictureFactory::PictureFactory: Cannot create new Picture!");
     }
     palette.applyToSurface(builderListUpperCap.get());
-    SDL_FillRect(builderListUpperCap.get(), nullptr, PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(builderListUpperCap.get(), nullptr, PALCOLOR_TRANSPARENT);
 
     {
         auto builderListUpperCapLeft = getSubPicture(ChoamPic.get(), 64, 3, 42, 18);
@@ -227,16 +228,16 @@ PictureFactory::PictureFactory() {
         SDL_BlitSurface(builderListUpperCapRight.get(), nullptr, builderListUpperCap.get(), &dest7);
     }
     replaceColor(builderListUpperCap.get(), 30, 0);
-    SDL_SetColorKey(builderListUpperCap.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(builderListUpperCap.get(), true, 0);
 
     // create builder list lower cap
-    builderListLowerCap = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 112, 17, 8, 0, 0, 0, 0) };
+    builderListLowerCap = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 112, 17, 8, 0, 0, 0, 0) };
     if(builderListLowerCap == nullptr) {
         THROW(std::runtime_error, "PictureFactory::PictureFactory: Cannot create new Picture!");
     }
 
     palette.applyToSurface(builderListLowerCap.get());
-    SDL_FillRect(builderListLowerCap.get(), nullptr, PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(builderListLowerCap.get(), nullptr, PALCOLOR_TRANSPARENT);
 
     {
         auto builderListLowerCapLeft = getSubPicture(ChoamPic.get(), 64, 149, 44, 17);
@@ -255,7 +256,7 @@ PictureFactory::PictureFactory() {
     }
 
     replaceColor(builderListLowerCap.get(), 30, 0);
-    SDL_SetColorKey(builderListLowerCap.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(builderListLowerCap.get(), true, 0);
 }
 
 PictureFactory::~PictureFactory() = default;
@@ -263,7 +264,7 @@ PictureFactory::~PictureFactory() = default;
 sdl2::surface_ptr PictureFactory::createTopBar() const {
     auto topBar = getSubPicture(background.get() ,0,0,settings.video.width-SIDEBARWIDTH,32+12);
     SDL_Rect dest1 = {0,31,getWidth(topBar.get()),12};
-    SDL_FillRect(topBar.get(),&dest1,PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(topBar.get(),&dest1,PALCOLOR_TRANSPARENT);
 
     SDL_Rect dest2 = calcDrawingRect(decorationBorder.hborder.get(),0,32);
     for(dest2.x = 0; dest2.x < topBar->w; dest2.x+=decorationBorder.hborder.get()->w) {
@@ -284,7 +285,7 @@ sdl2::surface_ptr PictureFactory::createTopBar() const {
 sdl2::surface_ptr PictureFactory::createSideBar(bool bEditor) const {
     auto sideBar = getSubPicture(background.get(),0,0,SIDEBARWIDTH,settings.video.height);
     SDL_Rect dest1 = {0,0,13,getHeight(sideBar.get())};
-    SDL_FillRect(sideBar.get(),&dest1,PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(sideBar.get(),&dest1,PALCOLOR_TRANSPARENT);
 
 
     SDL_Rect dest2 = calcDrawingRect(decorationBorder.vborder.get(),0,0);
@@ -308,7 +309,7 @@ sdl2::surface_ptr PictureFactory::createSideBar(bool bEditor) const {
     drawHLine(sideBar.get(),0,44+decorationBorder.vspacer.get()->h,decorationBorder.vspacer.get()->w-1,96);
 
     SDL_Rect dest6 = {13,0,getWidth(sideBar.get())-1,132};
-    SDL_FillRect(sideBar.get(),&dest6,PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(sideBar.get(),&dest6,PALCOLOR_TRANSPARENT);
     drawRect(sideBar.get(),13,1,sideBar->w-2,130,115);
 
     SDL_Rect dest7 = calcDrawingRect(decorationBorder.vspacer.get(),0,130,HAlign::Left,VAlign::Bottom);
@@ -362,7 +363,7 @@ sdl2::surface_ptr PictureFactory::createSideBar(bool bEditor) const {
 sdl2::surface_ptr PictureFactory::createBottomBar() const {
     auto BottomBar = getSubPicture(background.get() ,0,0,settings.video.width-SIDEBARWIDTH,32+12);
     SDL_Rect dest1 = {0,0,getWidth(BottomBar.get()),13};
-    SDL_FillRect(BottomBar.get(),&dest1,PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(BottomBar.get(),&dest1,PALCOLOR_TRANSPARENT);
 
     SDL_Rect dest2 = calcDrawingRect(decorationBorder.hborder.get(), 0, 0);
     for(dest2.x = 0; dest2.x < BottomBar->w; dest2.x+=decorationBorder.hborder.get()->w) {
@@ -381,7 +382,7 @@ sdl2::surface_ptr PictureFactory::createBottomBar() const {
 }
 
 sdl2::surface_ptr PictureFactory::createPlacingGrid(int size, int color) const {
-    sdl2::surface_ptr placingGrid{ SDL_CreateRGBSurface(0,size,size,8,0,0,0,0) };
+    sdl2::surface_ptr placingGrid{ sdl3::createRGBSurface(0,size,size,8,0,0,0,0) };
     if(placingGrid == nullptr) {
         THROW(sdl_error, "Cannot create new surface: %s!", SDL_GetError());
     }
@@ -400,7 +401,7 @@ sdl2::surface_ptr PictureFactory::createPlacingGrid(int size, int color) const {
         }
     }
 
-    SDL_SetColorKey(placingGrid.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(placingGrid.get(), true, 0);
 
     return placingGrid;
 }
@@ -476,12 +477,12 @@ sdl2::surface_ptr PictureFactory::createFrame(unsigned int DecorationType,int wi
     if(UseBackground) {
         Pic = getSubPicture(background.get(),0,0,width,height);
     } else {
-        Pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
+        Pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, 8, 0, 0, 0, 0) };
         if(Pic == nullptr) {
             THROW(sdl_error, "Cannot create new surface: %s!", SDL_GetError());
         }
         palette.applyToSurface(Pic.get());
-        SDL_SetColorKey(Pic.get(), SDL_TRUE, 0);
+        SDL_SetSurfaceColorKey(Pic.get(), true, 0);
     }
 
     drawFrame(Pic.get(),DecorationType);
@@ -564,7 +565,7 @@ sdl2::surface_ptr PictureFactory::createMenu(int x,int y) const {
 
     SDL_Rect dest1 = {0,0,getWidth(Pic.get()),27};
 
-    SDL_FillRect(Pic.get(),&dest1,PALCOLOR_GREY);
+    SDL_FillSurfaceRect(Pic.get(),&dest1,PALCOLOR_GREY);
 
     drawFrame(Pic.get(),SimpleFrame,&dest1);
 
@@ -596,7 +597,7 @@ sdl2::surface_ptr PictureFactory::createOptionsMenu() const {
     if(tmp == nullptr) {
         THROW(std::runtime_error, "Cannot load 'UI_OptionsMenu.png'!");
     }
-    SDL_SetColorKey(tmp.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(tmp.get(), true, 0);
 
     // Add 15 pixels extra height for Credits SFX checkbox and buttons
     auto Pic = getSubPicture(background.get(),0,0,tmp->w,tmp->h + 15);
@@ -621,7 +622,7 @@ sdl2::surface_ptr PictureFactory::createHouseSelect(SDL_Surface* HouseChoice) co
     auto Pic = copySurface(HouseChoice);
 
     SDL_Rect dest = { 0, 50, getWidth(Pic.get()), getHeight(Pic.get())-50 };
-    SDL_FillRect(Pic.get(), &dest, PALCOLOR_BLACK);
+    SDL_FillSurfaceRect(Pic.get(), &dest, PALCOLOR_BLACK);
 
     drawFrame(Pic.get(),SimpleFrame,nullptr);
 
@@ -713,7 +714,7 @@ sdl2::surface_ptr PictureFactory::createMapChoiceScreen(int House) const {
 
     // clear everything in the middle
     SDL_Rect clearRect = {8,24,304,119};
-    SDL_FillRect(pMapChoiceScreen.get(),&clearRect,PALCOLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(pMapChoiceScreen.get(),&clearRect,PALCOLOR_TRANSPARENT);
 
     pMapChoiceScreen = Scaler::defaultDoubleSurface(mapSurfaceColorRange(pMapChoiceScreen.get(), PALCOLOR_HARKONNEN, houseToPaletteIndex[House]).get());
     auto pFullMapChoiceScreen = copySurface(background.get());
@@ -725,13 +726,13 @@ sdl2::surface_ptr PictureFactory::createMapChoiceScreen(int House) const {
 }
 
 sdl2::surface_ptr PictureFactory::createMentatHouseChoiceQuestion(int House, Palette& benePalette) const {
-    sdl2::surface_ptr pSurface{ SDL_CreateRGBSurface(0, 416 + 208, 48, 8, 0, 0, 0, 0) };
+    sdl2::surface_ptr pSurface{ sdl3::createRGBSurface(0, 416 + 208, 48, 8, 0, 0, 0, 0) };
     if(pSurface == nullptr) {
         THROW(sdl_error, "Cannot create new surface: %s!", SDL_GetError());
     }
 
     benePalette.applyToSurface(pSurface.get());
-    SDL_SetColorKey(pSurface.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(pSurface.get(), true, 0);
 
     auto pQuestionPart1 = getSubPicture(mentatHouseChoiceQuestionSurface.get(),0,0, 416, 48);
 
@@ -747,7 +748,7 @@ sdl2::surface_ptr PictureFactory::createMentatHouseChoiceQuestion(int House, Pal
         default:    break;
     }
 
-    SDL_SetColorKey(pQuestionPart2.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(pQuestionPart2.get(), true, 0);
 
     SDL_Rect dest1 = calcDrawingRect(pQuestionPart1.get(), 0, 0);
     SDL_BlitSurface(pQuestionPart1.get(),nullptr,pSurface.get(),&dest1);
@@ -780,12 +781,12 @@ sdl2::surface_ptr PictureFactory::createHeraldFre(SDL_Surface* heraldHark) const
     pTmp1.reset();
 
     auto pMask = LoadPNG_RW(pFileManager->openFile("HeraldFreMask.png").get());
-    SDL_SetColorKey(pMask.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(pMask.get(), true, 0);
 
     SDL_BlitSurface(pMask.get(), nullptr, pBlueReplaced.get(), nullptr);
     pMask.reset();
 
-    SDL_SetColorKey(pBlueReplaced.get(), SDL_TRUE, 223);
+    SDL_SetSurfaceColorKey(pBlueReplaced.get(), true, 223);
 
     SDL_BlitSurface(pBlueReplaced.get(), nullptr, pSandworm.get(), nullptr);
 
@@ -803,7 +804,7 @@ sdl2::surface_ptr PictureFactory::createHeraldSard(SDL_Surface* heraldOrd, SDL_S
     auto pFrameAndCurtain = combinePictures(pGreenReplaced.get(), pCurtain.get(), 7, 7);
 
     auto pMask = sdl2::surface_ptr{ LoadPNG_RW(pFileManager->openFile("HeraldSardMask.png").get()) };
-    SDL_SetColorKey(pMask.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(pMask.get(), true, 0);
 
     SDL_BlitSurface(pMask.get(), nullptr, pFrameAndCurtain.get(), nullptr);
 
@@ -825,12 +826,12 @@ sdl2::surface_ptr PictureFactory::createHeraldMerc(SDL_Surface* heraldAtre, SDL_
     pSoldier = getSubPicture(pSoldier.get(), 49, 17, 83, 91);
 
     auto pMask = LoadPNG_RW(pFileManager->openFile("HeraldMercMask.png").get());
-    SDL_SetColorKey(pMask.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(pMask.get(), true, 0);
 
     SDL_BlitSurface(pMask.get(), nullptr, pFrameAndCurtain.get(), nullptr);
     pMask.reset();
 
-    SDL_SetColorKey(pFrameAndCurtain.get(), SDL_TRUE, 223);
+    SDL_SetSurfaceColorKey(pFrameAndCurtain.get(), true, 223);
 
     SDL_BlitSurface(pFrameAndCurtain.get(), nullptr, pSoldier.get(), nullptr);
 
@@ -857,7 +858,7 @@ std::unique_ptr<Animation> PictureFactory::createFremenPlanet(SDL_Surface* heral
 std::unique_ptr<Animation> PictureFactory::createSardaukarPlanet(Animation* ordosPlanetAnimation, SDL_Surface* heraldSard) {
 
     sdl2::surface_ptr maskSurface{ Scaler::defaultDoubleSurface(LoadPNG_RW(pFileManager->openFile("PlanetMask.png").get()).get()) };
-    SDL_SetColorKey(maskSurface.get(), SDL_TRUE, 0);
+    SDL_SetSurfaceColorKey(maskSurface.get(), true, 0);
 
     auto newAnimation = std::make_unique<Animation>();
 
@@ -887,7 +888,7 @@ std::unique_ptr<Animation> PictureFactory::createSardaukarPlanet(Animation* ordo
         sdl2::surface_ptr newFrameWithoutPlanet = copySurface(pSurface.get());
 
         SDL_BlitSurface(maskSurface.get(), nullptr, newFrameWithoutPlanet.get(), nullptr);
-        SDL_SetColorKey(newFrameWithoutPlanet.get(), SDL_TRUE, 223);
+        SDL_SetSurfaceColorKey(newFrameWithoutPlanet.get(), true, 223);
         SDL_BlitSurface(newFrameWithoutPlanet.get(), nullptr, newFrame.get(), nullptr);
 
         SDL_Rect src =  {0, 0, getWidth(heraldSard), 126};

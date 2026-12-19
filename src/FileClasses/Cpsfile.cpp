@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/Cpsfile.h>
 #include <FileClasses/Decode.h>
 #include <FileClasses/Palette.h>
@@ -32,13 +33,13 @@
 
 extern Palette palette;
 
-sdl2::surface_ptr LoadCPS_RW(SDL_RWops* RWop)
+sdl2::surface_ptr LoadCPS_RW(SDL_IOStream* RWop)
 {
     if(RWop == nullptr) {
         return nullptr;
     }
 
-    Sint64 endOffset = SDL_RWsize(RWop);
+    Sint64 endOffset = SDL_GetIOSize(RWop);
     if(endOffset <= 0) {
         THROW(std::runtime_error, "LoadCPS_RW(): Cannot determine size of this *.cps-File!");
     }
@@ -46,24 +47,24 @@ sdl2::surface_ptr LoadCPS_RW(SDL_RWops* RWop)
     size_t cpsFilesize = static_cast<size_t>(endOffset);
     auto pFiledata = std::make_unique<uint8_t[]>(cpsFilesize);
 
-    if(SDL_RWread(RWop, pFiledata.get(), cpsFilesize, 1) != 1) {
+    if(sdl3::readIO(RWop, pFiledata.get(), cpsFilesize, 1) != 1) {
         THROW(std::runtime_error, "LoadCPS_RW(): Reading this *.cps-File failed!");
     }
 
-    uint16_t format = SDL_SwapLE16(*reinterpret_cast<uint16_t*>(pFiledata.get()+ 2));
+    uint16_t format = SDL_Swap16LE(*reinterpret_cast<uint16_t*>(pFiledata.get()+ 2));
 
     if(format != 0x0004) {
         THROW(std::runtime_error, "LoadCPS_RW(): Only Format80 encoded *.cps-Files are supported!");
     }
 
-    unsigned int SizeXTimeSizeY = SDL_SwapLE16(*reinterpret_cast<uint16_t*>(pFiledata.get() + 4));
-    SizeXTimeSizeY += SDL_SwapLE16(*(reinterpret_cast<uint16_t*>(pFiledata.get()+ 6)));
+    unsigned int SizeXTimeSizeY = SDL_Swap16LE(*reinterpret_cast<uint16_t*>(pFiledata.get() + 4));
+    SizeXTimeSizeY += SDL_Swap16LE(*(reinterpret_cast<uint16_t*>(pFiledata.get()+ 6)));
 
     if(SizeXTimeSizeY != SIZE_X * SIZE_Y) {
         THROW(std::runtime_error, "LoadCPS_RW(): Images must be 320x200 pixels big!");
     }
 
-    uint16_t PaletteSize = SDL_SwapLE16(*(reinterpret_cast<uint16_t*>(pFiledata.get()+ 8)));
+    uint16_t PaletteSize = SDL_Swap16LE(*(reinterpret_cast<uint16_t*>(pFiledata.get()+ 8)));
 
     auto pImageOut = std::make_unique<uint8_t[]>(SIZE_X*SIZE_Y);
     memset(pImageOut.get(), 0, SIZE_X*SIZE_Y);
@@ -73,7 +74,7 @@ sdl2::surface_ptr LoadCPS_RW(SDL_RWops* RWop)
     }
 
     // create new picture surface
-    auto pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, SIZE_X, SIZE_Y, 8, 0, 0, 0, 0) };
+    auto pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, SIZE_X, SIZE_Y, 8, 0, 0, 0, 0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "LoadCPS_RW(): SDL_CreateRGBSurface has failed!");
     }

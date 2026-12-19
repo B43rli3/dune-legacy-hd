@@ -1426,7 +1426,7 @@ void Game::drawScreen()
                             SDL_Rect source = { hideTile*zoomedTileSize, 0, zoomedTileSize, zoomedTileSize };
                             SDL_Rect drawLocation = {   screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE),
                                                         zoomedTileSize, zoomedTileSize };
-                            SDL_RenderCopy(renderer, hiddenTexZoomed, &source, &drawLocation);
+                            sdl3::renderTexture(renderer, hiddenTexZoomed, &source, &drawLocation);
                         }
 
                         if(gameInitSettings.getGameOptions().fogOfWar == true) {
@@ -1442,7 +1442,7 @@ void Game::drawScreen()
                                 SDL_Rect drawLocation = {   screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE),
                                                             zoomedTileSize, zoomedTileSize };
 
-                                SDL_RenderCopy(renderer, hiddenFogTexZoomed, &source, &drawLocation);
+                                sdl3::renderTexture(renderer, hiddenFogTexZoomed, &source, &drawLocation);
                             }
                         }
                     } else {
@@ -1450,7 +1450,7 @@ void Game::drawScreen()
                             SDL_Rect source = { zoomedTileSize*15, 0, zoomedTileSize, zoomedTileSize };
                             SDL_Rect drawLocation = {   screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE),
                                                         zoomedTileSize, zoomedTileSize };
-                            SDL_RenderCopy(renderer, hiddenTexZoomed, &source, &drawLocation);
+                            sdl3::renderTexture(renderer, hiddenTexZoomed, &source, &drawLocation);
                         }
                     }
                 } else {
@@ -1458,7 +1458,7 @@ void Game::drawScreen()
                     SDL_Rect source = { zoomedTileSize*15, 0, zoomedTileSize, zoomedTileSize };
                     SDL_Rect drawLocation = {   screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE),
                                                 zoomedTileSize, zoomedTileSize };
-                    SDL_RenderCopy(renderer, hiddenTexZoomed, &source, &drawLocation);
+                    sdl3::renderTexture(renderer, hiddenTexZoomed, &source, &drawLocation);
                 }
             }
         }
@@ -1525,7 +1525,7 @@ void Game::drawScreen()
                             }
 
                             SDL_Rect drawLocation = calcDrawingRect(image, screenborder->world2screenX(i*TILESIZE), screenborder->world2screenY(j*TILESIZE));
-                            SDL_RenderCopy(renderer, image, nullptr, &drawLocation);
+                            sdl3::renderTexture(renderer, image, nullptr, &drawLocation);
                         }
                     }
                 }
@@ -1568,7 +1568,7 @@ void Game::drawScreen()
                                                         screenborder->world2screenY(indicatorPosition.y),
                                                         3, 1,
                                                         HAlign::Center, VAlign::Center);
-        SDL_RenderCopy(renderer, pUIIndicator, &source, &drawLocation);
+        sdl3::renderTexture(renderer, pUIIndicator, &source, &drawLocation);
     }
 
 
@@ -1580,7 +1580,7 @@ void Game::drawScreen()
     if(chatMode) {
         sdl2::texture_ptr pChatTexture = pFontManager->createTextureWithText("Chat: " + typingChatMessage + (((SDL_GetTicks() / 150) % 2 == 0) ? "_" : ""), COLOR_WHITE, 14);
         SDL_Rect drawLocation = calcDrawingRect(pChatTexture.get(), 20, getRendererHeight() - 40);
-        SDL_RenderCopy(renderer, pChatTexture.get(), nullptr, &drawLocation);
+        sdl3::renderTexture(renderer, pChatTexture.get(), nullptr, &drawLocation);
     }
 
     if(bShowFPS) {
@@ -1588,7 +1588,7 @@ void Game::drawScreen()
 
         sdl2::texture_ptr pFPSTexture = pFontManager->createTextureWithText(strFPS, COLOR_WHITE, 14);
         SDL_Rect drawLocation = calcDrawingRect(pFPSTexture.get(),sideBarPos.x - strFPS.length()*8, 60);
-        SDL_RenderCopy(renderer, pFPSTexture.get(), nullptr, &drawLocation);
+        sdl3::renderTexture(renderer, pFPSTexture.get(), nullptr, &drawLocation);
     }
 
     if(bShowTime) {
@@ -1598,7 +1598,7 @@ void Game::drawScreen()
         sdl2::texture_ptr pTimeTexture = pFontManager->createTextureWithText(strTime, COLOR_WHITE, 14);
         SDL_Rect drawLocation = calcAlignedDrawingRect(pTimeTexture.get(), HAlign::Left, VAlign::Bottom);
         drawLocation.y++;
-        SDL_RenderCopy(renderer, pTimeTexture.get(), nullptr, &drawLocation);
+        sdl3::renderTexture(renderer, pTimeTexture.get(), nullptr, &drawLocation);
     }
 
     if(finished) {
@@ -1612,7 +1612,7 @@ void Game::drawScreen()
 
         sdl2::texture_ptr pFinishMessageTexture = pFontManager->createTextureWithText(message.c_str(), COLOR_WHITE, 28);
         SDL_Rect drawLocation = calcDrawingRect(pFinishMessageTexture.get(), sideBarPos.x/2, topBarPos.h + (getRendererHeight()-topBarPos.h)/2, HAlign::Center, VAlign::Center);
-        SDL_RenderCopy(renderer, pFinishMessageTexture.get(), nullptr, &drawLocation);
+        sdl3::renderTexture(renderer, pFinishMessageTexture.get(), nullptr, &drawLocation);
     }
 
     if(pWaitingForOtherPlayers != nullptr) {
@@ -1634,13 +1634,15 @@ void Game::doInput()
 {
     SDL_Event event;
     while(SDL_PollEvent(&event)) {
+        // SDL3 reports the mouse in window coordinates, the game works in logical coordinates
+        SDL_ConvertEventToRenderCoordinates(renderer, &event);
         // check for a key press
 
         // first of all update mouse
-        if(event.type == SDL_MOUSEMOTION) {
+        if(event.type == SDL_EVENT_MOUSE_MOTION) {
             SDL_MouseMotionEvent* mouse = &event.motion;
-            drawnMouseX = std::max(0, std::min(mouse->x, settings.video.width-1));
-            drawnMouseY = std::max(0, std::min(mouse->y, settings.video.height-1));
+            drawnMouseX = std::max(0, std::min(static_cast<int>(mouse->x), settings.video.width-1));
+            drawnMouseY = std::max(0, std::min(static_cast<int>(mouse->y), settings.video.height-1));
         }
 
         if(pInGameMenu != nullptr) {
@@ -1668,7 +1670,7 @@ void Game::doInput()
             /* Look for a keypress */
             switch (event.type) {
 
-                case SDL_KEYDOWN: {
+                case SDL_EVENT_KEY_DOWN: {
                     if(chatMode) {
                         handleChatInput(event.key);
                     } else {
@@ -1676,7 +1678,7 @@ void Game::doInput()
                     }
                 } break;
 
-                case SDL_TEXTINPUT: {
+                case SDL_EVENT_TEXT_INPUT: {
                     if(chatMode) {
                         std::string newText = event.text.text;
                         if(utf8Length(typingChatMessage) + utf8Length(newText) <= 60) {
@@ -1685,13 +1687,13 @@ void Game::doInput()
                     }
                 } break;
 
-                case SDL_MOUSEWHEEL: {
+                case SDL_EVENT_MOUSE_WHEEL: {
                     if (event.wheel.y != 0) {
                         pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.y > 0));
                     }
                 } break;
 
-                case SDL_MOUSEBUTTONDOWN: {
+                case SDL_EVENT_MOUSE_BUTTON_DOWN: {
                     SDL_MouseButtonEvent* mouse = &event.button;
 
                     switch(mouse->button) {
@@ -1791,13 +1793,13 @@ void Game::doInput()
                     }
                 } break;
 
-                case SDL_MOUSEMOTION: {
+                case SDL_EVENT_MOUSE_MOTION: {
                     SDL_MouseMotionEvent* mouse = &event.motion;
 
                     pInterface->handleMouseMovement(mouse->x,mouse->y);
                 } break;
 
-                case SDL_MOUSEBUTTONUP: {
+                case SDL_EVENT_MOUSE_BUTTON_UP: {
                     SDL_MouseButtonEvent* mouse = &event.button;
 
                     switch(mouse->button) {
@@ -1838,7 +1840,7 @@ void Game::doInput()
                                                         rectStartX, rectStartY, rectFinishX, rectFinishY,
                                                         screenborder->screen2worldX(finalMouseX),
                                                         screenborder->screen2worldY(finalMouseY),
-                                                        SDL_GetModState() & KMOD_SHIFT);
+                                                        SDL_GetModState() & SDL_KMOD_SHIFT);
 
                         if(selectedList.size() == 1) {
                             ObjectBase* pObject = objectManager.getObject( *selectedList.begin());
@@ -1882,7 +1884,7 @@ void Game::doInput()
 
                 } break;
 
-                case (SDL_QUIT): {
+                case (SDL_EVENT_QUIT): {
                     bQuitGame = true;
                 } break;
 
@@ -1894,7 +1896,7 @@ void Game::doInput()
 
     if((pInGameMenu == nullptr) && (pInGameMentat == nullptr) && (pWaitingForOtherPlayers == nullptr) && (SDL_GetWindowFlags(window) & SDL_WINDOW_MOUSE_FOCUS)) {
 
-        const Uint8 *keystate = SDL_GetKeyboardState(nullptr);
+        const bool *keystate = SDL_GetKeyboardState(nullptr);
         scrollDownMode =  (drawnMouseY >= getRendererHeight()-1-SCROLLBORDER) || keystate[SDL_SCANCODE_DOWN];
         scrollLeftMode = (drawnMouseX <= SCROLLBORDER) || keystate[SDL_SCANCODE_LEFT];
         scrollRightMode = (drawnMouseX >= getRendererWidth()-1-SCROLLBORDER) || keystate[SDL_SCANCODE_RIGHT];
@@ -1983,7 +1985,7 @@ void Game::runMainLoop() {
     // "Grab Mouse": keep the mouse inside the window while playing, so edge scrolling works at every
     // border (in windowed mode on macOS the mouse would otherwise run into the Dock); not in the menus
     if(settings.video.grabMouse && window != nullptr) {
-        SDL_SetWindowGrab(window, SDL_TRUE);
+        SDL_SetWindowMouseGrab(window, true);
     }
 
     int frameStart = SDL_GetTicks();
@@ -2226,7 +2228,7 @@ void Game::runMainLoop() {
     } while (!bQuitGame && !finishedLevel);
 
     if(window != nullptr) {
-        SDL_SetWindowGrab(window, SDL_FALSE);
+        SDL_SetWindowMouseGrab(window, false);
     }
 }
 
@@ -2241,15 +2243,13 @@ void Game::initializeGameLoop() {
     }
 
     // Configure hardware-accelerated rendering with pixel-perfect scaling
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");  // Use nearest-neighbor scaling for pixel-perfect look
-    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");       // Enable render batching for performance
     // Note: Renderer driver is set in setVideoMode(), no need to override here
     
     // Enable hardware acceleration
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     
     if(screenTexture != nullptr) {
-        SDL_SetTextureScaleMode(screenTexture, SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(screenTexture, SDL_SCALEMODE_NEAREST);
     }
 
     gameState = GameState::Running;
@@ -2277,11 +2277,11 @@ void Game::toggleHDGraphics() {
     if(screenTexture != nullptr) {
         int w = 0;
         int h = 0;
-        SDL_QueryTexture(screenTexture, nullptr, nullptr, &w, &h);
+        sdl3::queryTexture(screenTexture, nullptr, nullptr, &w, &h);
         int fadeW = 0;
         int fadeH = 0;
         if(hdSwitchFadeTexture != nullptr) {
-            SDL_QueryTexture(hdSwitchFadeTexture, nullptr, nullptr, &fadeW, &fadeH);
+            sdl3::queryTexture(hdSwitchFadeTexture, nullptr, nullptr, &fadeW, &fadeH);
         }
         if((hdSwitchFadeTexture != nullptr) && ((fadeW != w) || (fadeH != h))) {
             SDL_DestroyTexture(hdSwitchFadeTexture);
@@ -2293,14 +2293,14 @@ void Game::toggleHDGraphics() {
         if(hdSwitchFadeTexture != nullptr) {
             SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
             SDL_SetRenderTarget(renderer, hdSwitchFadeTexture);
-            SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
             // copy only the colors and keep the copy opaque: the HD terrain uses the alpha channel of the screen
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             const SDL_BlendMode colorOnly = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
                                                                        SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
             SDL_SetTextureBlendMode(screenTexture, colorOnly);
-            SDL_RenderCopy(renderer, screenTexture, nullptr, nullptr);
+            sdl3::renderTexture(renderer, screenTexture, nullptr, nullptr);
             SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
             setRenderTarget(pOldTarget);
             SDL_SetTextureBlendMode(hdSwitchFadeTexture, SDL_BLENDMODE_BLEND);
@@ -2335,10 +2335,10 @@ void Game::drawHDSwitchFade() {
     SDL_SetTextureAlphaMod(hdSwitchFadeTexture, alpha);
     float scaleX = 1.0f;
     float scaleY = 1.0f;
-    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
-    SDL_RenderSetScale(renderer, 1.0f, 1.0f);
-    SDL_RenderCopy(renderer, hdSwitchFadeTexture, nullptr, nullptr);
-    SDL_RenderSetScale(renderer, scaleX, scaleY);
+    SDL_GetRenderScale(renderer, &scaleX, &scaleY);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    sdl3::renderTexture(renderer, hdSwitchFadeTexture, nullptr, nullptr);
+    SDL_SetRenderScale(renderer, scaleX, scaleY);
 }
 
 void Game::renderFrame() {
@@ -2378,7 +2378,7 @@ void Game::renderFrame() {
     
     // Copy to main screen and present in one step
     SDL_SetRenderTarget(renderer, nullptr);
-    SDL_RenderCopy(renderer, screenTexture, nullptr, nullptr);
+    sdl3::renderTexture(renderer, screenTexture, nullptr, nullptr);
     SDL_RenderPresent(renderer);
     
     const Uint64 renderEnd = SDL_GetPerformanceCounter();
@@ -3406,9 +3406,9 @@ bool Game::isOnRadarView(int mouseX, int mouseY) const {
 
 
 void Game::handleChatInput(SDL_KeyboardEvent& keyboardEvent) {
-    if(keyboardEvent.keysym.sym == SDLK_ESCAPE) {
+    if(keyboardEvent.key == SDLK_ESCAPE) {
         chatMode = false;
-    } else if(keyboardEvent.keysym.sym == SDLK_RETURN) {
+    } else if(keyboardEvent.key == SDLK_RETURN) {
         if(typingChatMessage.length() > 0) {
             unsigned char md5sum[16];
 
@@ -3471,7 +3471,7 @@ void Game::handleChatInput(SDL_KeyboardEvent& keyboardEvent) {
         }
 
         chatMode = false;
-    } else if(keyboardEvent.keysym.sym == SDLK_BACKSPACE) {
+    } else if(keyboardEvent.key == SDLK_BACKSPACE) {
         if(typingChatMessage.length() > 0) {
             typingChatMessage = utf8Substr(typingChatMessage, 0, utf8Length(typingChatMessage) - 1);
         }
@@ -3480,11 +3480,11 @@ void Game::handleChatInput(SDL_KeyboardEvent& keyboardEvent) {
 
 
 void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
-    switch(keyboardEvent.keysym.sym) {
+    switch(keyboardEvent.key) {
 
         case SDLK_0: {
             //if ctrl and 0 remove selected units from all groups
-            if(SDL_GetModState() & KMOD_CTRL) {
+            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                 for(Uint32 objectID : selectedList) {
                     ObjectBase* pObject = objectManager.getObject(objectID);
                     pObject->setSelected(false);
@@ -3516,9 +3516,9 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         case SDLK_8:
         case SDLK_9: {
             //for SDLK_1 to SDLK_9 select group with that number, if ctrl create group from selected obj
-            int selectListIndex = keyboardEvent.keysym.sym - SDLK_1;
+            int selectListIndex = keyboardEvent.key - SDLK_1;
 
-            if(SDL_GetModState() & KMOD_CTRL) {
+            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                 pLocalPlayer->setGroupList(selectListIndex, selectedList);
 
                 pInterface->updateObjectInterface();
@@ -3539,7 +3539,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
                 }
 
 
-                if(SDL_GetModState() & KMOD_SHIFT) {
+                if(SDL_GetModState() & SDL_KMOD_SHIFT) {
                     // we add the items from this list to the list of selected items
                 } else {
                     // we replace the list of the selected items with the items from this list
@@ -3589,17 +3589,17 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             }
         } break;
 
-        case SDLK_c: {
+        case SDLK_C: {
             //set object to capture
             setCursorMode(CursorMode_Capture);
         } break;
 
-        case SDLK_a: {
+        case SDLK_A: {
             //set object to attack
             setCursorMode(CursorMode_Attack);
         } break;
 
-        case SDLK_t: {
+        case SDLK_T: {
             bShowTime = !bShowTime;
         } break;
 
@@ -3668,25 +3668,25 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             bShowFPS = !bShowFPS;
         } break;
 
-        case SDLK_o: {
-            if((SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) == 0) {
+        case SDLK_O: {
+            if((SDL_GetModState() & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) {
                 selectAllOrnithopters();
             }
         } break;
 
-        case SDLK_m: {
+        case SDLK_M: {
             //set object to move
             setCursorMode(CursorMode_Move);
         } break;
 
-        case SDLK_g: {
+        case SDLK_G: {
             // select next construction yard
             std::set<Uint32> itemIDs;
             itemIDs.insert(Structure_ConstructionYard);
             selectNextStructureOfType(itemIDs);
         } break;
 
-        case SDLK_f: {
+        case SDLK_F: {
             // select next factory
             std::set<Uint32> itemIDs;
             itemIDs.insert(Structure_Barracks);
@@ -3698,8 +3698,8 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             selectNextStructureOfType(itemIDs);
         } break;
 
-        case SDLK_p: {
-            if(SDL_GetModState() & KMOD_CTRL) {
+        case SDLK_P: {
+            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                 // fall through to SDLK_PRINT
             } else {
                 // Place structure
@@ -3721,14 +3721,14 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
 
         case SDLK_PRINTSCREEN:
         case SDLK_SYSREQ: {
-            if(SDL_GetModState() & KMOD_SHIFT) {
+            if(SDL_GetModState() & SDL_KMOD_SHIFT) {
                 takePeriodicalScreenshots = !takePeriodicalScreenshots;
             } else {
                 takeScreenshot();
             }
         } break;
 
-        case SDLK_h: {
+        case SDLK_H: {
             for(Uint32 objectID : selectedList) {
                 ObjectBase* pObject = objectManager.getObject(objectID);
                 if(pObject->getItemID() == Unit_Harvester) {
@@ -3738,7 +3738,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
 
-        case SDLK_r: {
+        case SDLK_R: {
             for(Uint32 objectID : selectedList) {
                 ObjectBase* pObject = objectManager.getObject(objectID);
                 if(pObject->isAStructure()) {
@@ -3750,11 +3750,11 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
 
-        case SDLK_d: {
+        case SDLK_D: {
             setCursorMode(CursorMode_CarryallDrop);
         } break;
 
-        case SDLK_u: {
+        case SDLK_U: {
             for(Uint32 objectID : selectedList) {
                 ObjectBase* pObject = objectManager.getObject(objectID);
                 if(pObject->isABuilder()) {
@@ -3767,7 +3767,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_RETURN: {
-            if(SDL_GetModState() & KMOD_ALT) {
+            if(SDL_GetModState() & SDL_KMOD_ALT) {
                 toogleFullscreen();
             } else {
                 typingChatMessage = "";
@@ -3776,7 +3776,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_TAB: {
-            if(SDL_GetModState() & KMOD_ALT) {
+            if(SDL_GetModState() & SDL_KMOD_ALT) {
                 SDL_MinimizeWindow(window);
             }
         } break;

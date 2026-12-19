@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/dune/MessageTicker.h>
 
 #include <globals.h>
@@ -76,5 +77,5 @@ void MessageTicker::draw(Point position) {
 
     textLocation.w = cut.w = getWidth(tex);
     textLocation.h = cut.h = getHeight(tex) - cut.y;
-    SDL_RenderCopy(renderer, tex, &cut, &textLocation);
+    sdl3::renderTexture(renderer, tex, &cut, &textLocation);
 }

@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <Menu/MapChoice.h>
 
 #include <globals.h>
@@ -86,7 +87,7 @@ MapChoice::MapChoice(int newHouse, unsigned int lastMission, Uint32 oldAlreadyPl
             // create black rectangle
             mapSurface = convertSurfaceToDisplayFormat(pGFXManager->getUIGraphicSurface(UI_MapChoicePlanet));
             SDL_Rect dest = { 16, 48, 608, 240 };
-            SDL_FillRect(mapSurface.get(), &dest, COLOR_BLACK);
+            SDL_FillSurfaceRect(mapSurface.get(), &dest, COLOR_BLACK);
             mapTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, mapSurface->w, mapSurface->h) };
             SDL_SetTextureBlendMode(mapTexture.get(), SDL_BLENDMODE_BLEND);
 
@@ -125,7 +126,7 @@ int MapChoice::showMenu()
 
 void MapChoice::drawSpecificStuff() {
     SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
-    SDL_RenderCopy(renderer, mapTexture.get(), nullptr, &centerAreaRect);
+    sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
 
     switch(mapChoiceState) {
 
@@ -270,7 +271,7 @@ void MapChoice::drawSpecificStuff() {
                                                         group[lastScenario].attackRegion[i].arrowPosition.y + centerAreaRect.y,
                                                         4, 1);
 
-                SDL_RenderCopy(renderer, arrow, &src, &dest);
+                sdl3::renderTexture(renderer, arrow, &src, &dest);
             }
         } break;
 
@@ -279,7 +280,7 @@ void MapChoice::drawSpecificStuff() {
             if(((SDL_GetTicks() - selectionTime) % 900) < 450) {
                 SDL_Texture* pieceTexture = pGFXManager->getMapChoicePiece(selectedRegion,house);
                 SDL_Rect dest = calcDrawingRect(pieceTexture, piecePosition[selectedRegion].x + centerAreaRect.x, piecePosition[selectedRegion].y + centerAreaRect.y);
-                SDL_RenderCopy(renderer, pieceTexture, nullptr, &dest);
+                sdl3::renderTexture(renderer, pieceTexture, nullptr, &dest);
             }
 
             for(int i = 0; i < 4; i++) {
@@ -296,7 +297,7 @@ void MapChoice::drawSpecificStuff() {
                                                         group[lastScenario].attackRegion[i].arrowPosition.y + centerAreaRect.y,
                                                         4, 1);
 
-                SDL_RenderCopy(renderer, arrow, &src, &dest);
+                sdl3::renderTexture(renderer, arrow, &src, &dest);
             }
 
             if((SDL_GetTicks() - selectionTime) > 2000) {
@@ -310,7 +311,7 @@ void MapChoice::drawSpecificStuff() {
 }
 
 bool MapChoice::doInput(SDL_Event &event) {
-    if((event.type == SDL_MOUSEBUTTONUP) && (event.button.button == SDL_BUTTON_LEFT)) {
+    if((event.type == SDL_EVENT_MOUSE_BUTTON_UP) && (event.button.button == SDL_BUTTON_LEFT)) {
         if(mapChoiceState == MAPCHOICESTATE_ARROWS) {
             int x = event.button.x-centerAreaRect.x;
             int y = event.button.y-centerAreaRect.y;

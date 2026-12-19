@@ -30,17 +30,17 @@ extern Palette palette;
 
 /// Constructor
 /**
-    The constructor reads from the rwop all data and saves them internally. The SDL_RWops can be readonly but must support
+    The constructor reads from the rwop all data and saves them internally. The SDL_IOStream can be readonly but must support
     seeking.
-    \param  rwop    SDL_RWops to the shp-File. (can be readonly)
+    \param  rwop    SDL_IOStream to the shp-File. (can be readonly)
 */
-Shpfile::Shpfile(SDL_RWops* rwop)
+Shpfile::Shpfile(SDL_IOStream* rwop)
 {
     if(rwop == nullptr) {
         THROW(std::invalid_argument, "Shpfile::Shpfile(): rwop == nullptr!");
     }
 
-    const Sint64 endOffset = SDL_RWsize(rwop);
+    const Sint64 endOffset = SDL_GetIOSize(rwop);
     if(endOffset <= 0) {
         THROW(std::runtime_error, "Shpfile::Shpfile(): Cannot determine size of this *.shp-File!");
     }
@@ -48,7 +48,7 @@ Shpfile::Shpfile(SDL_RWops* rwop)
     shpFilesize = static_cast<size_t>(endOffset);
     pFiledata = std::make_unique<unsigned char[]>(shpFilesize);
 
-    if(SDL_RWread(rwop, pFiledata.get(), shpFilesize, 1) != 1) {
+    if(sdl3::readIO(rwop, pFiledata.get(), shpFilesize, 1) != 1) {
         THROW(std::runtime_error, "Shpfile::Shpfile(): Reading this *.shp-File failed!");
     }
 
@@ -83,7 +83,7 @@ sdl2::surface_ptr Shpfile::getPicture(Uint32 indexOfFile)
     std::vector<unsigned char> DecodeDestination;
 
     /* size and also checksum */
-    Uint16 size = SDL_SwapLE16(*reinterpret_cast<const Uint16 *>(Fileheader + 8));
+    Uint16 size = SDL_Swap16LE(*reinterpret_cast<const Uint16 *>(Fileheader + 8));
 
     auto ImageOut = std::make_unique<unsigned char[]>(sizeX * sizeY);
 
@@ -135,7 +135,7 @@ sdl2::surface_ptr Shpfile::getPicture(Uint32 indexOfFile)
     }
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0, sizeX, sizeY, 8, 0, 0, 0, 0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0, sizeX, sizeY, 8, 0, 0, 0, 0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "Shpfile::getPicture(): Cannot create surface!");
     }
@@ -212,7 +212,7 @@ sdl2::surface_ptr Shpfile::getPictureArray(unsigned int tilesX, unsigned int til
     auto ImageOut = std::make_unique<unsigned char[]>(sizeX * sizeY);
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0, sizeX*tilesX, sizeY*tilesY, 8, 0, 0, 0, 0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0, sizeX*tilesX, sizeY*tilesY, 8, 0, 0, 0, 0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "Shpfile::getPictureArray(): Cannot create Surface!");
     }
@@ -227,7 +227,7 @@ sdl2::surface_ptr Shpfile::getPictureArray(unsigned int tilesX, unsigned int til
             unsigned char type = Fileheader[0];
 
             /* size and also checksum */
-            Uint16 size = SDL_SwapLE16(*(reinterpret_cast<const Uint16 *>(Fileheader + 8)));
+            Uint16 size = SDL_Swap16LE(*(reinterpret_cast<const Uint16 *>(Fileheader + 8)));
 
             memset(ImageOut.get(), 0, sizeX * sizeY);
 
@@ -360,7 +360,7 @@ std::unique_ptr<Animation> Shpfile::getAnimation(unsigned int startindex,unsigne
 void Shpfile::readIndex()
 {
     // First get number of files in shp-file
-    Uint16 NumFiles = SDL_SwapLE16(reinterpret_cast<const Uint16 *>(pFiledata.get())[0]);
+    Uint16 NumFiles = SDL_Swap16LE(reinterpret_cast<const Uint16 *>(pFiledata.get())[0]);
 
     if(NumFiles == 0) {
         THROW(std::runtime_error, "Shpfile::readIndex(): There is no file in this shp-File!");
@@ -395,7 +395,7 @@ void Shpfile::readIndex()
             // now fill Index with start and end-offsets
             for(int i = 0; i < NumFiles; i++) {
                 ShpfileEntry newShpfileEntry;
-                newShpfileEntry.startOffset = SDL_SwapLE16(reinterpret_cast<const Uint16 *>(pFiledata.get() + 2)[i]);
+                newShpfileEntry.startOffset = SDL_Swap16LE(reinterpret_cast<const Uint16 *>(pFiledata.get() + 2)[i]);
 
                 if(shpfileEntries.empty() == false) {
                     shpfileEntries.back().endOffset = newShpfileEntry.startOffset - 1;
@@ -420,7 +420,7 @@ void Shpfile::readIndex()
             // now fill Index with start and end-offsets
             for(auto i = 0; i < NumFiles; i++) {
                 ShpfileEntry newShpfileEntry;
-                newShpfileEntry.startOffset = SDL_SwapLE32( (reinterpret_cast<const Uint32*>(pFiledata.get() + 2))[i]) + 2;
+                newShpfileEntry.startOffset = SDL_Swap32LE( (reinterpret_cast<const Uint32*>(pFiledata.get() + 2))[i]) + 2;
 
                 if (shpfileEntries.empty() == false) {
                     shpfileEntries.back().endOffset = newShpfileEntry.startOffset - 1;

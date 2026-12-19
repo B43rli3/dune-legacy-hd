@@ -30,7 +30,7 @@
 /// A class for reading PAK-Files.
 /**
     This class can be used to read PAK-Files. PAK-Files are archive files used by Dune2.
-    The files inside the PAK-File can an be read through SDL_RWops.
+    The files inside the PAK-File can an be read through SDL_IOStream.
 */
 class Pakfile
 {
@@ -67,19 +67,19 @@ public:
 
     bool exists(const std::string& filename) const;
 
-    void addFile(SDL_RWops* rwop, const std::string& filename);
+    void addFile(SDL_IOStream* rwop, const std::string& filename);
 
 private:
-    static size_t ReadFile(SDL_RWops* pRWop, void *ptr, size_t size, size_t n);
-    static size_t WriteFile(SDL_RWops *pRWop, const void *ptr, size_t size, size_t n);
-    static Sint64 SizeFile(SDL_RWops *pRWop);
-    static Sint64 SeekFile(SDL_RWops *pRWop, Sint64 offset, int whence);
-    static int CloseFile(SDL_RWops *pRWop);
+    static size_t SDLCALL ReadFile(void* userdata, void* ptr, size_t size, SDL_IOStatus* status);
+    static size_t SDLCALL WriteFile(void* userdata, const void* ptr, size_t size, SDL_IOStatus* status);
+    static Sint64 SDLCALL SizeFile(void* userdata);
+    static Sint64 SDLCALL SeekFile(void* userdata, Sint64 offset, SDL_IOWhence whence);
+    static bool SDLCALL CloseFile(void* userdata);
 
     void readIndex();
 
     bool write;
-    SDL_RWops * fPakFile;
+    SDL_IOStream * fPakFile;
     std::string filename;
 
     char* writeOutData;

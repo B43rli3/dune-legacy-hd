@@ -90,7 +90,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libcurl4-openssl-dev rpm
+          sudo apt-get install -y libcurl4-openssl-dev rpm
+          # SDL3 is not packaged for Ubuntu 24.04 yet: see linux-check.yml for building it from source
       
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_HD_TOOLS=ON

@@ -215,11 +215,11 @@ void LANGameFinderAndAnnouncer::announceGame() {
 
     #pragma GCC diagnostic push
     #pragma GCC diagnostic ignored "-Wstringop-truncation"  // Non null-terminated char* to std::string is handled below in receivePackets.
-    announcePacket.magicNumber = SDL_SwapLE32(LANGAME_ANNOUNCER_MAGICNUMBER);
+    announcePacket.magicNumber = SDL_Swap32LE(LANGAME_ANNOUNCER_MAGICNUMBER);
     announcePacket.type = NETWORKPACKET_ANNOUNCEGAME;
     strncpy(announcePacket.serverName, serverName.c_str(), LANGAME_ANNOUNCER_MAXGAMENAMESIZE);
     strncpy(announcePacket.serverVersion, VERSIONSTRING, LANGAME_ANNOUNCER_MAXGAMEVERSIONSIZE);
-    announcePacket.serverPort = SDL_SwapLE16(serverPort);
+    announcePacket.serverPort = SDL_Swap16LE(serverPort);
     strncpy(announcePacket.mapName, mapName.c_str(), LANGAME_ANNOUNCER_MAXMAPNAMESIZE);
     #pragma GCC diagnostic pop
     announcePacket.numPlayers = numPlayers;
@@ -253,7 +253,7 @@ void LANGameFinderAndAnnouncer::refreshServerList() const {
     NetworkPacket_RequestGame requestPacket;
     memset(&requestPacket, 0, sizeof(NetworkPacket_RequestGame));
 
-    requestPacket.magicNumber = SDL_SwapLE32(LANGAME_ANNOUNCER_MAGICNUMBER);
+    requestPacket.magicNumber = SDL_Swap32LE(LANGAME_ANNOUNCER_MAGICNUMBER);
     requestPacket.type = NETWORKPACKET_REQUESTANNOUNCE;
 
 
@@ -293,13 +293,13 @@ void LANGameFinderAndAnnouncer::receivePackets() {
         return;
     } else {
         if((receivedBytes == sizeof(NetworkPacket_AnnounceGame))
-            && (SDL_SwapLE32(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
+            && (SDL_Swap32LE(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
             && (announcePacket.type == NETWORKPACKET_ANNOUNCEGAME)
             && (strncmp(announcePacket.serverVersion, VERSIONSTRING, LANGAME_ANNOUNCER_MAXGAMEVERSIONSIZE) == 0)) {
 
             std::string serverName = std::string(announcePacket.serverName, LANGAME_ANNOUNCER_MAXGAMENAMESIZE);
             serverName.resize(strlen(serverName.c_str()));  // strip off '\0' at the end of the std::string
-            int serverPort = SDL_SwapLE16(announcePacket.serverPort);
+            int serverPort = SDL_Swap16LE(announcePacket.serverPort);
 
             std::string mapName = std::string(announcePacket.mapName, LANGAME_ANNOUNCER_MAXMAPNAMESIZE);
             mapName.resize(strlen(mapName.c_str()));  // strip off '\0' at the end of the std::string
@@ -339,10 +339,10 @@ void LANGameFinderAndAnnouncer::receivePackets() {
                 }
             }
         } else if((receivedBytes == sizeof(NetworkPacket_RemoveGameAnnouncement))
-            && (SDL_SwapLE32(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
+            && (SDL_Swap32LE(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
             && (announcePacket.type == NETWORKPACKET_REMOVEGAMEANNOUNCEMENT)) {
 
-            int serverPort = SDL_SwapLE16(announcePacket.serverPort);
+            int serverPort = SDL_Swap16LE(announcePacket.serverPort);
 
             std::list<GameServerInfo>::iterator iter = gameServerInfoList.begin();
             while(iter != gameServerInfoList.end()) {
@@ -360,7 +360,7 @@ void LANGameFinderAndAnnouncer::receivePackets() {
             }
         } else if((serverPort > 0)
             && (receivedBytes == sizeof(NetworkPacket_RequestGame))
-            && (SDL_SwapLE32(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
+            && (SDL_Swap32LE(announcePacket.magicNumber) == LANGAME_ANNOUNCER_MAGICNUMBER)
             && (announcePacket.type == NETWORKPACKET_REQUESTANNOUNCE)) {
 
             announceGame();
@@ -399,9 +399,9 @@ void LANGameFinderAndAnnouncer::sendRemoveGameAnnouncement() {
     NetworkPacket_RemoveGameAnnouncement removeAnnouncementPacket;
     memset(&removeAnnouncementPacket, 0, sizeof(NetworkPacket_RemoveGameAnnouncement));
 
-    removeAnnouncementPacket.magicNumber = SDL_SwapLE32(LANGAME_ANNOUNCER_MAGICNUMBER);
+    removeAnnouncementPacket.magicNumber = SDL_Swap32LE(LANGAME_ANNOUNCER_MAGICNUMBER);
     removeAnnouncementPacket.type = NETWORKPACKET_REMOVEGAMEANNOUNCEMENT;
-    removeAnnouncementPacket.serverPort = SDL_SwapLE16(serverPort);
+    removeAnnouncementPacket.serverPort = SDL_Swap16LE(serverPort);
 
     ENetBuffer enetBuffer;
     enetBuffer.data = &removeAnnouncementPacket;

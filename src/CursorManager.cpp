@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <CursorManager.h>
 #include <FileClasses/GFXManager.h>
 #include <globals.h>
@@ -42,7 +43,7 @@ CursorCache cursorCache;
 void freeCursorCache(CursorCache& cache) {
     for(SDL_Cursor* pCursor : { cache.normal, cache.move, cache.attack, cache.capture, cache.carryallDrop }) {
         if(pCursor != nullptr) {
-            SDL_FreeCursor(pCursor);
+            SDL_DestroyCursor(pCursor);
         }
     }
     cache = CursorCache();
@@ -65,8 +66,8 @@ float getCursorScale() {
 }
 
 inline Uint32 getPixelValue(SDL_Surface* surface, int x, int y) {
-    const Uint8* p = static_cast<const Uint8*>(surface->pixels) + y * surface->pitch + x * surface->format->BytesPerPixel;
-    switch(surface->format->BytesPerPixel) {
+    const Uint8* p = static_cast<const Uint8*>(surface->pixels) + y * surface->pitch + x * SDL_BYTESPERPIXEL(surface->format);
+    switch(SDL_BYTESPERPIXEL(surface->format)) {
         case 1:
             return *p;
         case 2:
@@ -88,11 +89,11 @@ SDL_Point findTopLeftOpaquePixel(SDL_Surface* surface) {
     SDL_Point hotspot{surface->w / 2, surface->h / 2};
 
     Uint32 colorKey = 0;
-    const bool hasColorKey = SDL_GetColorKey(surface, &colorKey) == 0;
+    const bool hasColorKey = SDL_GetSurfaceColorKey(surface, &colorKey);
 
     const bool needsLock = SDL_MUSTLOCK(surface);
     if(needsLock) {
-        if(SDL_LockSurface(surface) != 0) {
+        if(!SDL_LockSurface(surface)) {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "CursorManager: Failed to lock cursor surface: %s", SDL_GetError());
             return hotspot;
         }
@@ -130,14 +131,14 @@ SDL_Cursor* createScaledCursor(SDL_Surface* surface, SDL_Point hotspot, float sc
 
     const int width = std::max(1, static_cast<int>(std::lround(surface->w * scale)));
     const int height = std::max(1, static_cast<int>(std::lround(surface->h * scale)));
-    sdl2::surface_ptr scaled{ SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888) };
-    if(scaled == nullptr || SDL_LockSurface(surface) != 0) {
+    sdl2::surface_ptr scaled{ sdl3::createRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888) };
+    if(scaled == nullptr || !SDL_LockSurface(surface)) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "CursorManager: Failed to scale cursor: %s", SDL_GetError());
         return SDL_CreateColorCursor(surface, hotspot.x, hotspot.y);
     }
 
     Uint32 colorKey = 0;
-    const bool hasColorKey = SDL_GetColorKey(surface, &colorKey) == 0;
+    const bool hasColorKey = SDL_GetSurfaceColorKey(surface, &colorKey);
 
     for(int y = 0; y < height; ++y) {
         Uint32* pRow = reinterpret_cast<Uint32*>(static_cast<Uint8*>(scaled->pixels) + y * scaled->pitch);
@@ -148,9 +149,9 @@ SDL_Cursor* createScaledCursor(SDL_Surface* surface, SDL_Point hotspot, float sc
             Uint8 b = 0;
             Uint8 a = 0;
             if(!hasColorKey || pixel != colorKey) {
-                SDL_GetRGBA(pixel, surface->format, &r, &g, &b, &a);
+                sdl3::getRGBA(pixel, surface, &r, &g, &b, &a);
             }
-            pRow[x] = SDL_MapRGBA(scaled->format, r, g, b, a);
+            pRow[x] = sdl3::mapRGBA(scaled, r, g, b, a);
         }
     }
     SDL_UnlockSurface(surface);
@@ -206,7 +207,7 @@ void CursorManager::initialize() {
 void CursorManager::showNormalCursor() {
     if(SDL_Cursor* pCursor = getCursorCache().normal) {
         SDL_SetCursor(pCursor);
-        SDL_ShowCursor(SDL_ENABLE);
+        SDL_ShowCursor();
     }
 }
 

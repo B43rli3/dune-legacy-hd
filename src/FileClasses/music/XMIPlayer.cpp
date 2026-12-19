@@ -217,7 +217,7 @@ void XMIPlayer::changeMusic(MUSICTYPE musicType)
 
         std::string tmpFilename = getTmpFileName();
 
-        SDL_RWops* outputrwop = SDL_RWFromFile(tmpFilename.c_str(),"wb");
+        SDL_IOStream* outputrwop = SDL_IOFromFile(tmpFilename.c_str(),"wb");
         if(outputrwop == nullptr) {
             std::cerr << "Cannot open file " << tmpFilename << "!" << std::endl;
             return;

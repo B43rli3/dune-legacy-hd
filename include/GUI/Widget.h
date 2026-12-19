@@ -101,7 +101,7 @@ inline Point getSurfaceSize(SDL_Surface* pSurface) {
 inline Point getTextureSize(SDL_Texture* pTexture) {
     Point p;
     if(pTexture != nullptr) {
-        SDL_QueryTexture(pTexture, nullptr, nullptr, &p.x, &p.y);
+        sdl3::queryTexture(pTexture, nullptr, nullptr, &p.x, &p.y);
     }
     return p;
 }
@@ -321,7 +321,7 @@ public:
         \return true = key stroke was processed by the widget, false = key stroke was not processed by the widget
     */
     virtual inline bool handleKeyPress(SDL_KeyboardEvent& key) {
-        if(isActive() && (key.keysym.sym == SDLK_TAB)) {
+        if(isActive() && (key.key == SDLK_TAB)) {
             setInactive();
         }
         return false;

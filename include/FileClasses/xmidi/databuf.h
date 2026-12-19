@@ -165,10 +165,10 @@ public:
 class SDLDataSource : public DataSource
 {
 private:
-    SDL_RWops* rwop;
+    SDL_IOStream* rwop;
     int freesrc;
 public:
-    SDLDataSource(SDL_RWops* rwop, int freesrc = 0) {
+    SDLDataSource(SDL_IOStream* rwop, int freesrc = 0) {
         this->rwop = rwop;
         this->freesrc = freesrc;
     };
@@ -179,7 +179,7 @@ public:
 
     virtual void close() {
         if(freesrc && rwop != nullptr) {
-            SDL_RWclose(rwop);
+            SDL_CloseIO(rwop);
             rwop = nullptr;
         }
     };
@@ -187,71 +187,71 @@ public:
     unsigned int read1() override
     {
         unsigned char b0;
-        SDL_RWread(rwop,&b0,sizeof(b0),1);
+        sdl3::readIO(rwop,&b0,sizeof(b0),1);
         return (b0);
     };
 
     unsigned int read2() override
     {
         unsigned char b0, b1;
-        SDL_RWread(rwop,&b0,sizeof(b0),1);
-        SDL_RWread(rwop,&b1,sizeof(b1),1);
+        sdl3::readIO(rwop,&b0,sizeof(b0),1);
+        sdl3::readIO(rwop,&b1,sizeof(b1),1);
         return (b0 + (b1 << 8));
     };
 
     unsigned int read2high() override
     {
         unsigned char b0, b1;
-        SDL_RWread(rwop,&b1,sizeof(b1),1);
-        SDL_RWread(rwop,&b0,sizeof(b0),1);
+        sdl3::readIO(rwop,&b1,sizeof(b1),1);
+        sdl3::readIO(rwop,&b0,sizeof(b0),1);
         return (b0 + (b1 << 8));
     };
 
     unsigned int read4() override
     {
         unsigned char b0, b1, b2, b3;
-        SDL_RWread(rwop,&b0,sizeof(b0),1);
-        SDL_RWread(rwop,&b1,sizeof(b1),1);
-        SDL_RWread(rwop,&b2,sizeof(b2),1);
-        SDL_RWread(rwop,&b3,sizeof(b3),1);
+        sdl3::readIO(rwop,&b0,sizeof(b0),1);
+        sdl3::readIO(rwop,&b1,sizeof(b1),1);
+        sdl3::readIO(rwop,&b2,sizeof(b2),1);
+        sdl3::readIO(rwop,&b3,sizeof(b3),1);
         return (b0 + (b1<<8) + (b2<<16) + (b3<<24));
     };
 
     unsigned int read4high() override
     {
         unsigned char b0, b1, b2, b3;
-        SDL_RWread(rwop,&b3,sizeof(b3),1);
-        SDL_RWread(rwop,&b2,sizeof(b2),1);
-        SDL_RWread(rwop,&b1,sizeof(b1),1);
-        SDL_RWread(rwop,&b0,sizeof(b0),1);
+        sdl3::readIO(rwop,&b3,sizeof(b3),1);
+        sdl3::readIO(rwop,&b2,sizeof(b2),1);
+        sdl3::readIO(rwop,&b1,sizeof(b1),1);
+        sdl3::readIO(rwop,&b0,sizeof(b0),1);
         return (b0 + (b1<<8) + (b2<<16) + (b3<<24));
     };
 
     void read(char *b, size_t len) override
     {
-        SDL_RWread(rwop,b,1,len);
+        sdl3::readIO(rwop,b,1,len);
     };
 
     void write1(unsigned int val) override
     {
         Uint8 b0 = val & 0xff;
-        SDL_RWwrite(rwop,&b0,sizeof(b0),1);
+        sdl3::writeIO(rwop,&b0,sizeof(b0),1);
     };
 
     void write2(unsigned int val) override
     {
         Uint8 b0 = val & 0xff;
         Uint8 b1 = (val>>8) & 0xff;
-        SDL_RWwrite(rwop,&b0,sizeof(b0),1);
-        SDL_RWwrite(rwop,&b1,sizeof(b1),1);
+        sdl3::writeIO(rwop,&b0,sizeof(b0),1);
+        sdl3::writeIO(rwop,&b1,sizeof(b1),1);
     };
 
     void write2high(unsigned int val) override
     {
         Uint8 b0 = val & 0xff;
         Uint8 b1 = (val>>8) & 0xff;
-        SDL_RWwrite(rwop,&b1,sizeof(b1),1);
-        SDL_RWwrite(rwop,&b0,sizeof(b0),1);
+        sdl3::writeIO(rwop,&b1,sizeof(b1),1);
+        sdl3::writeIO(rwop,&b0,sizeof(b0),1);
     };
 
 
@@ -261,10 +261,10 @@ public:
         Uint8 b1 = (val>>8) & 0xff;
         Uint8 b2 = (val>>16) & 0xff;
         Uint8 b3 = (val>>24) & 0xff;
-        SDL_RWwrite(rwop,&b0,sizeof(b0),1);
-        SDL_RWwrite(rwop,&b1,sizeof(b1),1);
-        SDL_RWwrite(rwop,&b2,sizeof(b2),1);
-        SDL_RWwrite(rwop,&b3,sizeof(b3),1);
+        sdl3::writeIO(rwop,&b0,sizeof(b0),1);
+        sdl3::writeIO(rwop,&b1,sizeof(b1),1);
+        sdl3::writeIO(rwop,&b2,sizeof(b2),1);
+        sdl3::writeIO(rwop,&b3,sizeof(b3),1);
     };
 
     void write4high(unsigned int val) override
@@ -273,30 +273,30 @@ public:
         Uint8 b1 = (val>>8) & 0xff;
         Uint8 b2 = (val>>16) & 0xff;
         Uint8 b3 = (val>>24) & 0xff;
-        SDL_RWwrite(rwop,&b3,sizeof(b3),1);
-        SDL_RWwrite(rwop,&b2,sizeof(b2),1);
-        SDL_RWwrite(rwop,&b1,sizeof(b1),1);
-        SDL_RWwrite(rwop,&b0,sizeof(b0),1);
+        sdl3::writeIO(rwop,&b3,sizeof(b3),1);
+        sdl3::writeIO(rwop,&b2,sizeof(b2),1);
+        sdl3::writeIO(rwop,&b1,sizeof(b1),1);
+        sdl3::writeIO(rwop,&b0,sizeof(b0),1);
     };
 
     void seek(unsigned int pos) override
     {
-        SDL_RWseek(rwop, pos, SEEK_SET);
+        SDL_SeekIO(rwop, pos, SDL_IO_SEEK_SET);
     };
 
     void skip(int pos) override
     {
-        SDL_RWseek(rwop, pos, SEEK_CUR);
+        SDL_SeekIO(rwop, pos, SDL_IO_SEEK_CUR);
     };
 
     unsigned int getSize() override
     {
-        return static_cast<unsigned int>(SDL_RWsize(rwop));
+        return static_cast<unsigned int>(SDL_GetIOSize(rwop));
     };
 
     unsigned int getPos() override
     {
-        return static_cast<unsigned int>(SDL_RWtell(rwop));
+        return static_cast<unsigned int>(SDL_TellIO(rwop));
     };
 };
 

@@ -18,6 +18,7 @@
 #ifndef CHECKBOX_H
 #define CHECKBOX_H
 
+#include <misc/SDL3Compat.h>
 #include "Button.h"
 #include "GUIStyle.h"
 
@@ -116,7 +117,7 @@ public:
         }
 
         SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);
-        SDL_RenderCopy(renderer, tex, nullptr, &dest);
+        sdl3::renderTexture(renderer, tex, nullptr, &dest);
     }
 
     /**

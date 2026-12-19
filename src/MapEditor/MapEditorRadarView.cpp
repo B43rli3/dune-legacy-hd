@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <MapEditor/MapEditorRadarView.h>
 
 #include <MapEditor/MapEditor.h>
@@ -32,8 +33,8 @@
 MapEditorRadarView::MapEditorRadarView(MapEditor* pMapEditor)
  : RadarViewBase(), pMapEditor(pMapEditor)
 {
-    radarSurface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, RADARWIDTH, RADARHEIGHT, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
-    SDL_FillRect(radarSurface.get(), nullptr, COLOR_BLACK);
+    radarSurface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, RADARWIDTH, RADARHEIGHT, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     radarTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, RADARWIDTH, RADARHEIGHT) };
 }
@@ -61,7 +62,7 @@ void MapEditorRadarView::draw(Point position)
 
     SDL_UpdateTexture(radarTexture.get(), nullptr, radarSurface->pixels, radarSurface->pitch);
 
-    SDL_RenderCopy(renderer, radarTexture.get(), nullptr, &radarPosition);
+    sdl3::renderTexture(renderer, radarTexture.get(), nullptr, &radarPosition);
 
     // draw viewport rect on radar
     SDL_Rect radarRect;
@@ -107,7 +108,7 @@ void MapEditorRadarView::draw(Point position)
 
 void MapEditorRadarView::updateRadarSurface(const MapData& map, const RadarScaleInfo& scaleInfo) {
 
-    SDL_FillRect(radarSurface.get(), nullptr, COLOR_BLACK);
+    SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     sdl2::surface_lock lock{radarSurface.get()};
 
@@ -148,7 +149,7 @@ void MapEditorRadarView::updateRadarSurface(const MapData& map, const RadarScale
             }
         }
 
-        return MapRGBA(radarSurface->format, color);
+        return MapRGBA(radarSurface, color);
     };
 
     for(int pixelY = 0; pixelY < scaleInfo.scaledHeight; pixelY++) {

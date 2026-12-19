@@ -122,7 +122,7 @@ int main(int argc, char* argv[]) {
             height += houses * 2 * t + 8;
         }
 
-        SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
+        SDL_Surface* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
         SDL_Renderer* renderer = SDL_CreateSoftwareRenderer(surface);
         if(renderer == nullptr) {
             throw std::runtime_error(SDL_GetError());
@@ -173,7 +173,7 @@ int main(int argc, char* argv[]) {
         std::printf("wrote %s (%dx%d), house color difference %ld\n", outFile.c_str(), surface->w, surface->h, diff);
 
         SDL_DestroyRenderer(renderer);
-        SDL_FreeSurface(surface);
+        SDL_DestroySurface(surface);
     } catch(std::exception& e) {
         std::fprintf(stderr, "error: %s\n", e.what());
         return 1;

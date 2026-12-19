@@ -61,7 +61,7 @@
 #include <GameInitSettings.h>
 #include <sand.h>
 
-#include <SDL_ttf.h>
+#include <SDL3_ttf/SDL_ttf.h>
 
 #include <iostream>
 #include <fstream>
@@ -85,7 +85,7 @@
     #include <unistd.h>
 #endif
 
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
 #include <misc/MacFunctions.h>
 #endif
 
@@ -114,7 +114,7 @@ inline std::string demangleSymbol(const char* symbolname) {
 }
 #endif
 
-void setVideoMode(int displayIndex);
+void setVideoMode(SDL_DisplayID displayIndex);
 void realign_buttons();
 
 static void printUsage() {
@@ -141,12 +141,12 @@ float getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight
 }
 
 /**
-    Display modes are in pixels, but with SDL_WINDOW_ALLOW_HIGHDPI a window size is in points
+    Display modes are in pixels, but with SDL_WINDOW_HIGH_PIXEL_DENSITY a window size is in points
     (macOS Retina: 3456x2234 pixels = 1728x1117 points). Keep the window inside the display.
 */
-static void clampWindowSizeToDisplay(int displayIndex, int& w, int& h) {
+static void clampWindowSizeToDisplay(SDL_DisplayID displayIndex, int& w, int& h) {
     SDL_Rect bounds;
-    if(SDL_GetDisplayBounds(displayIndex, &bounds) == 0 && bounds.w > 0 && bounds.h > 0) {
+    if(SDL_GetDisplayBounds(displayIndex, &bounds) && bounds.w > 0 && bounds.h > 0) {
         if(w > bounds.w || h > bounds.h) {
             const float f = std::min(static_cast<float>(bounds.w) / w, static_cast<float>(bounds.h) / h);
             w = std::max(1, static_cast<int>(w * f));
@@ -155,19 +155,23 @@ static void clampWindowSizeToDisplay(int displayIndex, int& w, int& h) {
     }
 }
 
-void setVideoMode(int displayIndex)
+void setVideoMode(SDL_DisplayID displayIndex)
 {
-    // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
-    int videoFlags = SDL_WINDOW_ALLOW_HIGHDPI;
-
-    if(settings.video.fullscreen) {
-        videoFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+    if(displayIndex == 0) {
+        displayIndex = SDL_GetPrimaryDisplay();
     }
 
-    SDL_DisplayMode targetDisplayMode = { 0, settings.video.physicalWidth, settings.video.physicalHeight, 0, nullptr};
+    // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
+    SDL_WindowFlags videoFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+
+    if(settings.video.fullscreen) {
+        // borderless fullscreen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP)
+        videoFlags |= SDL_WINDOW_FULLSCREEN;
+    }
+
     SDL_DisplayMode closestDisplayMode;
 
-    if(SDL_GetClosestDisplayMode(displayIndex, &targetDisplayMode, &closestDisplayMode) == nullptr) {
+    if(!SDL_GetClosestFullscreenDisplayMode(displayIndex, settings.video.physicalWidth, settings.video.physicalHeight, 0.0f, true, &closestDisplayMode)) {
         SDL_Log("Warning: Falling back to a display resolution of 640x480!");
         settings.video.physicalWidth = 640;
         settings.video.physicalHeight = 480;
@@ -204,45 +208,44 @@ void setVideoMode(int displayIndex)
     // On non-Windows platforms, let SDL choose the best renderer
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
 #endif
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");  // Use nearest-neighbor scaling for pixel-perfect look
-    SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");       // Enable render batching for performance
-
     int windowW = settings.video.physicalWidth;
     int windowH = settings.video.physicalHeight;
     clampWindowSizeToDisplay(displayIndex, windowW, windowH);
 
-    window = SDL_CreateWindow("Dune Legacy",
-                              SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex),
-                              windowW, windowH,
-                              videoFlags);
+    window = SDL_CreateWindow("Dune Legacy", windowW, windowH, videoFlags);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
-    // Create renderer (VSync set separately for macOS compatibility)
-    Uint32 rendererFlags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE;
-    
-    renderer = SDL_CreateRenderer(window, -1, rendererFlags);
+    SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex));
+    // SDL2 sent text input events (chat, player name) without asking; SDL3 needs it switched on per window
+    SDL_StartTextInput(window);
+
+    // Create renderer (VSync set separately for macOS compatibility); SDL3 renderers are always accelerated
+    // and support render targets, the driver comes from SDL_HINT_RENDER_DRIVER
+    renderer = SDL_CreateRenderer(window, nullptr);
     if (!renderer) {
         fprintf(stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
+    // SDL2 scaled textures with nearest neighbour unless told otherwise; SDL3 defaults to linear
+    SDL_SetDefaultTextureScaleMode(renderer, SDL_SCALEMODE_NEAREST);
     
     // Set VSync after renderer creation (works better on macOS Metal)
     if(settings.video.frameLimit) {
-        SDL_RenderSetVSync(renderer, 1);
+        SDL_SetRenderVSync(renderer, 1);
         SDL_Log("VSync enabled");
     } else {
-        SDL_RenderSetVSync(renderer, 0);
+        SDL_SetRenderVSync(renderer, 0);
         SDL_Log("VSync disabled");
     }
-    SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
+    sdl3::setLogicalSize(renderer, settings.video.width, settings.video.height);
     // the in-game screen is rendered at the full physical resolution (4K, Retina), see updateScreenTexture()
     updateScreenTexture();
 
     // Enable hardware acceleration
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_ShowCursor(SDL_ENABLE);
+    SDL_ShowCursor();
 
 }
 
@@ -254,29 +257,23 @@ void toogleFullscreen()
         return;
     }
 
-    if(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP) {
+    if(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) {
         // switch to windowed mode
         SDL_Log("Switching to windowed mode.");
-        SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
+        SDL_SetWindowFullscreen(window, false);
 
         int windowW = settings.video.physicalWidth;
         int windowH = settings.video.physicalHeight;
-        clampWindowSizeToDisplay(std::max(0, SDL_GetWindowDisplayIndex(window)), windowW, windowH);
+        clampWindowSizeToDisplay(SDL_GetDisplayForWindow(window), windowW, windowH);
         SDL_SetWindowSize(window, windowW, windowH);
-        SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
+        sdl3::setLogicalSize(renderer, settings.video.width, settings.video.height);
     } else {
         // switch to fullscreen mode
         SDL_Log("Switching to fullscreen mode.");
-        SDL_DisplayMode displayMode;
-        int displayIndex = SDL_GetWindowDisplayIndex(window);
-        if(displayIndex >= 0 && SDL_GetDesktopDisplayMode(displayIndex, &displayMode) == 0) {
-            SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
-            SDL_SetWindowSize(window, displayMode.w, displayMode.h);
-            SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
-        } else {
-            SDL_Log("Warning: Could not get desktop display mode, using current window size");
-            SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
-        }
+        // borderless fullscreen on the desktop resolution: SDL3 does this when no fullscreen mode is set
+        SDL_SetWindowFullscreenMode(window, nullptr);
+        SDL_SetWindowFullscreen(window, true);
+        sdl3::setLogicalSize(renderer, settings.video.width, settings.video.height);
     }
 
     // the window size may have changed: adapt the cursor size (the game sets its own cursor again in the next frame)
@@ -284,7 +281,7 @@ void toogleFullscreen()
 
     // we just need to flush all events; otherwise we might get them twice
     SDL_PumpEvents();
-    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 
     // wait a bit to avoid immediately switching back
     SDL_Delay(100);
@@ -359,7 +356,7 @@ static bool copyTemplateFile(const std::string& templateRelativePath, const std:
             return false;
         }
 
-        auto rwDest = sdl2::RWops_ptr{ SDL_RWFromFile(destinationPath.c_str(), "wb") };
+        auto rwDest = sdl2::RWops_ptr{ SDL_IOFromFile(destinationPath.c_str(), "wb") };
         if(!rwDest) {
             SDL_Log("copyTemplateFile: failed to open destination '%s': %s", destinationPath.c_str(), SDL_GetError());
             return false;
@@ -369,7 +366,7 @@ static bool copyTemplateFile(const std::string& templateRelativePath, const std:
         std::array<char, 4096> buffer{};
 
         while(true) {
-            size_t bytesRead = SDL_RWread(rwSource.get(), buffer.data(), 1, buffer.size());
+            size_t bytesRead = sdl3::readIO(rwSource.get(), buffer.data(), 1, buffer.size());
             if(bytesRead == 0) {
                 const char* err = SDL_GetError();
                 if(err != nullptr && err[0] != '\0') {
@@ -379,7 +376,7 @@ static bool copyTemplateFile(const std::string& templateRelativePath, const std:
                 break; // EOF
             }
 
-            size_t bytesWritten = SDL_RWwrite(rwDest.get(), buffer.data(), 1, bytesRead);
+            size_t bytesWritten = sdl3::writeIO(rwDest.get(), buffer.data(), 1, bytesRead);
             if(bytesWritten != bytesRead) {
                 SDL_Log("copyTemplateFile: write error on '%s': %s", destinationPath.c_str(), SDL_GetError());
                 return false;
@@ -494,7 +491,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
 
     // Fallback: create programmatically in user directory
     SDL_Log("Creating default config file in user directory: %s", configfilepath.c_str());
-    auto file = sdl2::RWops_ptr{ SDL_RWFromFile(configfilepath.c_str(), "w") };
+    auto file = sdl2::RWops_ptr{ SDL_IOFromFile(configfilepath.c_str(), "w") };
     if(!file) {
         THROW(sdl_error, "Opening config file failed: %s!", SDL_GetError());
     }
@@ -562,7 +559,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
     std::string playername = getDefaultPlayerName();
     std::string strConfigfile = fmt::sprintf(configfile, playername, language, DEFAULT_PORT, DEFAULT_METASERVER);
 
-    if(SDL_RWwrite(file.get(), strConfigfile.c_str(), 1, strConfigfile.length()) == 0) {
+    if(sdl3::writeIO(file.get(), strConfigfile.c_str(), 1, strConfigfile.length()) == 0) {
         THROW(sdl_error, "Writing config file failed: %s!", SDL_GetError());
     }
 }
@@ -585,7 +582,7 @@ void logOutputFunction(void *userdata, int category, SDL_LogPriority priority, c
 }
 
 void showMissingFilesMessageBox() {
-    SDL_ShowCursor(SDL_ENABLE);
+    SDL_ShowCursor();
 
     std::string instruction = "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
 
@@ -617,7 +614,7 @@ std::string getUserLanguage() {
         pLang = ISO639_LanguageName;
     }
 
-#elif defined (__APPLE__)
+#elif defined (SDL_PLATFORM_APPLE)
     pLang = getMacLanguage();
     if(pLang == nullptr) {
         return "";
@@ -698,9 +695,9 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
 }
 
 int main(int argc, char *argv[]) {
-    SDL_LogSetOutputFunction(logOutputFunction, nullptr);
-    SDL_LogSetAllPriority(SDL_LOG_PRIORITY_WARN);
-    SDL_LogSetPriority(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_VERBOSE);
+    SDL_SetLogOutputFunction(logOutputFunction, nullptr);
+    SDL_SetLogPriorities(SDL_LOG_PRIORITY_WARN);
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_VERBOSE);
 
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
 
@@ -813,7 +810,7 @@ int main(int argc, char *argv[]) {
 
         debug = false;
 
-        int currentDisplayIndex = SCREEN_DEFAULT_DISPLAYINDEX;
+        SDL_DisplayID currentDisplayIndex = 0;   // 0 = primary display, set after SDL_Init
 
         do {
             // we do not use rand() but maybe some library does; thus we shall initialize it
@@ -946,42 +943,37 @@ int main(int argc, char *argv[]) {
                 SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
                 SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
                 SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
-                SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
                 // VSync disabled by default - controlled via renderer flags in setVideoMode()
                 SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");
-                SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "0");  // Disable EGL
-                SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");      // Enable render batching
+                SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "0");      // Disable EGL
                 SDL_SetHint(SDL_HINT_RENDER_LINE_METHOD, "3");   // Best line rendering quality
 
 #if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_AWARENESS)
                 // without this Windows scales the window itself and the game never sees the 4K pixels
                 SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
 #endif
-                if(SDL_Init(SDL_INIT_TIMER | SDL_INIT_VIDEO) < 0) {
+                if(!SDL_Init(SDL_INIT_VIDEO)) {
                     THROW(sdl_error, "Couldn't initialize SDL: %s!", SDL_GetError());
                 }
 
-                SDL_version compiledVersion;
-                SDL_version linkedVersion;
-                SDL_VERSION(&compiledVersion);
-                SDL_GetVersion(&linkedVersion);
-                SDL_Log("SDL runtime v%d.%d.%d", linkedVersion.major, linkedVersion.minor, linkedVersion.patch);
-                SDL_Log("SDL compile-time v%d.%d.%d", compiledVersion.major, compiledVersion.minor, compiledVersion.patch);
+                const int linkedVersion = SDL_GetVersion();
+                SDL_Log("SDL runtime v%d.%d.%d", SDL_VERSIONNUM_MAJOR(linkedVersion), SDL_VERSIONNUM_MINOR(linkedVersion), SDL_VERSIONNUM_MICRO(linkedVersion));
+                SDL_Log("SDL compile-time v%d.%d.%d", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
 
-                if(TTF_Init() < 0) {
-                    THROW(sdl_error, "Couldn't initialize SDL2_ttf: %s!", TTF_GetError());
+                if(!TTF_Init()) {
+                    THROW(sdl_error, "Couldn't initialize SDL3_ttf: %s!", SDL_GetError());
                 }
 
-                SDL_version TTFCompiledVersion;
-                SDL_TTF_VERSION(&TTFCompiledVersion);
-                const SDL_version* pTTFLinkedVersion = TTF_Linked_Version();
-                SDL_Log("SDL2_ttf runtime v%d.%d.%d", pTTFLinkedVersion->major, pTTFLinkedVersion->minor, pTTFLinkedVersion->patch);
-                SDL_Log("SDL2_ttf compile-time v%d.%d.%d", TTFCompiledVersion.major, TTFCompiledVersion.minor, TTFCompiledVersion.patch);
+                const int ttfLinkedVersion = TTF_Version();
+                SDL_Log("SDL3_ttf runtime v%d.%d.%d", SDL_VERSIONNUM_MAJOR(ttfLinkedVersion), SDL_VERSIONNUM_MINOR(ttfLinkedVersion), SDL_VERSIONNUM_MICRO(ttfLinkedVersion));
+                SDL_Log("SDL3_ttf compile-time v%d.%d.%d", SDL_TTF_MAJOR_VERSION, SDL_TTF_MINOR_VERSION, SDL_TTF_MICRO_VERSION);
             }
 
             if(bFirstGamestart == true && bFirstInit == true) {
-                SDL_DisplayMode displayMode;
-                SDL_GetDesktopDisplayMode(currentDisplayIndex, &displayMode);
+                SDL_DisplayMode displayMode{};
+                if(const SDL_DisplayMode* pDesktopMode = SDL_GetDesktopDisplayMode(currentDisplayIndex != 0 ? currentDisplayIndex : SDL_GetPrimaryDisplay())) {
+                    displayMode = *pDesktopMode;
+                }
 
                 const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h));
                 settings.video.physicalWidth = displayMode.w;
@@ -1003,7 +995,7 @@ int main(int argc, char *argv[]) {
 
             if(bFirstInit == true) {
                 SDL_Log("Initializing audio...");
-                if( Mix_OpenAudio(AUDIO_FREQUENCY, AUDIO_S16SYS, 2, 1024) < 0 ) {
+                if( Mix_OpenAudio(AUDIO_FREQUENCY, SDL_AUDIO_S16, 2, 1024) < 0 ) {
                     SDL_Quit();
                     THROW(sdl_error, "Couldn't set %d Hz 16-bit audio. Reason: %s!", AUDIO_FREQUENCY, SDL_GetError());
                 } else {
@@ -1078,9 +1070,8 @@ int main(int argc, char *argv[]) {
                 // Give the renderer time to fully initialize
                 SDL_Delay(100);
                 
-                SDL_RendererInfo rendererInfo;
-                SDL_GetRendererInfo(renderer, &rendererInfo);
-                SDL_Log("Renderer: %s (max texture size: %dx%d)", rendererInfo.name, rendererInfo.max_texture_width, rendererInfo.max_texture_height);
+                SDL_Log("Renderer: %s (max texture size: %d)", SDL_GetRendererName(renderer),
+                        static_cast<int>(SDL_GetNumberProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0)));
 
                 // Verify renderer is valid before proceeding
                 if(renderer == nullptr) {
@@ -1137,7 +1128,7 @@ int main(int argc, char *argv[]) {
                 bFirstInit = false;
 
                 // Re-enable cursor for main menu (fixes Windows cursor visibility issue)
-                SDL_ShowCursor(SDL_ENABLE);
+                SDL_ShowCursor();
 
                 if(!testMapFile.empty()) {
                     runTestMap(testMapFile, testScreenshotFile, testSeconds);
@@ -1168,11 +1159,7 @@ int main(int argc, char *argv[]) {
             } else {
                 // save the current display index for later reuse
                 if(window != nullptr) {
-                    currentDisplayIndex = SDL_GetWindowDisplayIndex(window);
-                    // Safety check: ensure we got a valid display index
-                    if(currentDisplayIndex < 0) {
-                        currentDisplayIndex = 0; // Fallback to primary display
-                    }
+                    currentDisplayIndex = SDL_GetDisplayForWindow(window);   // 0 if unknown = primary display
                 }
             }
 

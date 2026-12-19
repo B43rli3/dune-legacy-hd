@@ -38,12 +38,12 @@ TextManager::TextManager() {
     if(languagesList.empty()) {
         std::string filepath = getDuneLegacyDataDir() + "/locale/English.en.po";
         SDL_Log("Loading localization from '%s'...", filepath.c_str());
-        auto rwops = sdl2::RWops_ptr{ SDL_RWFromFile(filepath.c_str(), "r") };
+        auto rwops = sdl2::RWops_ptr{ SDL_IOFromFile(filepath.c_str(), "r") };
         localizedString = loadPOFile(rwops.get(), "English.en.po");
     } else {
         std::string filepath = getDuneLegacyDataDir() + "/locale/" + languagesList.front();
         SDL_Log("Loading localization from '%s'...", filepath.c_str());
-        auto rwops = sdl2::RWops_ptr{ SDL_RWFromFile(filepath.c_str(), "r") };
+        auto rwops = sdl2::RWops_ptr{ SDL_IOFromFile(filepath.c_str(), "r") };
         localizedString = loadPOFile(rwops.get(), languagesList.front());
     }
 }

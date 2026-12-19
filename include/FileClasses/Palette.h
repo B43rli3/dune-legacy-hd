@@ -31,7 +31,7 @@ class Palette
         }
 
         explicit Palette(int numPaletteEntries) : pSDLPalette(nullptr) {
-            pSDLPalette = sdl2::palette_ptr{ SDL_AllocPalette(numPaletteEntries) };
+            pSDLPalette = sdl2::palette_ptr{ SDL_CreatePalette(numPaletteEntries) };
             if (!pSDLPalette) {
                 throw;
             }
@@ -82,7 +82,7 @@ class Palette
                 this->pSDLPalette.reset();
                 return;
             }
-            auto pNewSDLPalette = sdl2::palette_ptr{ SDL_AllocPalette(pSDLPalette->ncolors) };
+            auto pNewSDLPalette = sdl2::palette_ptr{ SDL_CreatePalette(pSDLPalette->ncolors) };
             memcpy(pNewSDLPalette->colors, pSDLPalette->colors, pSDLPalette->ncolors * sizeof(SDL_Color));
 
             this->pSDLPalette = std::move(pNewSDLPalette);
@@ -98,7 +98,7 @@ class Palette
 
         void applyToSurface(SDL_Surface* pSurface, int firstColor = 0, int endColor = -1) const {
             Uint32 colorKey = 0;
-            bool hasColorKey = (SDL_GetColorKey(pSurface, &colorKey) == 0);
+            bool hasColorKey = (SDL_GetSurfaceColorKey(pSurface, &colorKey));
 
             if(pSDLPalette == nullptr) {
                 THROW(std::runtime_error, "Palette::applyToSurface(): Palette not initialized yet!");
@@ -108,15 +108,15 @@ class Palette
                 THROW(std::runtime_error, "Palette::applyToSurface(): pSurface == nullptr!");
             }
 
-            if(pSurface->format->palette == nullptr) {
+            if(SDL_GetSurfacePalette(pSurface) == nullptr) {
                 THROW(std::runtime_error, "Palette::applyToSurface(): Cannot apply palette to surface without a palette!");
             }
 
             int nColors = (endColor != -1) ? (endColor - firstColor + 1) : (pSDLPalette->ncolors - firstColor);
-            SDL_SetPaletteColors(pSurface->format->palette, pSDLPalette->colors + firstColor, firstColor, nColors);
+            SDL_SetPaletteColors(SDL_GetSurfacePalette(pSurface), pSDLPalette->colors + firstColor, firstColor, nColors);
 
             if(hasColorKey) {
-                SDL_SetColorKey(pSurface, SDL_TRUE, colorKey);
+                SDL_SetSurfaceColorKey(pSurface, true, colorKey);
             }
         }
 

@@ -23,7 +23,7 @@
 
 #include <vector>
 #include <string>
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 class DirectoryPlayer : public MusicPlayer {
 public:

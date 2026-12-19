@@ -28,12 +28,13 @@
     See http://polarssl.org/
 */
 
+#include <misc/SDL3Compat.h>
 #include <misc/md5.h>
 
 #include <string.h>
 #include <stdio.h>
 
-#include <SDL_rwops.h>
+#include <SDL3/SDL_iostream.h>
 
 /*
  * 32-bit integer manipulation macros (little endian)
@@ -294,24 +295,24 @@ void md5( const unsigned char *input, int ilen, unsigned char output[16] )
  */
 int md5_file( const char *path, unsigned char output[16] )
 {
-    SDL_RWops *rwops;
+    SDL_IOStream *rwops;
     size_t n;
     md5_context ctx;
     unsigned char buf[4*1024];
 
-    if( ( rwops = SDL_RWFromFile(path, "rb") ) == NULL )
+    if( ( rwops = SDL_IOFromFile(path, "rb") ) == NULL )
         return( 1 );
 
     md5_starts( &ctx );
 
-    while( ( n = SDL_RWread(rwops, buf, 1, sizeof( buf )) ) > 0 )
+    while( ( n = sdl3::readIO(rwops, buf, 1, sizeof( buf )) ) > 0 )
         md5_update( &ctx, buf, (int) n );
 
     md5_finish( &ctx, output );
 
     memset( &ctx, 0, sizeof( md5_context ) );
 
-    SDL_RWclose(rwops);
+    SDL_CloseIO(rwops);
     return( 0 );
 }
 

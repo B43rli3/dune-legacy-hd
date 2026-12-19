@@ -215,7 +215,7 @@ int CampaignStatsMenu::showMenu()
 
 bool CampaignStatsMenu::doInput(SDL_Event &event)
 {
-    if(event.type == SDL_MOUSEBUTTONUP) {
+    if(event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
         if(currentState == State_Finished) {
             quit();
         } else {

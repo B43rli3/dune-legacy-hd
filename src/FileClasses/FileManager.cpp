@@ -134,7 +134,7 @@ sdl2::RWops_ptr FileManager::openFile(const std::string& filename) {
         auto externalFilename = searchPath + "/";
         externalFilename += filename;
         if(getCaseInsensitiveFilename(externalFilename)) {
-            ret = sdl2::RWops_ptr{SDL_RWFromFile(externalFilename.c_str(), "rb")};
+            ret = sdl2::RWops_ptr{SDL_IOFromFile(externalFilename.c_str(), "rb")};
             if(ret) {
                 return ret;
             }

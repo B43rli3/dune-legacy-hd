@@ -218,16 +218,14 @@ void MetaServerClient::enqueueMetaServerCommand(std::unique_ptr<MetaServerComman
     SDL_UnlockMutex(sharedDataMutex);
 
     if(bInsert == true) {
-        SDL_SemPost(availableMetaServerCommandsSemaphore);
+        SDL_SignalSemaphore(availableMetaServerCommandsSemaphore);
     }
 }
 
 
 std::unique_ptr<MetaServerCommand> MetaServerClient::dequeueMetaServerCommand() {
 
-    while(SDL_SemWait(availableMetaServerCommandsSemaphore) != 0) {
-        ;   // try again in case of error
-    }
+    SDL_WaitSemaphore(availableMetaServerCommandsSemaphore);
 
     SDL_LockMutex(sharedDataMutex);
 

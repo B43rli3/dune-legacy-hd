@@ -67,7 +67,7 @@ if(WIN32)
     # Add a post-build message for confirmation
     add_custom_command(TARGET dunelegacy POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E echo "vcpkg will automatically copy required DLLs to output directory"
-        COMMENT "Checking for SDL2 DLLs..."
+        COMMENT "Checking for SDL3 DLLs..."
     )
 endif()
 
@@ -306,6 +306,7 @@ target_sources(dunelegacy
         misc/format.cpp
         misc/IFileStream.cpp
         misc/md5.cpp
+        misc/MixCompat.cpp
         misc/OFileStream.cpp
         misc/Random.cpp
         misc/sound_util.cpp
@@ -370,13 +371,12 @@ if(APPLE)
 endif()
 
 # Link libraries
-# vcpkg provides modern CMake targets for SDL2
+# SDL3, SDL3_mixer and SDL3_ttf provide CMake config packages (Homebrew, MSYS2, vcpkg, source builds)
 target_link_libraries(dunelegacy
     PRIVATE
-        $<TARGET_NAME_IF_EXISTS:SDL2::SDL2main>
-        $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static>
-        $<IF:$<TARGET_EXISTS:SDL2_mixer::SDL2_mixer>,SDL2_mixer::SDL2_mixer,SDL2_mixer::SDL2_mixer-static>
-        $<IF:$<TARGET_EXISTS:SDL2_ttf::SDL2_ttf>,SDL2_ttf::SDL2_ttf,SDL2_ttf::SDL2_ttf-static>
+        SDL3::SDL3
+        SDL3_mixer::SDL3_mixer
+        SDL3_ttf::SDL3_ttf
         CURL::libcurl
 )
 

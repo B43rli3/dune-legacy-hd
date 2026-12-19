@@ -182,7 +182,7 @@ public:
         if(pActiveChildWidget != nullptr) {
             return pActiveChildWidget->handleKeyPress(key);
         } else {
-            if(key.keysym.sym == SDLK_TAB) {
+            if(key.key == SDLK_TAB) {
                 activateFirstActivatableWidget();
                 return true;
             } else {

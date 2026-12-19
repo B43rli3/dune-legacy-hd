@@ -44,7 +44,7 @@
 
 #include <misc/SDL2pp.h>
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 #include <inttypes.h>
 #include <vector>
 
@@ -63,8 +63,8 @@ class AdlibDriver;
  */
 class SoundAdlibPC {
 public:
-    explicit SoundAdlibPC(SDL_RWops* rwop);
-    SoundAdlibPC(SDL_RWops* rwop, int freq);
+    explicit SoundAdlibPC(SDL_IOStream* rwop);
+    SoundAdlibPC(SDL_IOStream* rwop, int freq);
     SoundAdlibPC(const SoundAdlibPC& soundAdlibPC) = delete;
     SoundAdlibPC& operator=(const SoundAdlibPC& soundAdlibPC) = delete;
     ~SoundAdlibPC();
@@ -96,7 +96,7 @@ public:
     }
 
 private:
-    void internalLoadFile(SDL_RWops* rwop);
+    void internalLoadFile(SDL_IOStream* rwop);
 
     void play(uint8_t track);
 
@@ -116,12 +116,12 @@ private:
     const int *_soundTriggers;
 
     unsigned char getsampsize() {
-        return m_channels * (m_format == AUDIO_U8 || m_format == AUDIO_S8 ? 1 : 2);
+        return m_channels * (m_format == SDL_AUDIO_U8 || m_format == SDL_AUDIO_S8 ? 1 : 2);
     }
 
     int m_channels;
     int m_freq;
-    Uint16 m_format;
+    SDL_AudioFormat m_format;
 
     bool bJustStartedPlaying;
 

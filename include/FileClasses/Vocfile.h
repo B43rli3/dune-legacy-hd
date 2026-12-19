@@ -19,14 +19,14 @@
 #define VOCFILE_H
 
 #include <misc/SDL2pp.h>
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 /**
     Try to load a VOC from the RWop. Returns a pointer to Mix_Chunk.
-    \param  rwop    The source SDL_RWops as a pointer. The sample is loaded from this VOC-File.
+    \param  rwop    The source SDL_IOStream as a pointer. The sample is loaded from this VOC-File.
     \return a pointer to the sample as a Mix_Chunk. nullptr is returned on errors.
  */
-sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop);
+sdl2::mix_chunk_ptr LoadVOC_RW(SDL_IOStream* rwop);
 
 #endif // VOCFILE_H
 

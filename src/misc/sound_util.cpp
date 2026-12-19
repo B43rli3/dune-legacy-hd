@@ -9,11 +9,11 @@
 
 #include <globals.h>
 
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 
 sdl2::mix_chunk_ptr create_chunk()
 {
-    return sdl2::mix_chunk_ptr{ static_cast<Mix_Chunk*>(SDL_malloc(sizeof(Mix_Chunk))) };
+    return sdl2::mix_chunk_ptr{ static_cast<Mix_Chunk*>(SDL_calloc(1, sizeof(Mix_Chunk))) };
 }
 
 sdl2::mix_chunk_ptr concat2Chunks(Mix_Chunk* sound1, Mix_Chunk* sound2)

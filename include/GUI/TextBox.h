@@ -213,16 +213,16 @@ public:
 
         if(isActive()) {
             if((SDL_GetTicks() - lastCarretTime) < 500) {
-                SDL_RenderCopy(renderer, pTextureWithCarret.get(), nullptr, &dest);
+                sdl3::renderTexture(renderer, pTextureWithCarret.get(), nullptr, &dest);
             } else {
-                SDL_RenderCopy(renderer, pTextureWithoutCarret.get(), nullptr, &dest);
+                sdl3::renderTexture(renderer, pTextureWithoutCarret.get(), nullptr, &dest);
             }
 
             if(SDL_GetTicks() - lastCarretTime >= 1000) {
                 lastCarretTime = SDL_GetTicks();
             }
         } else {
-            SDL_RenderCopy(renderer, pTextureWithoutCarret.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, pTextureWithoutCarret.get(), nullptr, &dest);
         }
     }
 
@@ -261,19 +261,19 @@ public:
             return true;
         }
 
-        if(key.keysym.sym == SDLK_TAB) {
+        if(key.key == SDLK_TAB) {
             setInactive();
             return true;
         }
 
-        if(key.keysym.sym == SDLK_BACKSPACE) {
+        if(key.key == SDLK_BACKSPACE) {
             if(text.size() != 0) {
                 text = utf8Substr(text, 0, utf8Length(text)-1);
                 if(pOnTextChange) {
                     pOnTextChange(true);
                 }
             }
-        } else if(key.keysym.sym == SDLK_RETURN) {
+        } else if(key.key == SDLK_RETURN) {
             if(pOnReturn) {
                 pOnReturn();
             }

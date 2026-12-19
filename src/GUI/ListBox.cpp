@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/ListBox.h>
 
 ListBox::ListBox() {
@@ -85,7 +86,7 @@ bool ListBox::handleMouseWheel(Sint32 x, Sint32 y, bool up)  {
 bool ListBox::handleKeyPress(SDL_KeyboardEvent& key) {
     Widget::handleKeyPress(key);
     if(isActive()) {
-        switch(key.keysym.sym) {
+        switch(key.key) {
             case SDLK_UP: {
                 if(selectedElement > 0) {
                     setSelectedItem(selectedElement-1, true);
@@ -117,11 +118,11 @@ void ListBox::draw(Point position) {
 
     if(pBackground != nullptr) {
         SDL_Rect dest = calcDrawingRect(pBackground.get(), position.x, position.y);
-        SDL_RenderCopy(renderer, pBackground.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
     }
 
     SDL_Rect dest = calcDrawingRect(pForeground.get(), position.x + 2, position.y + 1);
-    SDL_RenderCopy(renderer, pForeground.get(), nullptr, &dest);
+    sdl3::renderTexture(renderer, pForeground.get(), nullptr, &dest);
 
     Point ScrollBarPos = position;
     ScrollBarPos.x += getSize().x - scrollbar.getSize().x;

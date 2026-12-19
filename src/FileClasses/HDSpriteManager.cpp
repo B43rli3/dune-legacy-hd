@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/HDSprite.h>
 
 #include <FileClasses/FileManager.h>
@@ -28,10 +29,10 @@
 static std::vector<uint8_t> readWholeFile(const std::string& filename) {
     sdl2::RWops_ptr rw = pFileManager->openFile(filename);
     std::vector<uint8_t> data;
-    const Sint64 size = SDL_RWsize(rw.get());
+    const Sint64 size = SDL_GetIOSize(rw.get());
     if(size > 0) {
         data.resize(static_cast<size_t>(size));
-        if(SDL_RWread(rw.get(), data.data(), data.size(), 1) != 1) {
+        if(sdl3::readIO(rw.get(), data.data(), data.size(), 1) != 1) {
             data.clear();
         }
     }

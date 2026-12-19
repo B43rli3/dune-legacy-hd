@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/dune/DuneStyle.h>
 #include <misc/draw_util.h>
 #include <GUI/Widget.h>
@@ -31,12 +32,12 @@ sdl2::surface_ptr DuneStyle::createSurfaceWithText(const std::string& text, Uint
         return pFontManager->createSurfaceWithText(text, color, fontsize);
     } else {
         // create dummy surface
-        auto surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, text.length() * 10, 12, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+        auto surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, text.length() * 10, 12, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
         if(surface == nullptr) {
             return nullptr;
         }
 
-        SDL_FillRect(surface.get(), nullptr, COLOR_TRANSPARENT);
+        SDL_FillSurfaceRect(surface.get(), nullptr, COLOR_TRANSPARENT);
 
         return surface;
     }
@@ -66,12 +67,12 @@ Point DuneStyle::getMinimumLabelSize(const std::string& text, int fontSize) {
 sdl2::surface_ptr DuneStyle::createLabelSurface(Uint32 width, Uint32 height, const std::vector<std::string>& textLines, int fontSize, Alignment_Enum alignment, Uint32 textcolor, Uint32 textshadowcolor, Uint32 backgroundcolor) {
 
     // create surfaces
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(surface == nullptr) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, backgroundcolor);
+    SDL_FillSurfaceRect(surface.get(), nullptr, backgroundcolor);
 
     if(textcolor == COLOR_DEFAULT) textcolor = defaultForegroundColor;
     if(textshadowcolor == COLOR_DEFAULT) textshadowcolor = defaultShadowColor;
@@ -129,12 +130,12 @@ Point DuneStyle::getMinimumCheckboxSize(const std::string& text) {
 }
 
 sdl2::surface_ptr DuneStyle::createCheckboxSurface(Uint32 width, Uint32 height, const std::string& text, bool checked, bool activated, Uint32 textcolor, Uint32 textshadowcolor, Uint32 backgroundcolor) {
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, backgroundcolor);
+    SDL_FillSurfaceRect(surface.get(), nullptr, backgroundcolor);
 
     if(textcolor == COLOR_DEFAULT) textcolor = defaultForegroundColor;
     if(textshadowcolor == COLOR_DEFAULT) textshadowcolor = defaultShadowColor;
@@ -184,12 +185,12 @@ Point DuneStyle::getMinimumRadioButtonSize(const std::string& text) {
 }
 
 sdl2::surface_ptr DuneStyle::createRadioButtonSurface(Uint32 width, Uint32 height, const std::string& text, bool checked, bool activated, Uint32 textcolor, Uint32 textshadowcolor, Uint32 backgroundcolor) {
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, backgroundcolor);
+    SDL_FillSurfaceRect(surface.get(), nullptr, backgroundcolor);
 
     if(textcolor == COLOR_DEFAULT) textcolor = defaultForegroundColor;
     if(textshadowcolor == COLOR_DEFAULT) textshadowcolor = defaultShadowColor;
@@ -249,7 +250,7 @@ sdl2::surface_ptr DuneStyle::createDropDownBoxButton(Uint32 size, bool pressed, 
     }
 
     // create surfaces
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, size, size, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, size, size, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
@@ -257,7 +258,7 @@ sdl2::surface_ptr DuneStyle::createDropDownBoxButton(Uint32 size, bool pressed, 
     // create button background
     if(pressed == false) {
         // normal mode
-        SDL_FillRect(surface.get(), nullptr, buttonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, buttonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawHLine(surface.get(), 1, 1, surface->w-2, buttonEdgeTopLeftColor);
         drawVLine(surface.get(), 1, 1, surface->h-2, buttonEdgeTopLeftColor);
@@ -265,7 +266,7 @@ sdl2::surface_ptr DuneStyle::createDropDownBoxButton(Uint32 size, bool pressed, 
         drawVLine(surface.get(), surface->w-2, 1, surface->h-2, buttonEdgeBottomRightColor);
     } else {
         // pressed button mode
-        SDL_FillRect(surface.get(), nullptr, pressedButtonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, pressedButtonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawRect(surface.get(), 1, 1, surface->w-2, surface->h-2, buttonEdgeBottomRightColor);
     }
@@ -296,7 +297,7 @@ Point DuneStyle::getMinimumButtonSize(const std::string& text) {
 }
 
 sdl2::surface_ptr DuneStyle::createButtonSurface(Uint32 width, Uint32 height, const std::string& text, bool pressed, bool activated, Uint32 textcolor, Uint32 textshadowcolor) {
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
@@ -304,7 +305,7 @@ sdl2::surface_ptr DuneStyle::createButtonSurface(Uint32 width, Uint32 height, co
     // create button background
     if(pressed == false) {
         // normal mode
-        SDL_FillRect(surface.get(), nullptr, buttonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, buttonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawHLine(surface.get(), 1, 1, surface->w-2, buttonEdgeTopLeftColor);
         drawVLine(surface.get(), 1, 1, surface->h-2, buttonEdgeTopLeftColor);
@@ -312,7 +313,7 @@ sdl2::surface_ptr DuneStyle::createButtonSurface(Uint32 width, Uint32 height, co
         drawVLine(surface.get(), surface->w-2, 1, surface->h-2, buttonEdgeBottomRightColor);
     } else {
         // pressed button mode
-        SDL_FillRect(surface.get(), nullptr, pressedButtonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, pressedButtonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawRect(surface.get(), 1, 1, surface->w-2, surface->h-2, buttonEdgeBottomRightColor);
 
@@ -349,12 +350,12 @@ Point DuneStyle::getMinimumTextBoxSize(int fontSize) {
 }
 
 sdl2::surface_ptr DuneStyle::createTextBoxSurface(Uint32 width, Uint32 height, const std::string& text, bool carret, int fontSize, Alignment_Enum alignment, Uint32 textcolor, Uint32 textshadowcolor) {
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, buttonBackgroundColor);
+    SDL_FillSurfaceRect(surface.get(), nullptr, buttonBackgroundColor);
     drawRect(surface.get(),0,0,surface->w-1,surface->h-1,buttonBorderColor);
 
     drawHLine(surface.get(),1,1,surface->w-2,buttonEdgeBottomRightColor);
@@ -436,7 +437,7 @@ sdl2::surface_ptr DuneStyle::createScrollBarArrowButton(bool down, bool pressed,
     }
 
     // create surfaces
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 17, 17, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 17, 17, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
@@ -444,7 +445,7 @@ sdl2::surface_ptr DuneStyle::createScrollBarArrowButton(bool down, bool pressed,
     // create button background
     if(pressed == false) {
         // normal mode
-        SDL_FillRect(surface.get(), nullptr, buttonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, buttonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawHLine(surface.get(), 1, 1, surface->w-2, buttonEdgeTopLeftColor);
         drawVLine(surface.get(), 1, 1, surface->h-2, buttonEdgeTopLeftColor);
@@ -452,7 +453,7 @@ sdl2::surface_ptr DuneStyle::createScrollBarArrowButton(bool down, bool pressed,
         drawVLine(surface.get(), surface->w-2, 1, surface->h-2, buttonEdgeBottomRightColor);
     } else {
         // pressed button mode
-        SDL_FillRect(surface.get(), nullptr, pressedButtonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, pressedButtonBackgroundColor);
         drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
         drawRect(surface.get(), 1, 1, surface->w-2, surface->h-2, buttonEdgeBottomRightColor);
     }
@@ -494,15 +495,15 @@ sdl2::surface_ptr DuneStyle::createListBoxEntry(Uint32 width, const std::string&
     }
 
     // create surfaces
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, getListBoxEntryHeight(), SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, getListBoxEntryHeight(), SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!surface) {
         return nullptr;
     }
 
     if(selected == true) {
-        SDL_FillRect(surface.get(), nullptr, buttonBackgroundColor);
+        SDL_FillSurfaceRect(surface.get(), nullptr, buttonBackgroundColor);
     } else {
-        SDL_FillRect(surface.get(), nullptr, COLOR_TRANSPARENT);
+        SDL_FillSurfaceRect(surface.get(), nullptr, COLOR_TRANSPARENT);
     }
 
     sdl2::surface_ptr textSurface = createSurfaceWithText(text, color, 12);
@@ -516,12 +517,12 @@ sdl2::surface_ptr DuneStyle::createListBoxEntry(Uint32 width, const std::string&
 
 
 sdl2::surface_ptr DuneStyle::createProgressBarOverlay(Uint32 width, Uint32 height, double percent, Uint32 color) {
-    sdl2::surface_ptr pSurface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr pSurface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!pSurface) {
         return nullptr;
     }
 
-    SDL_FillRect(pSurface.get(), nullptr, COLOR_TRANSPARENT);
+    SDL_FillSurfaceRect(pSurface.get(), nullptr, COLOR_TRANSPARENT);
 
     if(color == COLOR_DEFAULT) {
         // default color
@@ -531,12 +532,12 @@ sdl2::surface_ptr DuneStyle::createProgressBarOverlay(Uint32 width, Uint32 heigh
         sdl2::surface_lock lock(pSurface.get());
 
         SDL_Rect dest = { 2, 2, max_i, ((int)height)-4 };
-        SDL_FillRect(pSurface.get(), &dest, COLOR_HALF_TRANSPARENT);
+        SDL_FillSurfaceRect(pSurface.get(), &dest, COLOR_HALF_TRANSPARENT);
     } else {
         int max_i = lround(percent*(width/100.0));
 
         SDL_Rect dest = { 0, 0, max_i, (int)height };
-        SDL_FillRect(pSurface.get(), &dest, color);
+        SDL_FillSurfaceRect(pSurface.get(), &dest, color);
     }
 
     return pSurface;
@@ -551,12 +552,12 @@ sdl2::surface_ptr DuneStyle::createToolTip(const std::string& text) {
     }
 
     // create surfaces
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, helpTextSurface->w + 5, helpTextSurface->h + 2, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, helpTextSurface->w + 5, helpTextSurface->h + 2, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(surface == nullptr) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, COLOR_HALF_TRANSPARENT);
+    SDL_FillSurfaceRect(surface.get(), nullptr, COLOR_HALF_TRANSPARENT);
 
     drawRect(surface.get(), 0, 0, helpTextSurface->w + 5 - 1, helpTextSurface->h + 2 - 1, COLOR_YELLOW);
 
@@ -577,11 +578,11 @@ sdl2::surface_ptr DuneStyle::createBackground(Uint32 width, Uint32 height) {
         }
     } else {
         // data manager not yet loaded
-        pSurface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+        pSurface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
         if (pSurface == nullptr) {
             return nullptr;
         }
-        SDL_FillRect(pSurface.get(), nullptr, buttonBackgroundColor);
+        SDL_FillSurfaceRect(pSurface.get(), nullptr, buttonBackgroundColor);
     }
 
 
@@ -599,13 +600,13 @@ sdl2::surface_ptr DuneStyle::createBackground(Uint32 width, Uint32 height) {
 }
 
 sdl2::surface_ptr DuneStyle::createWidgetBackground(Uint32 width, Uint32 height) {
-    sdl2::surface_ptr surface = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr surface = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
 
     if(!surface) {
         return nullptr;
     }
 
-    SDL_FillRect(surface.get(), nullptr, pressedButtonBackgroundColor);
+    SDL_FillSurfaceRect(surface.get(), nullptr, pressedButtonBackgroundColor);
     drawRect(surface.get(), 0, 0, surface->w-1, surface->h-1, buttonBorderColor);
     drawRect(surface.get(), 1, 1, surface->w-2, surface->h-2, buttonEdgeBottomRightColor);
 
