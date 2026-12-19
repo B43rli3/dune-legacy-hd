@@ -23,11 +23,6 @@
 
 class CursorManager {
 private:
-    SDL_Cursor* normalCursor;
-    SDL_Cursor* moveCursor;
-    SDL_Cursor* attackCursor;
-    SDL_Cursor* captureCursor;
-    SDL_Cursor* carryallDropCursor;
     bool initialized;
     
 public:
@@ -36,6 +31,12 @@ public:
     
     void initialize();
     void cleanup();
+
+    /// shows the normal cursor in the size that fits the window (also used by the menus)
+    static void showNormalCursor();
+    /// frees all cursors; must be called before SDL_Quit()
+    static void freeCursors();
+
     void setCursorMode(int mode);
     bool canSetCursorMode(int mode, const std::vector<Uint32>& selectedObjects);
     bool isInitialized() const { return initialized; }
