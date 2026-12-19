@@ -33,7 +33,7 @@ const std::array<SDL_Color, 6> houseColors = { {
     {  40, 150,  60, 255 },
     { 190, 150,  70, 255 },
     { 130,  50, 160, 255 },
-    { 235,  95,  15, 255 },   // Mercenaries: orange (was gold, too close to the Fremen sand)
+    { 240, 120,   0, 255 },   // Mercenaries: orange (was gold, too close to the Fremen sand)
 } };
 
 HDImage decodePNG(const std::vector<uint8_t>& fileData) {
