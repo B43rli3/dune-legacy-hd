@@ -90,6 +90,8 @@ dist/
 # Original Dune II data is copyrighted and must never be committed, wherever it is copied to.
 # Only our own archives are tracked.
 *.[Pp][Aa][Kk]
+*.[Pp][Aa][Kk].*
+[Dd][Uu][Nn][Ee]2.[Ee][Xx][Ee]*
 !/data/GFXHD.PAK
 !/data/LEGACY.PAK
 !/data/OPENSD2.PAK
