@@ -18,6 +18,8 @@
 #include <misc/SDL3Compat.h>
 #include <units/UnitBase.h>
 
+#include <HDUI.h>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -526,6 +528,60 @@ void UnitBase::deviate(House* newOwner) {
 
 }
 
+SDL_Rect UnitBase::getSelectionRect(SDL_Texture* selectionBox) const {
+    const int centerX = screenborder->world2screenX(realX);
+    const int centerY = screenborder->world2screenY(realY);
+    int w = getWidth(selectionBox);
+    int h = getHeight(selectionBox);
+    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+        const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
+        w = std::max(w, hdSize);
+        h = std::max(h, hdSize);
+    }
+    return { centerX - w/2, centerY - h/2, w, h };
+}
+
+void UnitBase::drawHDSelectionRing() const {
+    if(!isSelected() && !isSelectedByOtherPlayer()) {
+        return;
+    }
+    HDUI* pUI = HDUI::get();
+    if(pUI == nullptr) {
+        return;
+    }
+    const SDL_Rect box = getSelectionRect(pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel0 + std::min(currentZoomlevel, 2)));
+    // ring on the ground: flattened like the 62 degree camera, a little below the middle of the body
+    const float rx = box.w * 0.46f;
+    const float ry = rx * 0.62f;
+    const float cx = box.x + box.w / 2.0f;
+    const float cy = box.y + box.h / 2.0f + ry * 0.25f;
+    SDL_Color ringColor = SDL_Color{ 120, 190, 255, 255 };     // selected by another player
+    if(isSelected()) {
+        ringColor = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+    }
+    ringColor.a = 230;
+    HDUI::drawSelectionRing(cx, cy, rx, ry, ringColor);
+}
+
+bool UnitBase::drawHDSelection(bool bOwnSelection, float extraBar) const {
+    HDUI* pUI = HDUI::get();
+    if(pUI == nullptr) {
+        return false;
+    }
+    if(bOwnSelection) {
+        const SDL_Rect box = getSelectionRect(pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel0 + std::min(currentZoomlevel, 2)));
+        const float cx = box.x + box.w / 2.0f;
+        const float health = (getHealth() / getMaxHealth()).toFloat();
+        const float barW = std::max(12.0f, box.w * 0.7f);
+        const SDL_FRect bar = { cx - barW / 2.0f, static_cast<float>(box.y) - 4.0f, barW, 2.5f };
+        pUI->drawStatusBar(bar, health, pUI->getHealthColor(health));
+        if(extraBar >= 0.0f) {
+            pUI->drawStatusBar(SDL_FRect{ bar.x, bar.y - 4.5f, bar.w, 2.0f }, extraBar, pUI->getColor("sand_hi"));
+        }
+    }
+    return true;
+}
+
 SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
     const int centerX = screenborder->world2screenX(realX);
     const int centerY = screenborder->world2screenY(realY);
@@ -563,6 +619,9 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
 }
 
 void UnitBase::drawSelectionBox() {
+    if(drawHDSelection(true)) {
+        return;
+    }
 
     SDL_Texture* selectionBox = nullptr;
 
@@ -581,6 +640,9 @@ void UnitBase::drawSelectionBox() {
 }
 
 void UnitBase::drawOtherPlayerSelectionBox() {
+    if(drawHDSelection(false)) {
+        return;
+    }
     SDL_Texture* selectionBox = nullptr;
 
     switch(currentZoomlevel) {

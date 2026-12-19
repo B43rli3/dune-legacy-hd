@@ -312,6 +312,69 @@ float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color
     return w;
 }
 
+void HDUI::drawSelectionRing(float cx, float cy, float rx, float ry, SDL_Color color) {
+    constexpr int SEGMENTS = 48;
+    const float thickness = std::clamp(rx * 0.06f, 1.0f, 2.5f);
+    const SDL_FColor solid = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f };
+    const SDL_FColor clear = { solid.r, solid.g, solid.b, 0.0f };
+    // three rings of vertices: outer (transparent), middle (solid), inner (transparent) -> soft edges on both sides
+    std::vector<SDL_Vertex> vertices;
+    std::vector<int> indices;
+    vertices.reserve(SEGMENTS * 3);
+    for(int i = 0; i < SEGMENTS; i++) {
+        const float a = 6.2831853f * static_cast<float>(i) / SEGMENTS;
+        const float c = std::cos(a);
+        const float s = std::sin(a);
+        for(const float offset : { thickness, 0.0f, -thickness }) {
+            const SDL_FColor& col = (offset == 0.0f) ? solid : clear;
+            vertices.push_back({ { cx + (rx + offset) * c, cy + (ry + offset * ry / std::max(rx, 1.0f)) * s }, col, { 0.0f, 0.0f } });
+        }
+    }
+    for(int i = 0; i < SEGMENTS; i++) {
+        const int a = i * 3;
+        const int b = ((i + 1) % SEGMENTS) * 3;
+        for(int band = 0; band < 2; band++) {
+            indices.insert(indices.end(), { a + band, b + band, a + band + 1, a + band + 1, b + band, b + band + 1 });
+        }
+    }
+    SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(vertices.size()), indices.data(), static_cast<int>(indices.size()));
+}
+
+void HDUI::drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color) {
+    const float len = std::max(4.0f, std::min(rect.w, rect.h) * 0.18f);
+    const float t = 1.5f;
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+    const SDL_FRect bars[8] = {
+        { rect.x, rect.y, len, t }, { rect.x, rect.y, t, len },
+        { rect.x + rect.w - len, rect.y, len, t }, { rect.x + rect.w - t, rect.y, t, len },
+        { rect.x, rect.y + rect.h - t, len, t }, { rect.x, rect.y + rect.h - len, t, len },
+        { rect.x + rect.w - len, rect.y + rect.h - t, len, t }, { rect.x + rect.w - t, rect.y + rect.h - len, t, len },
+    };
+    SDL_RenderFillRects(renderer, bars, 8);
+}
+
+void HDUI::drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color) {
+    fraction = std::clamp(fraction, 0.0f, 1.0f);
+    const SDL_Color dark = getColor("outline");
+    SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 210);
+    const SDL_FRect back = { rect.x - 1.0f, rect.y - 1.0f, rect.w + 2.0f, rect.h + 2.0f };
+    SDL_RenderFillRect(renderer, &back);
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
+    const SDL_FRect fill = { rect.x, rect.y, rect.w * fraction, rect.h };
+    SDL_RenderFillRect(renderer, &fill);
+    // segments every 5 logical pixels, like StarCraft's health chunks
+    SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 160);
+    for(float x = rect.x + 5.0f; x < rect.x + rect.w * fraction - 0.5f; x += 5.0f) {
+        const SDL_FRect gap = { x, rect.y, 0.6f, rect.h };
+        SDL_RenderFillRect(renderer, &gap);
+    }
+}
+
+SDL_Color HDUI::getHealthColor(float fraction) const {
+    // same thresholds as the classic colors (BADLYDAMAGEDRATIO 0.5, HEAVILYDAMAGEDRATIO 0.25)
+    return getColor((fraction >= 0.5f) ? "ok" : (fraction >= 0.25f) ? "warn" : "bad");
+}
+
 SDL_FPoint HDUI::getLogicalScreenSize() {
     // in a game the GUI draws into screenTexture with a render scale, the renderer then reports the texture size
     const SDL_Rect r = getRendererSize();

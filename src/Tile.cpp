@@ -452,6 +452,7 @@ void Tile::blitInfantry(int xPos, int yPos) {
 
         if (pInfantry->isVisible(pLocalHouse->getTeamID())) {
             if (location == pInfantry->getLocation()) {
+                pInfantry->drawHDSelectionRing();
                 pInfantry->blitToScreen();
             }
         }
@@ -467,6 +468,7 @@ void Tile::blitNonInfantryGroundUnits(int xPos, int yPos) {
 
         if (pObject->isAUnit() && pObject->isVisible(pLocalHouse->getTeamID())) {
             if (location == pObject->getLocation()) {
+                static_cast<UnitBase*>(pObject)->drawHDSelectionRing();
                 pObject->blitToScreen();
             }
         }
@@ -484,6 +486,7 @@ void Tile::blitAirUnits(int xPos, int yPos) {
         if (!isHiddenForLocalTeam() || (pAirUnit->getOwner() == pLocalHouse)) {
             if (pAirUnit->isVisible(pLocalHouse->getTeamID())) {
                 if (location == pAirUnit->getLocation()) {
+                    pAirUnit->drawHDSelectionRing();
                     pAirUnit->blitToScreen();
                 }
             }

@@ -79,6 +79,18 @@ public:
     */
     void drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH);
 
+    /// selection ring on the ground (StarCraft-like ellipse with soft edges) around (cx, cy)
+    static void drawSelectionRing(float cx, float cy, float rx, float ry, SDL_Color color);
+
+    /// selection brackets at the corners of a rectangle (structures)
+    static void drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color);
+
+    /// segmented status bar (health, spice) with a dark backing; fraction 0..1
+    void drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color);
+
+    /// health color of the style: ok, warn, bad
+    SDL_Color getHealthColor(float fraction) const;
+
     /// size of the screen in the coordinates the GUI draws with (also while drawing into the game's screen texture)
     static SDL_FPoint getLogicalScreenSize();
 
