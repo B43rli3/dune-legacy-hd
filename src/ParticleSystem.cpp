@@ -365,6 +365,15 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
         case Explosion_SpiceBloom: {
             if(animated) {
                 addLight(x, y, 200.0f, 0.4f, cycle, 30);
+                // the spice is blown over the new field, which is there at once, and settles on it
+                constexpr int NUM_PUFFS = 44;
+                for(int i = 0; i < NUM_PUFFS; i++) {
+                    const float angle = (i + random(-0.4f, 0.4f)) * 6.2831853f / NUM_PUFFS;
+                    const float distance = random(40.0f, 290.0f);
+                    addPuff(x + std::cos(angle) * distance, y + std::sin(angle) * distance, 44.0f, random(110.0f, 170.0f),
+                            SDL_Color{ 246, 186, 130, 255 }, 0.6f, 0.06f, cycle + static_cast<Uint32>(distance * 0.07f + random(0.0f, 6.0f)),
+                            static_cast<Uint32>(random(110.0f, 190.0f)));
+                }
                 return;
             }
             addDust(x, y, 2.5f, 24, cycle);

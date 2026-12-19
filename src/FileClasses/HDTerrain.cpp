@@ -22,6 +22,7 @@
 #include <FileClasses/INIFile.h>
 
 #include <globals.h>
+#include <Game.h>
 #include <Map.h>
 #include <Tile.h>
 
@@ -103,6 +104,109 @@ namespace {
     }
 }
 
+namespace {
+    /// smooth random field between 0 and 1
+    float noise(float x, float y) {
+        const auto corner = [](int ix, int iy) {
+            uint32_t h = static_cast<uint32_t>(ix + 64) * 374761393u + static_cast<uint32_t>(iy + 64) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFFu) / 65535.0f;
+        };
+        const int ix = static_cast<int>(std::floor(x));
+        const int iy = static_cast<int>(std::floor(y));
+        const float fx = x - ix;
+        const float fy = y - iy;
+        const float sx = fx*fx*(3.0f - 2.0f*fx);
+        const float sy = fy*fy*(3.0f - 2.0f*fy);
+        const float top = corner(ix, iy) + (corner(ix + 1, iy) - corner(ix, iy)) * sx;
+        const float bottom = corner(ix, iy + 1) + (corner(ix + 1, iy + 1) - corner(ix, iy + 1)) * sx;
+        return top + (bottom - top) * sy;
+    }
+
+    /// height of the mound of a bloom, x and y from -1 to 1 in the tile
+    float bloomHeight(float x, float y, bool special) {
+        const float angle = std::atan2(y, x);
+        const float edge = special ? 0.76f + 0.07f * std::cos(4.0f * angle) : 0.78f + 0.04f * std::sin(3.0f * angle + 0.6f);
+        const float r = std::sqrt(x*x + y*y) / edge;
+        if(r >= 1.0f) {
+            return 0.0f;
+        }
+        const float dome = std::pow(1.0f - r*r, 1.3f);
+        const float grain = 0.18f * noise(x * 4.0f, y * 4.0f) + 0.03f * noise(x * 14.0f, y * 14.0f);
+        return dome * (0.85f + grain);
+    }
+
+    /// a mound of sand with spice below; the special bloom differs only in its shape, as in the classic graphics, lit from the upper left like all HD graphics, with its shadow
+    HDImage computeBloom(bool special) {
+        constexpr int SIZE = 128;
+        const float sand[3] = { 226.0f, 176.0f, 112.0f };
+        const float spice[3] = { 204.0f, 104.0f, 44.0f };
+        const auto smooth = [](float from, float to, float value) {
+            const float t = std::min(1.0f, std::max(0.0f, (value - from) / (to - from)));
+            return t*t*(3.0f - 2.0f*t);
+        };
+
+        HDImage img;
+        img.width = SIZE;
+        img.height = SIZE;
+        img.pixels.resize(static_cast<size_t>(SIZE) * SIZE * 4);
+        for(int py = 0; py < SIZE; py++) {
+            for(int px = 0; px < SIZE; px++) {
+                const float x = (px + 0.5f) / SIZE * 2.0f - 1.0f;
+                const float y = (py + 0.5f) / SIZE * 2.0f - 1.0f;
+                constexpr float D = 2.0f / SIZE;
+                const float h = bloomHeight(x, y, special);
+                const float slopeX = (bloomHeight(x + D, y, special) - bloomHeight(x - D, y, special)) / (2.0f * D) * 0.55f;
+                const float slopeY = (bloomHeight(x, y + D, special) - bloomHeight(x, y - D, special)) / (2.0f * D) * 0.55f;
+                const float length = std::sqrt(slopeX*slopeX + slopeY*slopeY + 1.0f);
+                const float light = std::max(0.0f, (0.55f * slopeX + 0.42f * slopeY + 0.72f) / length);
+
+                float shadow = 0.0f;
+                for(int i = 1; i <= 8; i++) {
+                    shadow = std::max(shadow, smooth(0.0f, 0.25f, bloomHeight(x - 0.04f * i, y - 0.01f * i, special) - 0.05f * i));
+                }
+
+                // sand with patches where the spice below shows through
+                const float patch = smooth(0.42f, 0.75f, 0.7f * noise(x * 4.2f + 7.0f, y * 4.2f) + 0.3f * noise(x * 11.0f, y * 11.0f + 5.0f));
+                const float amount = (0.15f + 0.6f * patch) * smooth(0.2f, 0.7f, h);
+                const float brightness = 0.34f + 0.92f * light;
+                const float body = smooth(0.0f, 0.22f, h);
+                const float alpha = body + (1.0f - body) * 0.3f * shadow;
+                uint8_t* p = &img.pixels[(static_cast<size_t>(py) * SIZE + px) * 4];
+                for(int c = 0; c < 3; c++) {
+                    const float color = (sand[c] + (spice[c] - sand[c]) * amount) * brightness;
+                    p[c] = static_cast<uint8_t>(std::lround(std::min(255.0f, (alpha > 0.0f) ? color * body / alpha : 0.0f)));
+                }
+                p[3] = static_cast<uint8_t>(std::lround(255.0f * std::min(1.0f, alpha)));
+            }
+        }
+        return img;
+    }
+}
+
+void HDTerrain::drawBloom(SDL_Renderer* renderer, const Tile& tile, const SDL_Rect& dest) const {
+    const bool special = (tile.getDrawnType() == Terrain_SpecialBloom);
+    sdl2::texture_ptr& texture = bloomTex[special ? 1 : 0];
+    if(texture == nullptr) {
+        try {
+            // in half sizes it stays smooth at the smallest zoom level, too
+            texture = createTexture(renderer, computeBloom(special));
+        } catch(std::exception& e) {
+            SDL_Log("Warning: %s", e.what());
+            return;
+        }
+        SDL_SetTextureBlendMode(texture.get(), SDL_BLENDMODE_BLEND);
+    }
+
+    // the mound swells; not all blooms at the same time
+    const Uint32 cycle = (currentGame != nullptr) ? currentGame->getGameCycleCount() : 0;
+    const Coord& loc = tile.getLocation();
+    const float phase = static_cast<float>((cycle + static_cast<Uint32>(loc.x * 37 + loc.y * 71)) % 186) / 186.0f;
+    const float size = dest.w * (0.965f + 0.035f * std::sin(phase * 6.2831853f));
+    const SDL_FRect target = { dest.x + (dest.w - size) * 0.5f, dest.y + (dest.h - size) * 0.5f, size, size };
+    SDL_RenderTexture(renderer, texture.get(), nullptr, &target);
+}
+
 bool HDTerrain::coversTerrain(int terrainType) {
     switch(terrainType) {
         case Terrain_Sand:
@@ -111,9 +215,11 @@ bool HDTerrain::coversTerrain(int terrainType) {
         case Terrain_Mountain:
         case Terrain_Spice:
         case Terrain_ThickSpice:
+        case Terrain_SpiceBloom:
+        case Terrain_SpecialBloom:
             return true;
         default:
-            return false;   // slabs and spice blooms keep their classic graphic (drawn on top)
+            return false;   // slabs keep their classic graphic (drawn on top)
     }
 }
 
@@ -432,6 +538,10 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         const int ts = pAlphaRestore->lodTileSize[alphaRestoreLod];
         const SDL_Rect fullSrc = { 3 * ts, 3 * ts, ts, ts };
         sdl3::renderTexture(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
+    }
+
+    if((tile.getDrawnType() == Terrain_SpiceBloom) || (tile.getDrawnType() == Terrain_SpecialBloom)) {
+        drawBloom(renderer, tile, dest);
     }
 
     return true;
