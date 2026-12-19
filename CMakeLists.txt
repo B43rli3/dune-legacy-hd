@@ -139,6 +139,13 @@ if(NOT APPLE)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_SOURCE_DIR}/data/"
         "${CMAKE_BINARY_DIR}/bin/"
+        # config templates, so a build run from bin/ finds ObjectData.ini.default etc.
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/bin/config"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_SOURCE_DIR}/config/ObjectData.ini.default"
+            "${CMAKE_SOURCE_DIR}/config/QuantBot Config.ini.default"
+            "${CMAKE_SOURCE_DIR}/config/Dune Legacy.ini"
+            "${CMAKE_BINARY_DIR}/bin/config/"
         COMMENT "Copying data files directly to bin directory"
     )
     
