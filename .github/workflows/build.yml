@@ -1,7 +1,7 @@
 name: Build Dune Legacy
 
-# Manual only (Christian, 2026-12-19): building and testing happen locally (Mac, Linux, Windows PC),
-# GitHub Actions minutes are not used automatically. Start by hand under
+# Manual only (Christian, 2026-12-19): packages for Windows, macOS and Linux. Pull requests only get
+# the small automatic check in linux-check.yml. Start by hand under
 # Actions > Build Dune Legacy > Run workflow and choose the platform.
 on:
   workflow_dispatch:
