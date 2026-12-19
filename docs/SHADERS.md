@@ -11,6 +11,20 @@ for every graphics API, so Metal, Direct3D 12 and Vulkan show the same picture:
 
 The compiled shaders are committed as headers in `src/shaders/`. Building the game needs no shader compiler.
 
+## Light
+
+`LightPass` lights the finished world picture. A frame without lights in daylight costs nothing.
+
+| Level | What happens | Cost |
+| --- | --- | --- |
+| 3 High | shader, light map with 1/2 of the resolution | every pixel of the screen once |
+| 2 Medium | shader, light map with 1/4 of the resolution | nearly the same, less video memory |
+| 1 Low | lights are multiplied straight onto the scene, no shader, works with every renderer except software | only the lit pixels; bright places can clip |
+| 0 Off | caller draws its lights in the classic way | |
+
+Automatic detection measures the full-screen pass once at the real resolution: below 1.5 ms High, below 3 ms Medium,
+otherwise Low.
+
 ## Changing a shader
 
 Needs [dxc](https://github.com/microsoft/DirectXShaderCompiler/releases) and `spirv-cross` (MSYS2, Homebrew or apt):

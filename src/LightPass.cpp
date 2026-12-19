@@ -20,6 +20,8 @@
 #include <shaders/scene_light.frag.h>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace {
     struct SceneLightUniforms {         // same layout as cbuffer SceneLight
@@ -28,199 +30,261 @@ namespace {
     };
     static_assert(sizeof(SceneLightUniforms) == 16, "must match the shader");
 
-    /// switches to another render target and back, including the scale
-    class TargetGuard {
-    public:
-        TargetGuard(SDL_Renderer* renderer, SDL_Texture* target) : renderer(renderer), oldTarget(SDL_GetRenderTarget(renderer)) {
-            SDL_GetRenderScale(renderer, &scaleX, &scaleY);
-            ok = SDL_SetRenderTarget(renderer, target);
-            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-        }
-        ~TargetGuard() {
-            SDL_SetRenderTarget(renderer, oldTarget);
-            SDL_SetRenderScale(renderer, scaleX, scaleY);
-        }
-        TargetGuard(const TargetGuard&) = delete;
-        TargetGuard& operator=(const TargetGuard&) = delete;
+    /// scene = scene * (1 + light), keeps the alpha channel of the scene
+    SDL_BlendMode brightenMode() {
+        return SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_COLOR, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+                                          SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    }
 
-        bool ok = false;
+    /// scene = scene * color, keeps the alpha channel of the scene
+    SDL_BlendMode multiplyMode() {
+        return SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_COLOR, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
+                                          SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    }
 
-    private:
-        SDL_Renderer*   renderer;
-        SDL_Texture*    oldTarget;
-        float           scaleX = 1.0f;
-        float           scaleY = 1.0f;
-    };
-
-    int lightMapDivisor(LightQuality quality) {
-        switch(quality) {
-            case LightQuality::High:    return 2;
-            case LightQuality::Medium:  return 4;
-            default:                    return 8;
-        }
+    bool isNeutral(const SDL_FColor& ambient) {
+        return (ambient.r == 1.0f) && (ambient.g == 1.0f) && (ambient.b == 1.0f);
     }
 }
 
 bool LightPass::prepare(SDL_Renderer* newRenderer, int sceneWidth, int sceneHeight, LightQuality wanted) {
-    if((renderer != newRenderer) || (width != sceneWidth) || (height != sceneHeight) || (wantedQuality != wanted)) {
-        // a new window size keeps the level that was measured before
-        const bool measured = (renderer == newRenderer) && (wanted == LightQuality::Auto) && (wantedQuality == LightQuality::Auto);
-        const LightQuality measuredQuality = quality;
-        destroy();
-        renderer = newRenderer;
-        width = sceneWidth;
-        height = sceneHeight;
-        wantedQuality = wanted;
-
-        if(measured) {
-            create(measuredQuality);
-        } else if(wanted != LightQuality::Auto) {
-            create(wanted);
-        } else if(create(LightQuality::High)) {
-            const double ms = measure();
-            const LightQuality best = (ms < 0.0) ? LightQuality::Off : (ms < 1.0) ? LightQuality::High : (ms < 2.0) ? LightQuality::Medium
-                                    : (ms < 4.0) ? LightQuality::Low : LightQuality::Off;
-            SDL_Log("Light pass: %.2f ms in %dx%d, quality level %d", ms, width, height, static_cast<int>(best));
-            if(best != quality) {
-                create(best);
-            }
-        }
+    vertices.clear();
+    if((renderer == newRenderer) && (width == sceneWidth) && (height == sceneHeight) && (wantedQuality == wanted)) {
+        return isActive();
     }
 
-    if(isActive() && !isClear) {
-        clearLightMap();
+    // a new window size keeps the level that was measured before
+    const bool measured = (renderer == newRenderer) && (wanted == LightQuality::Auto) && (wantedQuality == LightQuality::Auto);
+    const LightQuality measuredQuality = quality;
+    destroy();
+    renderer = newRenderer;
+    width = sceneWidth;
+    height = sceneHeight;
+    wantedQuality = wanted;
+
+    if(measured) {
+        create(measuredQuality);
+    } else if(wanted != LightQuality::Auto) {
+        create(wanted);
+    } else if(create(LightQuality::High) && (quality == LightQuality::High)) {
+        const double ms = measure();
+        const LightQuality best = (ms < 0.0) ? LightQuality::Low : (ms < 1.5) ? LightQuality::High : (ms < 3.0) ? LightQuality::Medium : LightQuality::Low;
+        SDL_Log("Light: %.2f ms in %dx%d, quality level %d", ms, width, height, static_cast<int>(best));
+        if(best != quality) {
+            create(best);
+        }
     }
     return isActive();
 }
 
 bool LightPass::create(LightQuality newQuality) {
-    effect.destroy();
-    if(lightMap != nullptr) {
-        SDL_DestroyTexture(lightMap);
-        lightMap = nullptr;
-    }
+    releaseTextures();
     quality = LightQuality::Off;
-    if((newQuality <= LightQuality::Off) || (width <= 0) || (height <= 0)) {
+    if((newQuality <= LightQuality::Off) || (width <= 0) || (height <= 0) || !createShape()) {
         return false;
     }
 
-    const int divisor = lightMapDivisor(newQuality);
-    lightMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                 std::max(1, width / divisor), std::max(1, height / divisor));
-    if((lightMap == nullptr) || !effect.create(renderer, SHADER_CODE(scene_light_frag), { lightMap }, 1)) {
-        if(lightMap != nullptr) {
-            SDL_DestroyTexture(lightMap);
-            lightMap = nullptr;
+    if(newQuality > LightQuality::Low) {
+        const int divisor = (newQuality == LightQuality::High) ? 2 : 4;
+        lightMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
+                                     std::max(1, width / divisor), std::max(1, height / divisor));
+        if((lightMap != nullptr) && effect.create(renderer, SHADER_CODE(scene_light_frag), { lightMap }, 1)) {
+            quality = newQuality;
+            return true;
         }
+        SDL_Log("Light: the shader is not available, quality level %d", static_cast<int>(LightQuality::Low));
+    }
+
+    // the software renderer cannot multiply
+    if(!SDL_SetTextureBlendMode(shape, brightenMode())) {
+        SDL_Log("Light: not available with the renderer '%s'", SDL_GetRendererName(renderer));
         return false;
     }
-    quality = newQuality;
-    clearLightMap();
+    quality = LightQuality::Low;
     return true;
 }
 
-void LightPass::destroy() {
+void LightPass::releaseTextures() {
     effect.destroy();
-    if(lightMap != nullptr) {
-        SDL_DestroyTexture(lightMap);
-        lightMap = nullptr;
+    for(SDL_Texture** ppTexture : { &shape, &lightMap, &spareScene }) {
+        if(*ppTexture != nullptr) {
+            SDL_DestroyTexture(*ppTexture);
+            *ppTexture = nullptr;
+        }
     }
+}
+
+void LightPass::destroy() {
+    releaseTextures();
+    vertices.clear();
     quality = LightQuality::Off;
     wantedQuality = LightQuality::Off;
     renderer = nullptr;
     width = 0;
     height = 0;
-    hasLights = false;
-    isClear = false;
 }
 
-void LightPass::clearLightMap() {
-    TargetGuard guard(renderer, lightMap);
-    if(guard.ok) {
-        Uint8 r, g, b, a;
-        SDL_GetRenderDrawColor(renderer, &r, &g, &b, &a);
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        SDL_SetRenderDrawColor(renderer, r, g, b, a);
-    }
-    hasLights = false;
-    isClear = guard.ok;
-}
-
-void LightPass::drawLights(SDL_Texture* texture, const SDL_Vertex* vertices, int numVertices, const int* indices, int numIndices, float scale) {
-    if(!isActive() || (numIndices <= 0)) {
-        return;
-    }
-    SDL_BlendMode oldBlendMode = SDL_BLENDMODE_BLEND;
-    SDL_GetTextureBlendMode(texture, &oldBlendMode);
-    {
-        TargetGuard guard(renderer, lightMap);
-        if(guard.ok) {
-            SDL_SetRenderScale(renderer, scale * lightMap->w / width, scale * lightMap->h / height);
-            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_ADD);
-            SDL_RenderGeometry(renderer, texture, vertices, numVertices, indices, numIndices);
-            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-            hasLights = true;
-            isClear = false;
+bool LightPass::createShape() {
+    constexpr int SIZE = 64;
+    std::vector<Uint8> pixels(static_cast<size_t>(SIZE) * SIZE * 4, 255);
+    for(int y = 0; y < SIZE; y++) {
+        for(int x = 0; x < SIZE; x++) {
+            const float nx = (x + 0.5f) / (SIZE/2) - 1.0f;
+            const float ny = (y + 0.5f) / (SIZE/2) - 1.0f;
+            const float falloff = std::max(0.0f, 1.0f - std::sqrt(nx*nx + ny*ny) * 1.04f);
+            const auto value = static_cast<Uint8>(std::lround(255.0f * std::min(1.0f, falloff * falloff)));
+            std::fill_n(&pixels[(static_cast<size_t>(y) * SIZE + x) * 4], 3, value);
         }
     }
-    SDL_SetTextureBlendMode(texture, oldBlendMode);
+    shape = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
+    if((shape == nullptr) || !SDL_UpdateTexture(shape, nullptr, pixels.data(), SIZE * 4)) {
+        return false;
+    }
+    SDL_SetTextureScaleMode(shape, SDL_SCALEMODE_LINEAR);
+    return true;
 }
 
-bool LightPass::apply(SDL_Texture* scene, SDL_Texture* target, const SDL_FColor& ambient) {
-    if(!isActive() || (scene == target)) {
-        return false;
+void LightPass::addLight(float x, float y, float radius, float r, float g, float b) {
+    if(!isActive() || (x + radius <= 0.0f) || (y + radius <= 0.0f) || (x - radius >= width) || (y - radius >= height)) {
+        return;
     }
-    const SceneLightUniforms uniforms = { { ambient.r, ambient.g, ambient.b }, LIGHT_STRENGTH };
-    SDL_BlendMode oldBlendMode = SDL_BLENDMODE_NONE;
-    SDL_GetTextureBlendMode(scene, &oldBlendMode);
+    const SDL_FColor color = { r, g, b, 1.0f };
+    vertices.push_back({ { x - radius, y - radius }, color, { 0.0f, 0.0f } });
+    vertices.push_back({ { x + radius, y - radius }, color, { 1.0f, 0.0f } });
+    vertices.push_back({ { x + radius, y + radius }, color, { 1.0f, 1.0f } });
+    vertices.push_back({ { x - radius, y + radius }, color, { 0.0f, 1.0f } });
+}
 
-    TargetGuard guard(renderer, target);
-    if(!guard.ok || !effect.setUniforms(0, &uniforms, sizeof(uniforms)) || !effect.begin()) {
+bool LightPass::drawQuads(SDL_BlendMode blendMode) {
+    const size_t numIndices = vertices.size() / 4 * 6;
+    while(indices.size() < numIndices) {
+        const int first = static_cast<int>(indices.size() / 6 * 4);
+        for(const int offset : { 0, 1, 2, 0, 2, 3 }) {
+            indices.push_back(first + offset);
+        }
+    }
+    return SDL_SetTextureBlendMode(shape, blendMode)
+           && SDL_RenderGeometry(renderer, shape, vertices.data(), static_cast<int>(vertices.size()), indices.data(), static_cast<int>(numIndices));
+}
+
+bool LightPass::render(SDL_Texture*& scene, const SDL_FColor& ambient) {
+    if(!isActive() || (vertices.empty() && isNeutral(ambient))) {
         return false;
     }
+    float scaleX = 1.0f;
+    float scaleY = 1.0f;
+    SDL_GetRenderScale(renderer, &scaleX, &scaleY);
+    Uint8 r, g, b, a;
+    SDL_GetRenderDrawColor(renderer, &r, &g, &b, &a);
+    SDL_BlendMode drawBlendMode = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(renderer, &drawBlendMode);
+
+    const bool changed = (quality == LightQuality::Low) ? renderDirect(scene, ambient) : renderWithShader(scene, ambient);
+
+    SDL_SetRenderDrawBlendMode(renderer, drawBlendMode);
+    SDL_SetRenderDrawColor(renderer, r, g, b, a);
+    SDL_SetRenderTarget(renderer, scene);
+    SDL_SetRenderScale(renderer, scaleX, scaleY);
+    return changed;
+}
+
+bool LightPass::renderDirect(SDL_Texture* scene, const SDL_FColor& ambient) {
+    if(!SDL_SetRenderTarget(renderer, scene)) {
+        return false;
+    }
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    bool changed = false;
+    if(!isNeutral(ambient)) {
+        SDL_SetRenderDrawBlendMode(renderer, multiplyMode());
+        SDL_SetRenderDrawColorFloat(renderer, ambient.r, ambient.g, ambient.b, 1.0f);
+        changed = SDL_RenderFillRect(renderer, nullptr);
+    }
+    if(!vertices.empty()) {
+        // the output of a pixel is cut off at 1, so one light can at most double the brightness here
+        for(SDL_Vertex& vertex : vertices) {
+            vertex.color.r *= LIGHT_STRENGTH;
+            vertex.color.g *= LIGHT_STRENGTH;
+            vertex.color.b *= LIGHT_STRENGTH;
+        }
+        changed = drawQuads(brightenMode()) || changed;
+        vertices.clear();
+    }
+    return changed;
+}
+
+bool LightPass::renderWithShader(SDL_Texture*& scene, const SDL_FColor& ambient) {
+    if(spareScene == nullptr) {
+        spareScene = SDL_CreateTexture(renderer, scene->format, SDL_TEXTUREACCESS_TARGET, width, height);
+        if(spareScene == nullptr) {
+            return false;
+        }
+    }
+
+    if(!SDL_SetRenderTarget(renderer, lightMap)) {
+        return false;
+    }
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if(!vertices.empty()) {
+        SDL_SetRenderScale(renderer, static_cast<float>(lightMap->w) / width, static_cast<float>(lightMap->h) / height);
+        drawQuads(SDL_BLENDMODE_ADD);
+        SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    }
+
+    const SceneLightUniforms uniforms = { { ambient.r, ambient.g, ambient.b }, static_cast<float>(LIGHT_STRENGTH) };
+    if(!SDL_SetRenderTarget(renderer, spareScene) || !effect.setUniforms(0, &uniforms, sizeof(uniforms)) || !effect.begin()) {
+        return false;
+    }
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
+    SDL_ScaleMode scaleMode = SDL_SCALEMODE_LINEAR;
+    SDL_GetTextureBlendMode(scene, &blendMode);
+    SDL_GetTextureScaleMode(scene, &scaleMode);
     SDL_SetTextureBlendMode(scene, SDL_BLENDMODE_NONE);
     const bool drawn = SDL_RenderTexture(renderer, scene, nullptr, nullptr);
     effect.end();
-    SDL_SetTextureBlendMode(scene, oldBlendMode);
+    SDL_SetTextureBlendMode(scene, blendMode);
+    if(drawn) {
+        SDL_SetTextureBlendMode(spareScene, blendMode);
+        SDL_SetTextureScaleMode(spareScene, scaleMode);
+        std::swap(scene, spareScene);
+    }
     return drawn;
 }
 
 double LightPass::measure() {
-    SDL_Texture* textures[2] = {};
-    for(SDL_Texture*& pTexture : textures) {
-        pTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    SDL_Texture* oldTarget = SDL_GetRenderTarget(renderer);
+    SDL_Texture* scene = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    if(scene == nullptr) {
+        return -1.0;
     }
-    double ms = -1.0;
-    if((textures[0] != nullptr) && (textures[1] != nullptr)) {
-        // reading a pixel back waits until the graphics card has finished
-        const auto waitForGPU = [&]() {
-            TargetGuard guard(renderer, textures[1]);
-            const SDL_Rect onePixel = { 0, 0, 1, 1 };
-            SDL_Surface* pPixel = SDL_RenderReadPixels(renderer, &onePixel);
-            const bool ok = (pPixel != nullptr);
-            SDL_DestroySurface(pPixel);
-            return ok;
-        };
-        const auto run = [&](int passes) {
-            const Uint64 start = SDL_GetTicksNS();
-            for(int i = 0; i < passes; i++) {
-                apply(textures[i % 2], textures[(i + 1) % 2], SDL_FColor{ 0.9f, 0.9f, 0.9f, 1.0f });
+    const auto run = [&](int passes) {
+        const Uint64 start = SDL_GetTicksNS();
+        for(int i = 0; i < passes; i++) {
+            if(!render(scene, SDL_FColor{ 0.9f, 0.9f, 0.9f, 1.0f })) {
+                return -1.0;
             }
-            return waitForGPU() ? static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / passes : -1.0;
-        };
-        // the first passes also build the pipeline
-        run(2);
-        ms = run(2);
-        // an idle graphics card needs a moment to speed up: the fastest of several runs counts
-        for(int i = 0; (i < 6) && (ms >= 1.0) && (ms < 20.0); i++) {
-            ms = std::min(ms, run(8));
         }
+        // reading a pixel back waits until the graphics card has finished
+        const SDL_Rect onePixel = { 0, 0, 1, 1 };
+        SDL_Surface* pPixel = SDL_RenderReadPixels(renderer, &onePixel);
+        const bool ok = (pPixel != nullptr);
+        SDL_DestroySurface(pPixel);
+        return ok ? static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / passes : -1.0;
+    };
+    // the first passes also build the pipeline
+    run(2);
+    double ms = run(2);
+    // an idle graphics card needs a moment to speed up: the fastest of several runs counts
+    for(int i = 0; (i < 6) && (ms >= 1.0) && (ms < 20.0); i++) {
+        ms = std::min(ms, run(8));
     }
-    for(SDL_Texture* pTexture : textures) {
-        if(pTexture != nullptr) {
-            SDL_DestroyTexture(pTexture);
-        }
+    SDL_SetRenderTarget(renderer, oldTarget);
+    SDL_DestroyTexture(scene);
+    if(spareScene != nullptr) {     // may have another pixel format than the real scene
+        SDL_DestroyTexture(spareScene);
+        spareScene = nullptr;
     }
     return ms;
 }

@@ -14,104 +14,104 @@
 #include <cstring>
 
 namespace {
-    constexpr int SIZE = 64;
+    constexpr int SIZE = 128;
     constexpr Uint8 SCENE[3] = { 200, 150, 100 };
-    constexpr Uint8 LIGHT[3] = { 255, 128, 64 };
-    constexpr float LIGHT_STRENGTH = 2.0f;
-    constexpr int QUAD[6] = { 0, 1, 2, 0, 2, 3 };
+    constexpr Uint8 SCENE_ALPHA = 90;               // the game uses the alpha channel of the scene, it must survive
+    constexpr float LIGHT[3] = { 0.5f, 0.25f, 0.125f };
+    constexpr float LIGHT_X = 70.0f;                // not centered, so swapped or mirrored coordinates are noticed
+    constexpr float LIGHT_Y = 44.0f;
+    constexpr float LIGHT_RADIUS = 40.0f;
 
-    float expected(float scene, float light, float ambient) {
+    /// brightness of the light at a point, same formula as LightPass::createShape()
+    float lightAt(int x, int y) {
+        const float dx = (x + 0.5f - LIGHT_X) / LIGHT_RADIUS;
+        const float dy = (y + 0.5f - LIGHT_Y) / LIGHT_RADIUS;
+        const float falloff = std::max(0.0f, 1.0f - std::sqrt(dx*dx + dy*dy) * 1.04f);
+        return falloff * falloff;
+    }
+
+    float expected(LightQuality quality, float scene, float light, float ambient) {
         const float base = scene * ambient;
-        return base + (1.0f - base) * (1.0f - std::exp(-scene * light * LIGHT_STRENGTH));
+        if(quality == LightQuality::Low) {
+            return std::min(1.0f, base * (1.0f + std::min(1.0f, light * 2.0f)));
+        }
+        return base + (1.0f - base) * (1.0f - std::exp(-scene * light * 2.0f));
     }
 
     SDL_Texture* createTarget(SDL_Renderer* renderer, int w, int h) {
         return SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w, h);
     }
 
-    /// one rectangle in scene coordinates
-    void drawLight(LightPass& lightPass, SDL_Texture* pWhite, float w, float h, float scale) {
-        const SDL_FColor color = { LIGHT[0] / 255.0f, LIGHT[1] / 255.0f, LIGHT[2] / 255.0f, 1.0f };
-        const SDL_Vertex v[4] = { { { 0, 0 }, color, { 0, 0 } }, { { w, 0 }, color, { 1, 0 } }, { { w, h }, color, { 1, 1 } }, { { 0, h }, color, { 0, 1 } } };
-        lightPass.drawLights(pWhite, v, 4, QUAD, 6, scale);
-    }
-
-    bool testLightPass(SDL_Renderer* renderer, const char* driver, SDL_Texture* pWhite) {
+    bool testLightPass(SDL_Renderer* renderer, const char* driver) {
         bool ok = true;
-        int maxError = 0;
-        SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
-        SDL_Texture* pOutput = createTarget(renderer, SIZE, SIZE);
-        SDL_SetRenderTarget(renderer, pScene);
-        SDL_SetRenderDrawColor(renderer, SCENE[0], SCENE[1], SCENE[2], 255);
-        SDL_RenderClear(renderer);
-        // the pass must leave target and scale of the caller alone
-        SDL_SetRenderScale(renderer, 2.0f, 2.0f);
-
         for(const LightQuality quality : { LightQuality::Low, LightQuality::Medium, LightQuality::High }) {
             LightPass lightPass;
-            for(const bool withLight : { false, true, false }) {        // the last one finds a forgotten clear
+            SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
+            int maxErrorDark = 0;
+            int maxErrorLit = 0;
+            bool levelOk = true;
+            for(const bool withLight : { false, true, false }) {        // the last one finds a light that was not removed
                 for(const SDL_FColor& ambient : { SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f }, SDL_FColor{ 0.5f, 0.6f, 0.8f, 1.0f } }) {
-                    if(!lightPass.prepare(renderer, SIZE, SIZE, quality)) {
-                        SDL_Log("%s: light pass is not available", driver);
+                    SDL_SetRenderTarget(renderer, pScene);
+                    SDL_SetRenderScale(renderer, 2.0f, 2.0f);
+                    SDL_SetRenderDrawColor(renderer, SCENE[0], SCENE[1], SCENE[2], SCENE_ALPHA);
+                    SDL_RenderClear(renderer);
+
+                    if(!lightPass.prepare(renderer, SIZE, SIZE, quality) || (lightPass.getQuality() != quality)) {
+                        SDL_Log("%s: level %d is not available", driver, static_cast<int>(quality));
+                        SDL_DestroyTexture(pScene);
                         return false;
                     }
                     if(withLight) {
-                        // top left quarter, so swapped or mirrored coordinates are noticed; 1 unit = 2 pixels
-                        drawLight(lightPass, pWhite, SIZE/4.0f, SIZE/4.0f, 2.0f);
+                        lightPass.addLight(LIGHT_X, LIGHT_Y, LIGHT_RADIUS, LIGHT[0], LIGHT[1], LIGHT[2]);
                     }
-                    ok = (lightPass.isNeeded(ambient) == (withLight || ambient.r != 1.0f)) && ok;
-                    const bool drawn = lightPass.apply(pScene, pOutput, ambient);
+                    const bool changed = lightPass.render(pScene, ambient);
                     float scaleX = 0.0f;
                     SDL_GetRenderScale(renderer, &scaleX, nullptr);
-                    if(!drawn || (SDL_GetRenderTarget(renderer) != pScene) || (scaleX != 2.0f)) {
-                        SDL_Log("%s: not drawn, or target and scale were not restored: %s", driver, SDL_GetError());
-                        ok = false;
+                    if((changed != (withLight || (ambient.r != 1.0f))) || (SDL_GetRenderTarget(renderer) != pScene) || (scaleX != 2.0f)) {
+                        SDL_Log("%s: level %d: wrong result, target or scale: %s", driver, static_cast<int>(quality), SDL_GetError());
+                        levelOk = false;
                     }
 
-                    SDL_SetRenderTarget(renderer, pOutput);
+                    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
                     SDL_Surface* pPixels = SDL_RenderReadPixels(renderer, nullptr);
-                    SDL_SetRenderTarget(renderer, pScene);
-                    SDL_SetRenderScale(renderer, 2.0f, 2.0f);
                     if(pPixels == nullptr) {
                         SDL_Log("%s: cannot read the picture: %s", driver, SDL_GetError());
+                        SDL_DestroyTexture(pScene);
                         return false;
                     }
-                    for(const SDL_Point p : { SDL_Point{ 8, 8 }, SDL_Point{ 56, 8 }, SDL_Point{ 8, 56 }, SDL_Point{ 56, 56 } }) {
-                        const bool lit = withLight && (p.x < SIZE/2) && (p.y < SIZE/2);
-                        Uint8 c[4] = {};
-                        SDL_ReadSurfacePixel(pPixels, p.x, p.y, &c[0], &c[1], &c[2], &c[3]);
-                        const float a[3] = { ambient.r, ambient.g, ambient.b };
-                        for(int i = 0; i < 3; i++) {
-                            const float want = 255.0f * expected(SCENE[i] / 255.0f, lit ? LIGHT[i] / 255.0f : 0.0f, a[i]);
-                            const int error = std::abs(static_cast<int>(c[i]) - static_cast<int>(std::lround(want)));
-                            maxError = std::max(maxError, error);
-                            if(error > 1) {
-                                SDL_Log("%s: level %d, light %d, pixel %d,%d, channel %d: %d instead of %.0f", driver, static_cast<int>(quality),
-                                        withLight, p.x, p.y, i, c[i], want);
-                                ok = false;
+                    const float a[3] = { ambient.r, ambient.g, ambient.b };
+                    for(int y = 0; y < SIZE; y++) {
+                        for(int x = 0; x < SIZE; x++) {
+                            const float light = withLight ? lightAt(x, y) : 0.0f;
+                            Uint8 c[4] = {};
+                            SDL_ReadSurfacePixel(pPixels, x, y, &c[0], &c[1], &c[2], &c[3]);
+                            for(int i = 0; i < 3; i++) {
+                                const float want = 255.0f * expected(quality, SCENE[i] / 255.0f, light * LIGHT[i], a[i]);
+                                int& maxError = (light > 0.0f) ? maxErrorLit : maxErrorDark;
+                                maxError = std::max(maxError, std::abs(static_cast<int>(c[i]) - static_cast<int>(std::lround(want))));
                             }
+                            levelOk = (c[3] == SCENE_ALPHA) && levelOk;
                         }
                     }
                     SDL_DestroySurface(pPixels);
                 }
             }
+            // the light map is smaller than the scene, so the peak of a light is a bit flatter
+            levelOk = levelOk && (maxErrorDark <= 1) && (maxErrorLit <= 8);
+            SDL_Log("%s: light level %d %s, largest error %d without light, %d inside the light", driver, static_cast<int>(quality),
+                    levelOk ? "ok" : "FAILED", maxErrorDark, maxErrorLit);
+            ok = levelOk && ok;
+            SDL_SetRenderTarget(renderer, nullptr);
+            SDL_DestroyTexture(pScene);
         }
-        SDL_SetRenderTarget(renderer, nullptr);
-        SDL_DestroyTexture(pScene);
-        SDL_DestroyTexture(pOutput);
-        SDL_Log("%s: scene_light %s, largest error %d of 255", driver, ok ? "ok" : "FAILED", maxError);
         return ok;
     }
 
-    void bench(SDL_Renderer* renderer, const char* driver, SDL_Texture* pWhite) {
+    void bench(SDL_Renderer* renderer, const char* driver) {
         constexpr int W = 3840;
         constexpr int H = 2160;
         constexpr int FRAMES = 200;
-        SDL_Texture* pScene = createTarget(renderer, W, H);
-        SDL_Texture* pOutput = createTarget(renderer, W, H);
-        const SDL_FColor ambient = { 0.5f, 0.6f, 0.8f, 1.0f };
-        const SDL_Rect onePixel = { 0, 0, 1, 1 };
-        SDL_SetRenderTarget(renderer, pOutput);
         // first, while the graphics card still sleeps: this is what the game meets at its start
         {
             LightPass lightPass;
@@ -120,28 +120,35 @@ namespace {
             SDL_Log("%s: 4K, automatic level: %d, found in %.0f ms", driver, static_cast<int>(lightPass.getQuality()),
                     static_cast<double>(SDL_GetTicksNS() - start) / 1e6);
         }
-        for(const LightQuality quality : { LightQuality::High, LightQuality::Medium, LightQuality::Low }) {
-            LightPass lightPass;
-            Uint64 start = 0;
-            for(int i = -FRAMES; i < FRAMES; i++) {     // the first half only warms up
-                if(i == 0) {
-                    SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));      // waits for the GPU
-                    start = SDL_GetTicksNS();
+        const SDL_Rect onePixel = { 0, 0, 1, 1 };
+        for(const int scenario : { 0, 1, 2 }) {
+            const bool night = (scenario == 2);
+            const int numLights = (scenario == 1) ? 20 : 3;     // a big battle or a normal moment
+            const SDL_FColor ambient = night ? SDL_FColor{ 0.5f, 0.6f, 0.8f, 1.0f } : SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+            for(const LightQuality quality : { LightQuality::High, LightQuality::Medium, LightQuality::Low }) {
+                SDL_Texture* pScene = createTarget(renderer, W, H);
+                LightPass lightPass;
+                Uint64 start = 0;
+                for(int i = -FRAMES; i < FRAMES; i++) {     // the first half only warms up
+                    if(i == 0) {
+                        SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));      // waits for the GPU
+                        start = SDL_GetTicksNS();
+                    }
+                    SDL_SetRenderTarget(renderer, pScene);
+                    lightPass.prepare(renderer, W, H, quality);
+                    for(int light = 0; light < numLights; light++) {
+                        lightPass.addLight(200.0f + 180.0f * light, 300.0f + 400.0f * (light % 5), 300.0f, 0.5f, 0.3f, 0.2f);
+                    }
+                    lightPass.render(pScene, ambient);
+                    SDL_FlushRenderer(renderer);
                 }
-                lightPass.prepare(renderer, W, H, quality);
-                for(int light = 0; light < 20; light++) {
-                    drawLight(lightPass, pWhite, 600.0f, 600.0f, 1.0f);
-                }
-                lightPass.apply(pScene, pOutput, ambient);
-                SDL_FlushRenderer(renderer);
+                SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));
+                SDL_Log("%s: 4K, %d lights, %s, level %d: %.3f ms per frame", driver, numLights, night ? "night" : "day", static_cast<int>(quality),
+                        static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / FRAMES);
+                SDL_SetRenderTarget(renderer, nullptr);
+                SDL_DestroyTexture(pScene);
             }
-            SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));
-            SDL_Log("%s: 4K, 20 lights, level %d: %.3f ms per frame", driver, static_cast<int>(quality),
-                    static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / FRAMES);
         }
-        SDL_SetRenderTarget(renderer, nullptr);
-        SDL_DestroyTexture(pScene);
-        SDL_DestroyTexture(pOutput);
     }
 
     bool testDriver(const char* driver, bool withBench) {
@@ -158,15 +165,9 @@ namespace {
         if(!ok) {
             SDL_Log("%s: SDL uses '%s' instead", driver, used);
         }
-        SDL_Texture* pWhite = createTarget(renderer, 4, 4);
-        SDL_SetRenderTarget(renderer, pWhite);
-        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-        SDL_RenderClear(renderer);
-        SDL_SetRenderTarget(renderer, nullptr);
-
-        ok = testLightPass(renderer, driver, pWhite) && ok;
+        ok = testLightPass(renderer, driver) && ok;
         if(withBench && ok) {
-            bench(renderer, driver, pWhite);
+            bench(renderer, driver);
         }
         SDL_DestroyRenderer(renderer);      // frees the textures too
         SDL_DestroyWindow(window);
