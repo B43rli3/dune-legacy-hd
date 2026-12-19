@@ -18,11 +18,10 @@
 #include <misc/SDL3Compat.h>
 #include <structures/StructureBase.h>
 
-#include <HDUI.h>
-
 #include <globals.h>
 
 #include <House.h>
+#include <HDUI.h>
 #include <Game.h>
 #include <Map.h>
 #include <ScreenBorder.h>

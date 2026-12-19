@@ -550,16 +550,16 @@ void UnitBase::drawHDSelectionRing() const {
         return;
     }
     const SDL_Rect box = getSelectionRect(pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel0 + std::min(currentZoomlevel, 2)));
-    // ring on the ground: flattened like the 62 degree camera, a little below the middle of the body
-    const float rx = box.w * 0.46f;
-    const float ry = rx * 0.62f;
+    // ring on the ground: wider than the hull all around, flattened like the 62 degree camera
+    const float rx = box.w * 0.62f;
+    const float ry = rx * 0.66f;
     const float cx = box.x + box.w / 2.0f;
-    const float cy = box.y + box.h / 2.0f + ry * 0.25f;
+    const float cy = box.y + box.h / 2.0f + ry * 0.15f;
     SDL_Color ringColor = SDL_Color{ 120, 190, 255, 255 };     // selected by another player
     if(isSelected()) {
         ringColor = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
     }
-    ringColor.a = 230;
+    ringColor.a = 255;
     HDUI::drawSelectionRing(cx, cy, rx, ry, ringColor);
 }
 

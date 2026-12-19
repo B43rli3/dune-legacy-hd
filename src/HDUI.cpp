@@ -312,32 +312,42 @@ float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color
     return w;
 }
 
+namespace {
+    /// one soft ring band: transparent - solid - transparent across the given thickness
+    void drawRingBand(float cx, float cy, float rx, float ry, float thickness, SDL_FColor solid) {
+        constexpr int SEGMENTS = 56;
+        const SDL_FColor clear = { solid.r, solid.g, solid.b, 0.0f };
+        const float half = thickness / 2.0f;
+        std::vector<SDL_Vertex> vertices;
+        std::vector<int> indices;
+        vertices.reserve(SEGMENTS * 4);
+        for(int i = 0; i < SEGMENTS; i++) {
+            const float a = 6.2831853f * static_cast<float>(i) / SEGMENTS;
+            const float c = std::cos(a);
+            const float s = std::sin(a);
+            const float yScale = ry / std::max(rx, 1.0f);
+            // outer edge (clear), solid band outside and inside, inner edge (clear): a solid core with soft edges
+            for(const auto& [offset, col] : { std::pair<float, SDL_FColor>{ half + 1.0f, clear }, { half * 0.5f, solid },
+                                              { -half * 0.5f, solid }, { -half - 1.0f, clear } }) {
+                vertices.push_back({ { cx + (rx + offset) * c, cy + (ry + offset * yScale) * s }, col, { 0.0f, 0.0f } });
+            }
+        }
+        for(int i = 0; i < SEGMENTS; i++) {
+            const int a = i * 4;
+            const int b = ((i + 1) % SEGMENTS) * 4;
+            for(int band = 0; band < 3; band++) {
+                indices.insert(indices.end(), { a + band, b + band, a + band + 1, a + band + 1, b + band, b + band + 1 });
+            }
+        }
+        SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(vertices.size()), indices.data(), static_cast<int>(indices.size()));
+    }
+}
+
 void HDUI::drawSelectionRing(float cx, float cy, float rx, float ry, SDL_Color color) {
-    constexpr int SEGMENTS = 48;
-    const float thickness = std::clamp(rx * 0.06f, 1.0f, 2.5f);
-    const SDL_FColor solid = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f };
-    const SDL_FColor clear = { solid.r, solid.g, solid.b, 0.0f };
-    // three rings of vertices: outer (transparent), middle (solid), inner (transparent) -> soft edges on both sides
-    std::vector<SDL_Vertex> vertices;
-    std::vector<int> indices;
-    vertices.reserve(SEGMENTS * 3);
-    for(int i = 0; i < SEGMENTS; i++) {
-        const float a = 6.2831853f * static_cast<float>(i) / SEGMENTS;
-        const float c = std::cos(a);
-        const float s = std::sin(a);
-        for(const float offset : { thickness, 0.0f, -thickness }) {
-            const SDL_FColor& col = (offset == 0.0f) ? solid : clear;
-            vertices.push_back({ { cx + (rx + offset) * c, cy + (ry + offset * ry / std::max(rx, 1.0f)) * s }, col, { 0.0f, 0.0f } });
-        }
-    }
-    for(int i = 0; i < SEGMENTS; i++) {
-        const int a = i * 3;
-        const int b = ((i + 1) % SEGMENTS) * 3;
-        for(int band = 0; band < 2; band++) {
-            indices.insert(indices.end(), { a + band, b + band, a + band + 1, a + band + 1, b + band, b + band + 1 });
-        }
-    }
-    SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(vertices.size()), indices.data(), static_cast<int>(indices.size()));
+    // a dark outline under a bright band: readable on light sand and on dark rock (QS)
+    const float thickness = std::clamp(rx * 0.09f, 1.8f, 4.0f);
+    drawRingBand(cx, cy, rx, ry, thickness + 2.5f, SDL_FColor{ 0.03f, 0.035f, 0.045f, 0.75f });
+    drawRingBand(cx, cy, rx, ry, thickness, SDL_FColor{ color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f });
 }
 
 void HDUI::drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color) {
