@@ -24,5 +24,7 @@ float4 main(PSInput input) : SV_Target0 {
     float4 scene = sceneTexture.Sample(sceneSampler, input.v_uv) * input.v_color;
     float3 light = lightTexture.Sample(lightSampler, input.v_uv).rgb * lightStrength;
     float3 base = scene.rgb * ambient;
-    return float4(base + (1.0 - base) * (1.0 - exp(-scene.rgb * light)), scene.a);
+    // a weak light brightens like a multiplication, a strong one approaches white without reaching it
+    float3 room = max(1.0 - base, 0.001);
+    return float4(base + room * (1.0 - exp(-scene.rgb * light / room)), scene.a);
 }

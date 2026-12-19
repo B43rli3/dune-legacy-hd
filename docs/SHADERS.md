@@ -22,6 +22,14 @@ The compiled shaders are committed as headers in `src/shaders/`. Building the ga
 | 1 Low | lights are multiplied straight onto the scene, no shader, works with every renderer except software | only the lit pixels; bright places can clip |
 | 0 Off | caller draws its lights in the classic way | |
 
+In the game `ParticleSystem::draw()` hands the light of explosions, rockets and muzzle flashes to the light pass, after
+the smoke and before sparks and fire, aircraft, fog and user interface. `LightPass::render()` may exchange the global
+`screenTexture`: do not keep the pointer across `drawScreen()`.
+
+`Light Quality = auto | off | low | medium | high` in `[Video]` of `Dune Legacy.ini`. For auto, medium and high the game asks
+SDL for the "gpu" renderer on Windows and macOS (Direct3D 11 or Metal renderer if that fails); on Linux it keeps SDL's
+choice, so the level is Low there unless `SDL_RENDER_DRIVER=gpu` is set. Changes need a restart.
+
 Automatic detection measures the full-screen pass once at the real resolution: below 1.5 ms High, below 3 ms Medium,
 otherwise Low.
 

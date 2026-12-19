@@ -22,6 +22,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
 #include <vector>
 
 /// how much graphics power the light may use; the values are written to the config file
@@ -55,6 +56,9 @@ public:
     */
     bool prepare(SDL_Renderer* renderer, int sceneWidth, int sceneHeight, LightQuality wanted);
     void destroy();
+
+    /// "off", "low", "medium" or "high"; everything else is Auto
+    static LightQuality qualityFromName(const std::string& name);
 
     bool isActive() const { return quality > LightQuality::Off; }
 

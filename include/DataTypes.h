@@ -186,6 +186,7 @@ public:
         bool        hdUnits;            ///< use HD unit sprites from data/hd/units where available
         bool        hdTerrain = true;   ///< use HD terrain from data/hd/terrain where available
         bool        hdEffects = true;   ///< particles, light and smoke on explosions and rockets
+        int         lightQuality = -1;  ///< light of explosions and shots, see LightQuality in LightPass.h; -1 = automatic
     } video;
 
     class AudioClass {

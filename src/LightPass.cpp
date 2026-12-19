@@ -47,6 +47,18 @@ namespace {
     }
 }
 
+LightQuality LightPass::qualityFromName(const std::string& name) {
+    static constexpr struct { const char* name; LightQuality quality; } names[] = {
+        { "off", LightQuality::Off }, { "low", LightQuality::Low }, { "medium", LightQuality::Medium }, { "high", LightQuality::High }
+    };
+    for(const auto& entry : names) {
+        if(SDL_strcasecmp(name.c_str(), entry.name) == 0) {
+            return entry.quality;
+        }
+    }
+    return LightQuality::Auto;
+}
+
 bool LightPass::prepare(SDL_Renderer* newRenderer, int sceneWidth, int sceneHeight, LightQuality wanted) {
     vertices.clear();
     if((renderer == newRenderer) && (width == sceneWidth) && (height == sceneHeight) && (wantedQuality == wanted)) {

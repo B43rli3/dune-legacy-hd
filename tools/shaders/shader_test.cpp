@@ -35,7 +35,7 @@ namespace {
         if(quality == LightQuality::Low) {
             return std::min(1.0f, base * (1.0f + std::min(1.0f, light * 2.0f)));
         }
-        return base + (1.0f - base) * (1.0f - std::exp(-scene * light * 2.0f));
+        return base + (1.0f - base) * (1.0f - std::exp(-scene * light * 2.0f / (1.0f - base)));
     }
 
     SDL_Texture* createTarget(SDL_Renderer* renderer, int w, int h) {
