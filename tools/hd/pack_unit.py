@@ -22,7 +22,7 @@ Example (refinery, second frame only while a harvester is in the dock):
       --layer base=Refinery --frames 2 --classic-frames 0,0,0,0,0,0,1,1 --out data/hd/units
 """
 import argparse, math, os
-from PIL import Image
+from PIL import Image, ImageChops
 
 ap = argparse.ArgumentParser()
 ap.add_argument("sheets")
@@ -44,6 +44,13 @@ if a.frames < 1:
     ap.error("--frames must be at least 1")
 if a.classic_frames and not all(v.isdigit() and int(v) < a.frames for v in a.classic_frames.split(",")):
     ap.error("--classic-frames must be a list of frame numbers below --frames")
+
+def kept_lines(path):
+    # values measured by hand for this game, the sheets do not contain them
+    if not os.path.exists(path):
+        return ""
+    with open(path) as f:
+        return "".join(line.strip() + "\n" for line in f if line.startswith("Muzzle"))
 
 def to_grid(strip, frame, dirs, cols):
     # cell = animation frame * dirs + direction, as HDSprite::draw expects
@@ -97,8 +104,12 @@ for spec in a.layer:
     if os.path.exists(gpath):
         glow = Image.open(gpath).convert("RGBA")
         # drawn with additive blending: black adds nothing, so a black sheet can be left out
+        # the renderer writes 1 instead of 0 here and there, so up to 2 counts as black
         black = Image.new("RGBA", glow.size, (0, 0, 0, 255))
-        has_glow = max(hi for _, hi in Image.alpha_composite(black, glow).getextrema()[:3]) > 0
+        channels = Image.alpha_composite(black, glow).split()[:3]
+        lit = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2]).point(lambda v: 255 if v > 2 else 0)
+        has_glow = lit.getbbox() is not None
+        glow = Image.composite(glow, Image.new("RGBA", glow.size, (0, 0, 0, 0)), lit)
     if has_glow:
         to_grid(glow, frame, dirs, cols).save(epath, optimize=True)
     elif os.path.exists(epath):
@@ -112,6 +123,7 @@ for spec in a.layer:
         Image.alpha_composite(flat, grid).convert("RGB").save(os.path.join(dst, "normal.png"), optimize=True)
     elif os.path.exists(os.path.join(dst, "normal.png")):
         os.remove(os.path.join(dst, "normal.png"))
+    muzzle = kept_lines(os.path.join(dst, "sprite.ini"))
     with open(os.path.join(dst, "sprite.ini"), "w", newline="\n") as f:
         f.write("[Sprite]\n"
                 f"Directions={dirs}\n"
@@ -125,5 +137,6 @@ for spec in a.layer:
                 + ("Mask=mask.png\n" if has_mask else "")
                 + ("Accent=accent.png\n" if has_accent else "")
                 + ("Emissive=emissive.png\n" if has_glow else "")
-                + ("Normal=normal.png\n" if has_normal else ""))
+                + ("Normal=normal.png\n" if has_normal else "")
+                + muzzle)
     print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}, emissive={has_glow}, normal={has_normal}")

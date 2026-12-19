@@ -162,6 +162,7 @@ private:
     size_t                  maxAlive = 0;
     Uint32                  framesDrawn = 0;
     double                  drawMs = 0.0;
+    double                  lightMs = 0.0;
 };
 
 #endif // PARTICLESYSTEM_H
