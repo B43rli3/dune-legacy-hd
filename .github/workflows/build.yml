@@ -1,13 +1,9 @@
 name: Build Dune Legacy
 
-# Saves GitHub Actions minutes on the private repo (macOS runners count 10x, Windows 2x):
-# pull requests (also stacked ones) build only on Linux, without packages; Windows and macOS
-# run for release branches or by hand (Actions > Build Dune Legacy > Run workflow, choose the
-# platform). Mac builds are tested locally.
+# Manual only (Christian, 2026-12-19): building and testing happen locally (Mac, Linux, Windows PC),
+# GitHub Actions minutes are not used automatically. Start by hand under
+# Actions > Build Dune Legacy > Run workflow and choose the platform.
 on:
-  push:
-    branches: [ release-* ]
-  pull_request:
   workflow_dispatch:
     inputs:
       platform:
@@ -16,14 +12,14 @@ on:
         options: [ all, linux, windows, macos ]
         default: all
 
-# a newer push to the same branch/PR cancels the running build
+# a newer manual run on the same branch cancels the running one
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-windows:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","windows"]'), inputs.platform))
+    if: contains(fromJSON('["all","windows"]'), inputs.platform)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +51,7 @@ jobs:
           path: build/*.zip
 
   build-macos:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","macos"]'), inputs.platform))
+    if: contains(fromJSON('["all","macos"]'), inputs.platform)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +81,7 @@ jobs:
           path: build/*.dmg
 
   build-linux:
-    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","linux"]'), inputs.platform)
+    if: contains(fromJSON('["all","linux"]'), inputs.platform)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
