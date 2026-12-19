@@ -17,7 +17,10 @@
 #include <Tile.h>
 #include <misc/draw_util.h>
 
+#include <misc/draw_util.h>
+
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace {
@@ -43,10 +46,154 @@ namespace {
     }
 }
 
-SoftFog::~SoftFog() {
-    if(pTexture != nullptr) {
-        SDL_DestroyTexture(pTexture);
+namespace {
+    /// tileable value noise: lattice of period x period random values, smooth interpolation
+    float valueNoise(float x, float y, int period, uint32_t seed) {
+        const auto hash = [&](int ix, int iy) {
+            ix = ((ix % period) + period) % period;
+            iy = ((iy % period) + period) % period;
+            uint32_t h = static_cast<uint32_t>(ix) * 374761393u + static_cast<uint32_t>(iy) * 668265263u + seed * 2246822519u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
+        };
+        const int ix = static_cast<int>(std::floor(x));
+        const int iy = static_cast<int>(std::floor(y));
+        const float fx = x - ix;
+        const float fy = y - iy;
+        const float sx = fx * fx * (3.0f - 2.0f * fx);
+        const float sy = fy * fy * (3.0f - 2.0f * fy);
+        const float a = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * sx;
+        const float b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * sx;
+        return a + (b - a) * sy;
     }
+}
+
+SoftFog::~SoftFog() {
+    for(SDL_Texture* pTex : { pTexture, pCloudTexture, pLayerTexture }) {
+        if(pTex != nullptr) {
+            SDL_DestroyTexture(pTex);
+        }
+    }
+}
+
+bool SoftFog::createCloudTexture() {
+    // fractal noise (5 octaves), billowy, in dusty brown-grey: like a sand storm seen from above
+    std::vector<Uint32> pixels(static_cast<size_t>(CLOUD_SIZE * CLOUD_SIZE));
+    const auto fbm = [](float u, float v, int basePeriod, uint32_t seed) {     // u, v in 0..1, tileable
+        float sum = 0.0f;
+        float amp = 0.5f;
+        int period = basePeriod;
+        for(int octave = 0; octave < 5; octave++) {
+            // shift every octave by a fraction of a lattice cell, so the lattices do not line up (no grid look)
+            const float shift = 0.37f * static_cast<float>(octave + 1);
+            const float n = valueNoise(u * period + shift, v * period + shift * 1.7f, period, seed + octave);
+            sum += amp * (1.0f - std::fabs(2.0f * n - 1.0f));     // billows
+            amp *= 0.5f;
+            period *= 2;
+        }
+        return sum;
+    };
+    for(int y = 0; y < CLOUD_SIZE; y++) {
+        for(int x = 0; x < CLOUD_SIZE; x++) {
+            const float u = static_cast<float>(x) / CLOUD_SIZE;
+            const float v = static_cast<float>(y) / CLOUD_SIZE;
+            // domain warp: swirls instead of blobs on a grid (the warp is tileable too)
+            const float wu = u + 0.12f * (fbm(u, v, 3, 101) - 0.5f);
+            const float wv = v + 0.12f * (fbm(u, v, 3, 202) - 0.5f);
+            const float c = std::clamp((fbm(wu - std::floor(wu), wv - std::floor(wv), 4, 17) - 0.30f) * 1.5f, 0.0f, 1.0f);
+            const float r = 38.0f + 92.0f * c;
+            const float g = 33.0f + 76.0f * c;
+            const float b = 29.0f + 56.0f * c;
+            pixels[y * CLOUD_SIZE + x] = 0xFF000000u | (static_cast<Uint32>(r) << 16) | (static_cast<Uint32>(g) << 8) | static_cast<Uint32>(b);
+        }
+    }
+    pCloudTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, CLOUD_SIZE, CLOUD_SIZE);
+    if((pCloudTexture == nullptr) || !SDL_UpdateTexture(pCloudTexture, nullptr, pixels.data(), CLOUD_SIZE * 4)) {
+        return false;
+    }
+    SDL_SetTextureScaleMode(pCloudTexture, SDL_SCALEMODE_LINEAR);
+    return true;
+}
+
+bool SoftFog::drawHaze(const SDL_Rect& dest) {
+    if(hazeFailed) {
+        return false;
+    }
+    if((pCloudTexture == nullptr) && !createCloudTexture()) {
+        SDL_Log("Warning: soft fog haze is off, the cloud texture cannot be created: %s", SDL_GetError());
+        hazeFailed = true;
+        return false;
+    }
+
+    // the offscreen layer has the size of the screen texture, drawn with the same logical coordinates
+    const float s = screenTextureScale;
+    const int screenW = settings.video.width;
+    const int screenH = settings.video.height;
+    const int w = static_cast<int>(std::lround(screenW * s));
+    const int h = static_cast<int>(std::lround(screenH * s));
+    if((pLayerTexture == nullptr) || (w != layerW) || (h != layerH)) {
+        if(pLayerTexture != nullptr) {
+            SDL_DestroyTexture(pLayerTexture);
+        }
+        pLayerTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        if(pLayerTexture == nullptr) {
+            SDL_Log("Warning: soft fog haze is off, the layer texture cannot be created: %s", SDL_GetError());
+            hazeFailed = true;
+            return false;
+        }
+        layerW = w;
+        layerH = h;
+    }
+
+    // mask: color = darkening factor (multiplied), alpha = coverage (multiplied); the layer keeps the haze where covered
+    const SDL_BlendMode maskMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_COLOR, SDL_BLENDOPERATION_ADD,
+                                                              SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    // onto the screen: normal blending of the colors, but the screen's alpha stays (the HD terrain uses it)
+    const SDL_BlendMode overMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+                                                              SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    if(!SDL_SetTextureBlendMode(pTexture, maskMode) || !SDL_SetTextureBlendMode(pLayerTexture, overMode)) {
+        SDL_Log("Warning: soft fog haze is off, the renderer has no custom blend modes: %s", SDL_GetError());
+        SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_BLEND);
+        hazeFailed = true;
+        return false;
+    }
+
+    SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, pLayerTexture);
+    SDL_SetRenderScale(renderer, s, s);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+
+    // two cloud layers that stick to the map and drift slowly in different directions
+    const float tile = static_cast<float>(world2zoomedWorld(TILESIZE));
+    const float seconds = static_cast<float>(SDL_GetTicks() % 3600000u) / 1000.0f;
+    const float worldX = static_cast<float>(screenborder->getLeft()) / TILESIZE * tile;     // map position in zoomed pixels
+    const float worldY = static_cast<float>(screenborder->getTop()) / TILESIZE * tile;
+    struct CloudLayer { float tiles; float driftX; float driftY; Uint8 alpha; SDL_BlendMode mode; };
+    const CloudLayer layers[] = {
+        { 7.0f,  0.10f,  0.04f, 255, SDL_BLENDMODE_NONE },
+        { 4.3f, -0.07f,  0.09f, 120, SDL_BLENDMODE_BLEND },
+    };
+    for(const CloudLayer& layer : layers) {
+        const float period = layer.tiles * tile;
+        const float offX = std::fmod(worldX + layer.driftX * tile * seconds, period);
+        const float offY = std::fmod(worldY + layer.driftY * tile * seconds, period);
+        SDL_SetTextureBlendMode(pCloudTexture, layer.mode);
+        SDL_SetTextureAlphaMod(pCloudTexture, layer.alpha);
+        for(float y = dest.y - offY - period; y < dest.y + dest.h; y += period) {
+            for(float x = dest.x - offX - period; x < dest.x + dest.w; x += period) {
+                const SDL_FRect cell = { x, y, period + 0.5f, period + 0.5f };   // overlap a little against seams
+                SDL_RenderTexture(renderer, pCloudTexture, nullptr, &cell);
+            }
+        }
+    }
+
+    sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
+
+    setRenderTarget(pOldTarget);
+    const SDL_FRect full = { 0.0f, 0.0f, static_cast<float>(screenW), static_cast<float>(screenH) };
+    SDL_RenderTexture(renderer, pLayerTexture, nullptr, &full);
+    return true;
 }
 
 void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
@@ -149,7 +296,9 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
         for(int x = 0; x < w; x++) {
             const float a = std::max(shroud[y*w + x], fog[y*w + x] * (FOG_ALPHA / 255.0f));
             const Uint32 alpha = static_cast<Uint32>(std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f));
-            row[x] = alpha << 24;   // black with alpha (ARGB8888)
+            // color: how bright the haze stays (unexplored darker than fogged); unused by the black fallback
+            const Uint32 shade = static_cast<Uint32>(std::lround(255.0f - (255.0f - SHROUD_SHADE) * std::clamp(shroud[y*w + x], 0.0f, 1.0f)));
+            row[x] = (alpha << 24) | (shade << 16) | (shade << 8) | shade;
         }
     }
     SDL_UnlockTexture(pTexture);
@@ -157,5 +306,9 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     const int zoomedTileSize = world2zoomedWorld(TILESIZE);
     SDL_Rect dest = { screenborder->world2screenX(tx1*TILESIZE), screenborder->world2screenY(ty1*TILESIZE),
                       tilesX*zoomedTileSize, tilesY*zoomedTileSize };
-    sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
+    if(!drawHaze(dest)) {
+        // black fog: the mask color must not show
+        SDL_SetTextureColorMod(pTexture, 0, 0, 0);
+        sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
+    }
 }
