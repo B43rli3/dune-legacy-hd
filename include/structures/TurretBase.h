@@ -22,6 +22,8 @@
 
 #include <FileClasses/SFXManager.h>
 
+class Bullet;
+
 class TurretBase : public StructureBase
 {
 public:
@@ -63,6 +65,8 @@ public:
     void turnRight();
     virtual void attack();
 
+    void blitToScreen() override;
+
     inline int getTurretAngle() const { return lround(angle); }
 
 protected:
@@ -72,6 +76,9 @@ protected:
     */
     void updateStructureSpecificStuff() override;
 
+    /// starts the muzzle flash of a shot (HD effects): only drawn, not saved
+    void showShot(Bullet* pBullet);
+
     // constant for all turrets of the same type
     int bulletType;             ///< The type of bullet used
     Sound_enum attackSound;     ///< The id of the sound to play when attack
@@ -79,6 +86,15 @@ protected:
     // turret state
     Sint32  findTargetTimer;    ///< Timer used for finding a new target
     Sint32  weaponTimer;        ///< Time until we can shot again
+
+private:
+    /// end of the barrel relative to the center in world coordinates, for the direction that is drawn
+    SDL_FPoint getMuzzleOffset() const;
+
+    // last shot, for drawing only
+    bool    shotFired = false;
+    Uint32  shotCycle = 0;
+    int     shotBulletID = 0;
 };
 
 #endif //TURRETBASE_H

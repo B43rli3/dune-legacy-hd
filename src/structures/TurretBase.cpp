@@ -27,6 +27,8 @@
 
 #include <players/HumanPlayer.h>
 
+#include <cmath>
+
 namespace {
 const FixPoint kRocketTurretFireTolerance = 15.0_fix / 45.0_fix; // ~15 degrees in turret-angle units
 const FixPoint kHalfCircle = 4_fix;  // 8 directions => half-circle is 4 units
@@ -232,6 +234,35 @@ void TurretBase::turnRight() {
     curAnimFrame = firstAnimFrame = lastAnimFrame = ((10-drawnAngle) % 8) + 2;
 }
 
+SDL_FPoint TurretBase::getMuzzleOffset() const {
+    constexpr float BARREL_LENGTH = 0.42f * TILESIZE;       // the classic barrels end just inside the tile
+    const float direction = static_cast<float>(drawnAngle) * 6.2831853f / NUM_ANGLES;
+    return { BARREL_LENGTH * std::cos(direction), -BARREL_LENGTH * std::sin(direction) };
+}
+
+void TurretBase::showShot(Bullet* pBullet) {
+    shotFired = true;
+    shotCycle = currentGame->getGameCycleCount();
+    shotBulletID = pBullet->getBulletID();
+    if(ParticleSystem::isEnabled()) {
+        const SDL_FPoint muzzle = getMuzzleOffset();
+        const Coord center = getCenterPoint();
+        pBullet->setMuzzleOffset(muzzle.x, muzzle.y);
+        currentGame->getParticleSystem().addMuzzleSmoke(shotBulletID, center.x + muzzle.x, center.y + muzzle.y, shotCycle);
+    }
+}
+
+void TurretBase::blitToScreen() {
+    StructureBase::blitToScreen();
+    if(shotFired && !fogged) {
+        const SDL_FPoint muzzle = getMuzzleOffset();
+        const Coord center = getCenterPoint();
+        currentGame->getParticleSystem().showMuzzleFlash(shotBulletID, center.x + muzzle.x, center.y + muzzle.y,
+                                                         static_cast<float>(drawnAngle) * 6.2831853f / NUM_ANGLES, shotCycle,
+                                                         currentGame->getGameCycleCount());
+    }
+}
+
 void TurretBase::attack() {
     if((weaponTimer == 0) && (target.getObjPointer() != nullptr)) {
         Coord centerPoint = getCenterPoint();
@@ -242,6 +273,7 @@ void TurretBase::attack() {
                                                currentGame->objectData.data[itemID][originalHouseID].weapondamage,
                                                pObject->isAFlyingUnit(),
                                                pObject) );
+        showShot(bulletList.back());
 
         currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
         soundPlayer->playSoundAt(attackSound, location);
