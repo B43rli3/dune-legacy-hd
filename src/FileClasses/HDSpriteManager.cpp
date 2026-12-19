@@ -55,6 +55,7 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
         info.anchorY    = ini.getFloatValue("Sprite", "AnchorY", info.anchorY);
         info.worldScale = ini.getFloatValue("Sprite", "WorldScale", info.worldScale);
         info.mask       = ini.getStringValue("Sprite", "Mask", "");
+        info.accent     = ini.getStringValue("Sprite", "Accent", "");
 
         HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
         HDImage mask;
@@ -62,7 +63,12 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
             mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
         }
 
-        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale));
+        HDImage accent;
+        if(!info.accent.empty()) {
+            accent = HDSpriteUtil::decodePNG(readWholeFile(dir + info.accent));
+        }
+
+        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale), accent);
         SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {
