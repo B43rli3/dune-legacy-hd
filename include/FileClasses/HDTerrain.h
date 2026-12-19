@@ -31,7 +31,7 @@ class Tile;
     - <Type>/color.png: seamless texture, Tiles x Tiles map tiles of TileSize px; tile (x mod Tiles, y mod Tiles) is drawn
     - <Type>/masks.png: 4x4 atlas of soft transition masks, cell = neighbor bits (up 1, right 2, down 4, left 8;
       bit set = that neighbor is of the same kind, so no edge there)
-    - <Type>/corners.png: 2x2 atlas (0 top left, 1 top right, 2 bottom right, 3 bottom left); multiplied into the mask
+    - <Type>/corners.png: 2x2 atlas in index order (top row: 0 top left, 1 top right; bottom row: 2 bottom right, 3 bottom left); multiplied into the mask
       where both sides of a corner are the same kind but the diagonal neighbor is not (inner corners)
     - <Type>/shade.png (optional, only used together with corners.png): 4x4 atlas like masks.png, drop shadow
       darkening what lies below

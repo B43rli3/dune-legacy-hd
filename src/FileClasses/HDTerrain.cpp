@@ -362,7 +362,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
             layer.hasCorners && down && left && !sameFor(neighbor(-1, 1), l),
         };
         auto multiplyCorners = [&]() {
-            static const int cellX[4] = { 0, 1, 1, 0 };
+            static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
             static const int cellY[4] = { 0, 0, 1, 1 };
             for(int c = 0; c < 4; c++) {
                 if(cornerNeeded[c]) {
@@ -377,7 +377,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
             SDL_RenderCopy(renderer, layer.shadeTex[lod].get(), &maskSrc, &dest);
             multiplyCorners();
             if(layer.hasCornerShade) {
-                static const int cellX[4] = { 0, 1, 1, 0 };
+                static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
                 static const int cellY[4] = { 0, 0, 1, 1 };
                 for(int c = 0; c < 4; c++) {
                     if(cornerNeeded[c]) {
