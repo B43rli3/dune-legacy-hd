@@ -38,10 +38,11 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
+| Sandworm | `Sandworm` | only the mouth while it eats, see below |
 | Structures except walls and turrets | their ObjPic | e.g. `ConstructionYard`, see below |
 
 Units with a turret switch to HD only when hull **and** turret packs exist, so a classic
-pixel-art turret never sits on an HD hull. Units not listed (infantry, aircraft, sandworm)
+pixel-art turret never sits on an HD hull. Units not listed
 still draw classic graphics.
 
 ## From the design pipeline
@@ -94,7 +95,7 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   the daylight stays baked into `color.png`. It works for units too: the directions are those of the map, not of the unit.
 
 Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
-`tests/maps/hd_buildings_test.ini` shows every building with an HD pack in four house colors.
+`tests/maps/hd_buildings_test.ini` and `hd_buildings2_test.ini` show every building with an HD pack in four house colors.
 `tests/maps/hd_refinery_test.ini` shows a harvester docking at a refinery.
 
 ## How it is drawn
@@ -159,3 +160,16 @@ animation of 0.22 seconds; the wheel zooms at the mouse position. There are stil
 classic sprites only exist for those. During the animation `Game::drawWorldZooming()` draws the world at the level that
 shows more and enlarges the part in view. Mouse input uses the new level at once, and nothing of this is saved or part
 of the game state.
+
+## Spice blooms
+
+Blooms need no pack: `HDTerrain` draws HD sand and puts a computed mound on it, which swells and sinks a little. As in
+the classic graphics the special bloom differs only a little in its shape, so it does not give away what it is. When a
+bloom bursts, its animation is followed by spice dust over the new field. Test map: `tests/maps/hd_bloom_test.ini`.
+
+## Sandworm
+
+`Sandworm` (Directions=1, any number of Frames) shows the mouth while the worm eats; without the pack the classic
+picture is drawn. The frames are spread over 90 game cycles, the length of the classic animation. The victim disappears
+after the first 10 cycles, so the mouth should close there for the first time, and the last frame should be almost empty.
+While the worm moves, the classic shimmer stays and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.

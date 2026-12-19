@@ -198,6 +198,26 @@ void ParticleSystem::addVehicleDust(Uint32 seed, float x, float y, float dx, flo
     addPuff(x, y, 13.0f * scale, random(34.0f, 50.0f) * scale, color, 0.6f, 0.10f, cycle, static_cast<Uint32>(random(55.0f, 90.0f)));
 }
 
+void ParticleSystem::addWormSand(float x, float y, float radius, float scale, int count, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+
+    for(int i = 0; i < count; i++) {
+        // lighter and darker than the ground, sand in its own color cannot be seen on sand
+        const SDL_Color color = (i % 3 == 2) ? SDL_Color{ 150, 108, 66, 255 } : SDL_Color{ 244, 222, 180, 255 };
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = radius + random(0.0f, 18.0f);
+        addPuff(x + distance * std::cos(direction), y + distance * std::sin(direction), 8.0f * scale, random(22.0f, 36.0f) * scale,
+                color, 0.6f, 0.15f, cycle, static_cast<Uint32>(random(35.0f, 70.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(0.5f, 1.4f) * scale;
+        p.vx = v * std::cos(direction);
+        p.vy = v * std::sin(direction);
+        p.drag = 0.05f;
+    }
+}
+
 void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cycle) {
     const int tileX = static_cast<int>(std::floor(x / TILESIZE));
     const int tileY = static_cast<int>(std::floor(y / TILESIZE));
@@ -365,6 +385,15 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
         case Explosion_SpiceBloom: {
             if(animated) {
                 addLight(x, y, 200.0f, 0.4f, cycle, 30);
+                // the spice is blown over the new field, which is there at once, and settles on it
+                constexpr int NUM_PUFFS = 44;
+                for(int i = 0; i < NUM_PUFFS; i++) {
+                    const float angle = (i + random(-0.4f, 0.4f)) * 6.2831853f / NUM_PUFFS;
+                    const float distance = random(40.0f, 290.0f);
+                    addPuff(x + std::cos(angle) * distance, y + std::sin(angle) * distance, 44.0f, random(110.0f, 170.0f),
+                            SDL_Color{ 246, 186, 130, 255 }, 0.6f, 0.06f, cycle + static_cast<Uint32>(distance * 0.07f + random(0.0f, 6.0f)),
+                            static_cast<Uint32>(random(110.0f, 190.0f)));
+                }
                 return;
             }
             addDust(x, y, 2.5f, 24, cycle);
