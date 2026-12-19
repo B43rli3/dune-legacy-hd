@@ -146,6 +146,11 @@ void Game::queuePathRequest(Uint32 objectId) {
 Game::~Game() {
     // Close performance log
     closePerformanceLog();
+
+    if(hdSwitchFadeTexture != nullptr) {
+        SDL_DestroyTexture(hdSwitchFadeTexture);
+        hdSwitchFadeTexture = nullptr;
+    }
     
     // Clean up cursor manager
     cursorManager.cleanup();
@@ -2257,6 +2262,79 @@ void Game::initializeGameLoop() {
     musicPlayer->changeMusic(MUSIC_PEACE);
 }
 
+namespace {
+    constexpr Uint32 HD_SWITCH_FADE_MS = 300;   ///< duration of the cross fade after the Classic/HD switch
+}
+
+void Game::toggleHDGraphics() {
+    // keep the last frame to fade it out over the new look
+    if(screenTexture != nullptr) {
+        int w = 0;
+        int h = 0;
+        SDL_QueryTexture(screenTexture, nullptr, nullptr, &w, &h);
+        int fadeW = 0;
+        int fadeH = 0;
+        if(hdSwitchFadeTexture != nullptr) {
+            SDL_QueryTexture(hdSwitchFadeTexture, nullptr, nullptr, &fadeW, &fadeH);
+        }
+        if((hdSwitchFadeTexture != nullptr) && ((fadeW != w) || (fadeH != h))) {
+            SDL_DestroyTexture(hdSwitchFadeTexture);
+            hdSwitchFadeTexture = nullptr;
+        }
+        if(hdSwitchFadeTexture == nullptr) {
+            hdSwitchFadeTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h);
+        }
+        if(hdSwitchFadeTexture != nullptr) {
+            SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
+            SDL_SetRenderTarget(renderer, hdSwitchFadeTexture);
+            SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+            // copy only the colors and keep the copy opaque: the HD terrain uses the alpha channel of the screen
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            const SDL_BlendMode colorOnly = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
+                                                                       SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+            SDL_SetTextureBlendMode(screenTexture, colorOnly);
+            SDL_RenderCopy(renderer, screenTexture, nullptr, nullptr);
+            SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
+            setRenderTarget(pOldTarget);
+            SDL_SetTextureBlendMode(hdSwitchFadeTexture, SDL_BLENDMODE_BLEND);
+            hdSwitchFadeStart = std::max<Uint32>(SDL_GetTicks(), 1);
+        }
+    }
+
+    settings.video.hdGraphics = !settings.video.hdGraphics;
+
+    INIFile myINIFile(getConfigFilepath());
+    myINIFile.setBoolValue("Video", "HD Graphics", settings.video.hdGraphics);
+    if(!myINIFile.saveChangesTo(getConfigFilepath())) {
+        SDL_Log("Warning: Could not save the Classic/HD choice to the config file");
+    }
+
+    pInterface->getChatManager().addInfoMessage(settings.video.hdGraphics ? _("HD graphics (F8: classic)")
+                                                                         : _("Classic graphics (F8: HD)"));
+}
+
+void Game::drawHDSwitchFade() {
+    if((hdSwitchFadeStart == 0) || (hdSwitchFadeTexture == nullptr)) {
+        return;
+    }
+
+    const Uint32 elapsed = SDL_GetTicks() - hdSwitchFadeStart;
+    if(elapsed >= HD_SWITCH_FADE_MS) {
+        hdSwitchFadeStart = 0;
+        return;
+    }
+
+    const Uint8 alpha = static_cast<Uint8>(255 - (255 * elapsed) / HD_SWITCH_FADE_MS);
+    SDL_SetTextureAlphaMod(hdSwitchFadeTexture, alpha);
+    float scaleX = 1.0f;
+    float scaleY = 1.0f;
+    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+    SDL_RenderCopy(renderer, hdSwitchFadeTexture, nullptr, nullptr);
+    SDL_RenderSetScale(renderer, scaleX, scaleY);
+}
+
 void Game::renderFrame() {
     const Uint64 renderStart = SDL_GetPerformanceCounter();
     
@@ -2281,6 +2359,7 @@ void Game::renderFrame() {
     }
 
     drawScreen();
+    drawHDSwitchFade();
 
     if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
         // automated visual test: read back what was just drawn, save it and end the game
@@ -3562,6 +3641,10 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             if(gameType != GameType::CustomMultiplayer || bReplay) {
                 skipToGameCycle = gameCycleCount + (120*1000)/GAMESPEED_DEFAULT;
             }
+        } break;
+
+        case SDLK_F8: {
+            toggleHDGraphics();
         } break;
 
         case SDLK_F10: {
