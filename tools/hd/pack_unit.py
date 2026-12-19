@@ -53,6 +53,8 @@ for spec in a.layer:
     if frame < 1 or color.height % a.frames or color.width % frame:
         raise SystemExit(f"{a.unit}_{layer}: {color.width}x{color.height} does not divide into {a.frames} rows of square frames")
     dirs = color.width // frame
+    if dirs not in (1, 8, 16, 32):
+        raise SystemExit(f"{a.unit}_{layer}: {dirs} directions, expected 1, 8, 16 or 32 (check --frames)")
     cols = math.ceil(math.sqrt(dirs * a.frames))
     dst = os.path.join(a.out, objpic)
     os.makedirs(dst, exist_ok=True)
@@ -88,6 +90,7 @@ for spec in a.layer:
                 f"Columns={cols}\n"
                 "AnchorX=0.5\nAnchorY=0.5\n"
                 f"WorldScale={(a.world_scale if a.world_scale else round(frame / 256 * a.tiles_per_256px, 4))}\n"
-                f"Mask={'mask.png' if has_mask else ''}\n"
-                f"Accent={'accent.png' if has_accent else ''}\n")
+                # no empty values: INIFile logs "Mask=" as a syntax error
+                + ("Mask=mask.png\n" if has_mask else "")
+                + ("Accent=accent.png\n" if has_accent else ""))
     print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}")
