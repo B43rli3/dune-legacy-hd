@@ -375,15 +375,18 @@ cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 ## Continuous Integration
 
-GitHub Actions automatically builds for all platforms on every commit:
+Builds and tests run locally (Mac, Linux, Windows PC). GitHub Actions does not run
+automatically on pushes or pull requests, so no Actions minutes are used.
 
-- **Windows** (x64) - MSVC + vcpkg
-- **macOS** (arm64) - Clang + vcpkg  
-- **Linux** (x64) - GCC + vcpkg
+To build on GitHub anyway, start the workflow by hand: Actions > Build Dune Legacy >
+Run workflow, and choose the platform (all, linux, windows, macos):
 
-See `.github/workflows/build.yml` for the configuration.
+- **Windows** (x64) - MSVC + vcpkg, ZIP installer
+- **macOS** (arm64) - Clang + vcpkg, DMG
+- **Linux** (x64) - GCC + system packages, DEB/RPM/TGZ
 
-Artifacts are uploaded for each successful build.
+See `.github/workflows/build.yml` for the configuration. Artifacts are kept for
+3 days (Linux) or 14 days (Windows, macOS).
 
 ---
 
