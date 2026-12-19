@@ -58,7 +58,7 @@ inline int getHeight(SDL_Surface *pSurface) {
     \return the width of pTexture
 */
 inline int getWidth(SDL_Texture *pTexture) {
-    int w;
+    int w = 0;
     sdl3::queryTexture(pTexture, nullptr, nullptr, &w, nullptr);
     return w;
 }
@@ -69,7 +69,7 @@ inline int getWidth(SDL_Texture *pTexture) {
     \return the height of pTexture
 */
 inline int getHeight(SDL_Texture *pTexture) {
-    int h;
+    int h = 0;
     sdl3::queryTexture(pTexture, nullptr, nullptr, nullptr, &h);
     return h;
 }
@@ -98,8 +98,8 @@ inline SDL_Rect calcSpriteSourceRect(SDL_Surface *pSurface, int col, int numCols
     \return the rectangle for drawing the specified sprite from pTexture when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcSpriteSourceRect(SDL_Texture *pTexture, int col, int numCols, int row = 0, int numRows = 1) {
-    int w;
-    int h;
+    int w = 0;
+    int h = 0;
     sdl3::queryTexture(pTexture, nullptr, nullptr, &w, &h);
     SDL_Rect rect = { col * (w/numCols), row * (h/numRows), w/numCols, h/numRows };
     return rect;

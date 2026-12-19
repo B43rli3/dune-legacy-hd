@@ -82,6 +82,10 @@ namespace sdl3 {
     /// SDL2's SDL_QueryTexture; returns 0 on success like SDL2
     inline int queryTexture(SDL_Texture* texture, Uint32* format, int* access, int* w, int* h) {
         if(texture == nullptr) {
+            if(format != nullptr) *format = 0;
+            if(access != nullptr) *access = 0;
+            if(w != nullptr) *w = 0;
+            if(h != nullptr) *h = 0;
             return -1;
         }
         if(format != nullptr) *format = static_cast<Uint32>(texture->format);
