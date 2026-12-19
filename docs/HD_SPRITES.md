@@ -94,7 +94,7 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   the daylight stays baked into `color.png`. It works for units too: the directions are those of the map, not of the unit.
 
 Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
-`tests/maps/hd_buildings_test.ini` shows every building with an HD pack in four house colors.
+`tests/maps/hd_buildings_test.ini` and `hd_buildings2_test.ini` show every building with an HD pack in four house colors.
 `tests/maps/hd_refinery_test.ini` shows a harvester docking at a refinery.
 
 ## How it is drawn
