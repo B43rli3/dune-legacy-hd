@@ -222,6 +222,22 @@ public:
     */
     bool scrollDown();
 
+    bool canScrollLeft() const { return topLeftCorner.x > 0; }
+    bool canScrollRight() const { return bottomRightCorner.x < mapSizeX*TILESIZE; }
+    bool canScrollUp() const { return topLeftCorner.y > 0; }
+    bool canScrollDown() const { return bottomRightCorner.y < mapSizeY*TILESIZE; }
+
+    /**
+        Moves the view by a fraction of a pixel or more. What is too small for a whole pixel on the screen is kept for
+        the next call. The view stops at the edges of the map.
+        \param dx   the distance in x direction in world coordinates
+        \param dy   the distance in y direction in world coordinates
+    */
+    void scrollBy(float dx, float dy);
+
+    /// the rectangle on the screen where the map is shown
+    const SDL_Rect& getGameBoardRect() const { return gameBoardRect; }
+
     /**
         This method converts from world to screen coordinates.
         \param x    the x position in world coordinates
@@ -372,6 +388,9 @@ private:
 
     Coord topLeftCornerOnScreen;    ///< the position of the top left corner in screen coordinates
     Coord bottomRightCornerOnScreen;///< the position of the bottom right corner in screen coordinates
+
+    float scrollRestX = 0.0f;       ///< movement of scrollBy() that was too small for a whole pixel
+    float scrollRestY = 0.0f;       ///< movement of scrollBy() that was too small for a whole pixel
 
     int numShakingCycles;           ///< the number of cycles the screen will shake
 };
