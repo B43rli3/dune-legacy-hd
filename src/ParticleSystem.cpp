@@ -409,9 +409,11 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
 float ParticleSystem::muzzleScale(int bulletID) {
     switch(bulletID) {
         case Bullet_ShellSmall:     return 0.55f;
-        case Bullet_ShellMedium:    return 1.0f;
+        case Bullet_ShellMedium:
+        case Bullet_ShellTurret:    return 1.0f;
         case Bullet_ShellLarge:     return 1.3f;
         case Bullet_Rocket:
+        case Bullet_TurretRocket:
         case Bullet_DRocket:        return 0.8f;
         case Bullet_SmallRocket:    return 0.5f;
         default:                    return 0.0f;    // e.g. the sonic wave: no fire
