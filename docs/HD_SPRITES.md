@@ -150,3 +150,12 @@ drawn: nothing is saved and the simulation never reads them. Switch off with `HD
 
 Visual tests: `--test-construction` (map `tests/maps/hd_construction_test.ini`) sets up all structures again and again, `--test-effects` shows all explosions and rockets, `--test-muzzle` with `tests/maps/hd_muzzle_test.ini`
 lets every unit with an HD weapon fire in 16 directions and holds the flashes for a second.
+
+## Camera
+
+Only in the HD look (F8): the view scrolls in every frame with a short ease in and out, as fast as the classic
+scrolling at normal game speed (`Game::updateCamera()`). F1 to F3 and the mouse wheel change the zoom level with an
+animation of 0.22 seconds; the wheel zooms at the mouse position. There are still three zoom levels, because the
+classic sprites only exist for those. During the animation `Game::drawWorldZooming()` draws the world at the level that
+shows more and enlarges the part in view. Mouse input uses the new level at once, and nothing of this is saved or part
+of the game state.

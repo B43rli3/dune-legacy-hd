@@ -250,6 +250,38 @@ public:
     /// draws the last classic/HD frame over the new one while the switch fades (0.3 s)
     void drawHDSwitchFade();
 
+    /// Copies the colors of the current screen into a texture of the same size, which is created when needed
+    void copyScreen(SDL_Texture*& texture);
+
+    /// The part of the world that is shown: its center in world coordinates and how much of the world one pixel covers
+    struct CameraView {
+        float x = 0.0f;
+        float y = 0.0f;
+        float worldPerPixel = 1.0f;
+    };
+
+    /// \return what the camera shows at this moment, between two zoom levels while the zoom animation runs
+    CameraView getCameraView() const;
+
+    /**
+        Changes the zoom level, in the HD look with a short animation. Mouse input uses the new level at once.
+        \param zoomlevel        the new zoom level (0 to 2)
+        \param pFixedScreenPos  this position on the screen keeps its place in the world, nullptr for the center
+    */
+    void setZoomLevel(int zoomlevel, const Coord* pFixedScreenPos = nullptr);
+
+    /// HD look only: one zoom level in or out at the mouse position
+    void zoomWithMouseWheel(bool in);
+
+    /// Once per frame: moves the camera in the HD look and ends the zoom animation
+    void updateCamera();
+
+    /// Draws the map with everything on it and the fog of war, but no user interface
+    void drawWorld();
+
+    /// Draws the world in the middle of the zoom animation
+    void drawWorldZooming();
+
     /**
         This method writes out an object to a stream.
         \param stream   the stream to write to
@@ -845,6 +877,15 @@ private:
 
     SDL_Texture* hdSwitchFadeTexture = nullptr; ///< last frame before the Classic/HD switch (F8), faded out over the new look
     Uint32  hdSwitchFadeStart = 0;              ///< SDL_GetTicks() of the last Classic/HD switch, 0 = no fade running
+
+    // camera of the HD look; only for drawing, never saved and never part of the game state
+    float       cameraSpeedX = 0.0f;            ///< scrolling speed in world pixels per second
+    float       cameraSpeedY = 0.0f;            ///< scrolling speed in world pixels per second
+    Uint64      lastCameraUpdate = 0;           ///< performance counter at the last updateCamera()
+    Uint32      zoomStart = 0;                  ///< SDL_GetTicks() at the start of the zoom animation, 0 = none running
+    CameraView  zoomFrom;                       ///< what the camera showed when the zoom animation started
+    int         zoomDrawLevel = 0;              ///< the zoom level that is drawn and enlarged during the animation
+    SDL_Texture* zoomTexture = nullptr;         ///< copy of the drawn world during the zoom animation
 
     SoftFog softFog;                            ///< soft shroud and fog of war for the HD look
 
