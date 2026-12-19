@@ -17,6 +17,8 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/Window.h>
+#include <HDUI.h>
+#include <FileClasses/GFXManager.h>
 #include <GUI/GUIStyle.h>
 #include <misc/draw_util.h>
 #include <globals.h>
@@ -237,7 +239,9 @@ bool Window::handleTextInput(SDL_TextInputEvent& textInput) {
 
 void Window::draw(Point position) {
     if(isVisible()) {
-        if(bTransparentBackground == false) {
+        if(bTransparentBackground == false && drawHDBackground()) {
+            // HD look drawn
+        } else if(bTransparentBackground == false) {
 
             if(bSelfGeneratedBackground && !pBackground) {
                 pBackground = convertSurfaceToTexture(GUIStyle::getInstance().createBackground(getSize().x,getSize().y));
@@ -258,6 +262,28 @@ void Window::draw(Point position) {
     if(pChildWindow != nullptr) {
         pChildWindow->draw();
     }
+}
+
+bool Window::drawHDBackground() {
+    HDUI* pUI = HDUI::get();
+    if(pUI == nullptr) {
+        return false;
+    }
+    const SDL_FRect rect = { static_cast<float>(getPosition().x), static_cast<float>(getPosition().y),
+                             static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+    // the golden menu background of the full screen menus: dark HD backdrop
+    if(pGFXManager != nullptr && pBackground && pBackground.get() == pGFXManager->getUIGraphic(UI_MenuBackground)) {
+        pUI->drawMenuBackdrop(rect);
+        return true;
+    }
+    // plain generated backgrounds (dialogs, message boxes): HD panel with a glow in the house color
+    if(bSelfGeneratedBackground) {
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 140;
+        pUI->drawPart(HDUI::Panel, rect, glow);
+        return true;
+    }
+    return false;
 }
 
 void Window::drawOverlay(Point position) {

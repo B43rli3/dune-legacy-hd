@@ -100,8 +100,8 @@ public:
     }
 
     /**
-        Opt-in for the HD look (F8): the label is then drawn with the HD font (Exo 2) in the text color of the style.
-        Size and layout stay as in the classic look.
+        HD look (F8): the label is drawn with the HD font (Exo 2) in the text color of the style (default on).
+        Size and layout stay as in the classic look. Off for labels that sit on classic art.
     */
     void setHDText(bool bHDText) {
         hdText = bHDText;
@@ -268,7 +268,7 @@ private:
         }
     }
 
-    bool hdText = false;                ///< use the HD font in the HD look
+    bool hdText = true;                 ///< use the HD font in the HD look
     int fontSize = 14;                  ///< the size of the font to use
     Uint32 textcolor = COLOR_DEFAULT;           ///< the text color
     Uint32 textshadowcolor = COLOR_DEFAULT;     ///< the color of the shadow of the text

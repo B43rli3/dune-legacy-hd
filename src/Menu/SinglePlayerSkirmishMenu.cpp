@@ -16,6 +16,7 @@
  */
 
 #include <Menu/SinglePlayerSkirmishMenu.h>
+#include <GUI/dune/HDMenuDecor.h>
 
 #include <globals.h>
 
@@ -70,12 +71,14 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     // set up pictures in the background
     SDL_Texture* pDuneLegacy = pGFXManager->getUIGraphic(UI_DuneLegacy);
     duneLegacy.setTexture(pDuneLegacy);
+    HDMenuDecor::title(duneLegacy);
     SDL_Rect dest1 = calcAlignedDrawingRect(pDuneLegacy);
     dest1.y = dest1.y + getHeight(pDuneLegacy)/2 + 28;
     windowWidget.addWidget(&duneLegacy, dest1);
 
     SDL_Texture* pMenuButtonBorder = pGFXManager->getUIGraphic(UI_MenuButtonBorder);
     buttonBorder.setTexture(pMenuButtonBorder);
+    HDMenuDecor::panel(buttonBorder);
     SDL_Rect dest2 = calcAlignedDrawingRect(pMenuButtonBorder);
     dest2.y = dest2.y + getHeight(pMenuButtonBorder)/2 + 59;
     windowWidget.addWidget(&buttonBorder, dest2);

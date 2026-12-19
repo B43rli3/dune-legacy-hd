@@ -248,6 +248,9 @@ public:
     */
     virtual void setTransparentBackground(bool bTransparent);
 
+    /// draws the background of the HD look (F8) if there is one for this window; false = draw the classic one
+    bool drawHDBackground();
+
 protected:
 
     bool processChildWindowOpenCloses();

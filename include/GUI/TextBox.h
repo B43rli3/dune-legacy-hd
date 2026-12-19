@@ -22,6 +22,7 @@
 #include <misc/draw_util.h>
 #include <misc/string_util.h>
 #include <misc/SDL2pp.h>
+#include <HDUI.h>
 #include <string>
 
 #include <stdio.h>
@@ -203,6 +204,11 @@ public:
             return;
         }
 
+        if(HDUI* pUI = HDUI::get()) {
+            drawHD(*pUI, position);
+            return;
+        }
+
         updateTextures();
 
         if((pTextureWithoutCarret == nullptr) || (pTextureWithCarret == nullptr)) {
@@ -344,6 +350,38 @@ protected:
     }
 
 private:
+    /// HD look: dark field, Exo 2 text, thin caret; while typing, the end of a long text stays visible
+    void drawHD(HDUI& ui, Point position) {
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        SDL_Color glow = ui.getGlowColor();
+        glow.a = isActive() ? 255 : 70;
+        ui.drawPart(HDUI::Field, rect, glow);
+
+        const float sizePx = std::clamp(rect.h * 0.62f, 11.0f, 18.0f);
+        const float padding = 6.0f;
+        const float available = rect.w - 2.0f * padding - 3.0f;
+        std::string shown = text;
+        while(!shown.empty() && ui.getTextWidth(shown, HDUI::Body, sizePx) > available) {
+            shown = isActive() ? utf8Substr(shown, 1, utf8Length(shown) - 1) : utf8Substr(shown, 0, utf8Length(shown) - 1);
+        }
+        const SDL_FRect textRect = { rect.x + padding, rect.y, available, rect.h };
+        const float width = ui.drawText(shown, HDUI::Body, sizePx, ui.getColor("text"), textRect, HDUI::Align::Left);
+
+        if(isActive()) {
+            if((SDL_GetTicks() - lastCarretTime) < 500) {
+                const SDL_Color c = ui.getColor("sand_hi");
+                SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
+                const SDL_FRect caret = { rect.x + padding + width + 1.0f, rect.y + rect.h * 0.2f, 1.5f, rect.h * 0.6f };
+                SDL_RenderFillRect(renderer, &caret);
+            }
+            if(SDL_GetTicks() - lastCarretTime >= 1000) {
+                lastCarretTime = SDL_GetTicks();
+            }
+        }
+    }
+
+
     int fontSize;                               ///< the size of the font to use
     Uint32 textcolor;                           ///< Text color
     Uint32 textshadowcolor;                     ///< Text shadow color
