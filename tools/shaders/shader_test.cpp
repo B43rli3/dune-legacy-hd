@@ -112,10 +112,18 @@ namespace {
         const SDL_FColor ambient = { 0.5f, 0.6f, 0.8f, 1.0f };
         const SDL_Rect onePixel = { 0, 0, 1, 1 };
         SDL_SetRenderTarget(renderer, pOutput);
-        for(const LightQuality quality : { LightQuality::Low, LightQuality::Medium, LightQuality::High }) {
+        // first, while the graphics card still sleeps: this is what the game meets at its start
+        {
+            LightPass lightPass;
+            const Uint64 start = SDL_GetTicksNS();
+            lightPass.prepare(renderer, W, H, LightQuality::Auto);
+            SDL_Log("%s: 4K, automatic level: %d, found in %.0f ms", driver, static_cast<int>(lightPass.getQuality()),
+                    static_cast<double>(SDL_GetTicksNS() - start) / 1e6);
+        }
+        for(const LightQuality quality : { LightQuality::High, LightQuality::Medium, LightQuality::Low }) {
             LightPass lightPass;
             Uint64 start = 0;
-            for(int i = -10; i < FRAMES; i++) {         // the first frames only warm up
+            for(int i = -FRAMES; i < FRAMES; i++) {     // the first half only warms up
                 if(i == 0) {
                     SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));      // waits for the GPU
                     start = SDL_GetTicksNS();
@@ -131,12 +139,6 @@ namespace {
             SDL_Log("%s: 4K, 20 lights, level %d: %.3f ms per frame", driver, static_cast<int>(quality),
                     static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / FRAMES);
         }
-        LightPass lightPass;
-        const Uint64 start = SDL_GetTicksNS();
-        lightPass.prepare(renderer, W, H, LightQuality::Auto);
-        SDL_Log("%s: 4K, automatic level: %d, found in %.0f ms", driver, static_cast<int>(lightPass.getQuality()),
-                static_cast<double>(SDL_GetTicksNS() - start) / 1e6);
-        lightPass.destroy();
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(pScene);
         SDL_DestroyTexture(pOutput);
@@ -183,10 +185,13 @@ int main(int argc, char* argv[]) {
     for(int i = 0; i < SDL_GetNumGPUDrivers(); i++) {
         const char* driver = SDL_GetGPUDriver(i);
         // SDL also lists drivers that this computer does not have, e.g. Vulkan on a Mac
-        if(!SDL_GPUSupportsShaderFormats(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, driver)) {
+        SDL_SetHint(SDL_HINT_GPU_DRIVER, driver);
+        SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, false, driver);
+        if(device == nullptr) {
             SDL_Log("%s: skipped, not available on this computer", driver);
             continue;
         }
+        SDL_DestroyGPUDevice(device);
         ok = testDriver(driver, withBench) && ok;
         numTested++;
     }
