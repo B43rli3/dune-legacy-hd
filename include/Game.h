@@ -777,6 +777,11 @@ private:
     Uint32      loadedSavegameVersion = 0;      ///< Version of loaded savegame (for backward compatibility)
 
     bool        takePeriodicalScreenshots = false;      ///< take a screenshot every 10 seconds
+public:
+    /// Automated visual test (--test-map): save the rendered screen to this file at testScreenshotCycle and quit
+    std::string testScreenshotFile;
+    Uint32      testScreenshotCycle = 0;
+private:
 
     SDL_Rect    powerIndicatorPos = {14, 146, 4, 0};    ///< position of the power indicator in the right game bar
     SDL_Rect    spiceIndicatorPos = {20, 146, 4, 0};    ///< position of the spice indicator in the right game bar

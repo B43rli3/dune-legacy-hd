@@ -1,0 +1,140 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef HDSPRITE_H
+#define HDSPRITE_H
+
+#include <misc/SDL2pp.h>
+
+#include <SDL.h>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+/**
+    HD true-color sprites with a separate house-color mask.
+
+    An HD pack lives in data/hd/units/<ObjPicName>/ and contains
+      sprite.ini  - [Sprite] Directions, FrameSize, Columns, AnchorX, AnchorY, WorldScale, Mask
+      color.png   - RGBA atlas, frames in a grid, direction 0 = east, counter-clockwise
+      mask.png    - optional greyscale atlas, white = painted in the house color
+
+    House color is applied at draw time without shaders: the color atlas is drawn first,
+    then a "paint" atlas (RGB = luminance * PaintGain, A = mask * alpha) is drawn on top
+    with SDL_SetTextureColorMod(house color). This matches colorize() in the design
+    pipeline's compose.py and needs no per-house copies.
+
+    The game simulation keeps its 8 directions. The drawn direction is derived from the
+    continuous FixPoint angle (8 = 360 degrees), so turning looks smooth with 16 or more
+    directions while multiplayer, savegames and replays stay compatible.
+*/
+
+/// RGBA8 image in CPU memory
+struct HDImage {
+    int width = 0;
+    int height = 0;
+    std::vector<uint8_t> pixels;    ///< RGBA, row-major, width*height*4
+
+    bool empty() const { return pixels.empty(); }
+};
+
+struct HDSpriteInfo {
+    int   directions = 16;
+    int   frameSize = 256;
+    int   columns = 4;
+    float anchorX = 0.5f;           ///< pivot of the unit inside a frame, 0..1
+    float anchorY = 0.5f;
+    float worldScale = 1.6f;        ///< frame width in map tiles
+    std::string mask;               ///< mask file name, empty = no house color
+};
+
+namespace HDSpriteUtil {
+    /// gain applied to the luminance of house-painted parts (compose.py uses 1.65)
+    constexpr float PaintGain = 1.65f;
+
+    /// house colors, indexed by HOUSETYPE (same values as compose.py in the design pipeline)
+    extern const std::array<SDL_Color, 6> houseColors;
+
+    HDImage decodePNG(const std::vector<uint8_t>& fileData);
+
+    /// builds the paint layer: RGB = clamp(luminance * PaintGain), A = mask * alpha
+    HDImage buildPaintImage(const HDImage& color, const HDImage& mask);
+
+    /// halves an atlas whose frames are frameSize wide (alpha-weighted 2x2 box filter)
+    HDImage downscaleHalf(const HDImage& src);
+
+    /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
+    int directionForAngle(float angle8, int directions);
+}
+
+class HDSprite {
+public:
+    static constexpr int NUM_LODS = 3;
+
+    /**
+        Creates the sprite from decoded images.
+        \param info       contents of sprite.ini
+        \param color      color atlas
+        \param mask       mask atlas (may be empty)
+        \param maxFrame   largest frame size kept on the GPU (frames are halved until they fit)
+    */
+    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128);
+
+    /// uploads the textures (done automatically on the first draw); must run on the render thread
+    void createTextures(SDL_Renderer* renderer) const;
+
+    /**
+        Draws one frame centered on (screenX, screenY).
+        \param renderer   the renderer
+        \param angle8     angle of the object (8 = 360 degrees)
+        \param screenX    pivot on screen
+        \param screenY    pivot on screen
+        \param tilePixels size of one map tile on screen in pixels
+        \param house      HOUSETYPE of the owner, -1 = no house color
+    */
+    void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house) const;
+
+    const HDSpriteInfo& getInfo() const { return info; }
+    bool hasMask() const { return hasPaint; }
+
+private:
+    HDSpriteInfo info;
+    bool hasPaint = false;
+    int numLods = 0;
+    std::array<int, NUM_LODS> lodFrameSize{};
+    std::array<HDImage, NUM_LODS> colorImg;
+    std::array<HDImage, NUM_LODS> paintImg;
+    mutable bool texturesCreated = false;
+    mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
+    mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;
+};
+
+/// Loads HD packs on demand from data/hd/units/<ObjPicName>/ through the FileManager
+class HDSpriteManager {
+public:
+    /// returns nullptr if there is no HD pack for this ObjPic or HD units are disabled
+    const HDSprite* getSprite(unsigned int objPicID);
+
+private:
+    std::vector<std::unique_ptr<HDSprite>> sprites;
+    std::vector<bool> tried;
+};
+
+#endif // HDSPRITE_H

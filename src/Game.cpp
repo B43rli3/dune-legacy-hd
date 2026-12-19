@@ -2222,6 +2222,15 @@ void Game::renderFrame() {
     SDL_RenderClear(renderer);
     
     drawScreen();
+
+    if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
+        // automated visual test: read back what was just drawn, save it and end the game
+        sdl2::surface_ptr pScreen = renderReadSurface(renderer);
+        SavePNG(pScreen.get(), testScreenshotFile.c_str());
+        SDL_Log("Test screenshot saved to '%s' at game cycle %u", testScreenshotFile.c_str(), gameCycleCount);
+        testScreenshotFile.clear();
+        quitGame();
+    }
     
     // Copy to main screen and present in one step
     SDL_SetRenderTarget(renderer, nullptr);

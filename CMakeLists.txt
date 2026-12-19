@@ -51,6 +51,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 # Options
 option(DUNELEGACY_BUILD_TESTS "Build test suite" OFF)
+option(DUNELEGACY_BUILD_HD_TOOLS "Build HD sprite tools (hdsprite_preview)" OFF)
 option(DUNELEGACY_ENABLE_PCH "Enable precompiled headers" ON)
 option(DUNELEGACY_STATIC_RUNTIME "Use static runtime libraries" OFF)
 
@@ -115,6 +116,17 @@ endif()
 
 # Add subdirectories
 add_subdirectory(src)
+if(DUNELEGACY_BUILD_HD_TOOLS)
+    # Renders HD unit packs with the game's HDSprite code; needs no Dune II data and no window
+    add_executable(hdsprite_preview
+        tools/hd/hdsprite_preview.cpp
+        src/FileClasses/HDSprite.cpp
+        src/FileClasses/lodepng.cpp
+    )
+    target_include_directories(hdsprite_preview PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(hdsprite_preview PRIVATE SDL2::SDL2)
+endif()
+
 if(DUNELEGACY_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
@@ -127,6 +139,13 @@ if(NOT APPLE)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_SOURCE_DIR}/data/"
         "${CMAKE_BINARY_DIR}/bin/"
+        # config templates, so a build run from bin/ finds ObjectData.ini.default etc.
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/bin/config"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_SOURCE_DIR}/config/ObjectData.ini.default"
+            "${CMAKE_SOURCE_DIR}/config/QuantBot Config.ini.default"
+            "${CMAKE_SOURCE_DIR}/config/Dune Legacy.ini"
+            "${CMAKE_BINARY_DIR}/bin/config/"
         COMMENT "Copying data files directly to bin directory"
     )
     

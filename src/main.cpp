@@ -56,10 +56,15 @@
 #include <mmath.h>
 
 #include <CutScenes/Intro.h>
+#include <Game.h>
+#include <GameInitSettings.h>
+#include <sand.h>
 
 #include <SDL_ttf.h>
 
 #include <iostream>
+#include <fstream>
+#include <sstream>
 #include <typeinfo>
 #include <future>
 #include <array>
@@ -113,6 +118,9 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N]\n");
+    fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
+    fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
 
 int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) {
@@ -496,7 +504,8 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
 
     // Try to copy template file from config directory first
     try {
-        auto templateFile = pFileManager->openFile("config/" + std::string(CONFIGFILENAME));
+        // pFileManager does not exist yet on the very first start; then fall back below
+        auto templateFile = (pFileManager != nullptr) ? pFileManager->openFile("config/" + std::string(CONFIGFILENAME)) : sdl2::RWops_ptr{};
         if (templateFile) {
             SDL_Log("Copying template from game installation directory...");
             INIFile templateINI(templateFile.get());
@@ -542,6 +551,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "Preferred Zoom Level = 1    # 0 = no zooming, 1 = 2x, 2 = 3x\n"
                                 "Scaler = ScaleHD            # Scaler to use: ScaleHD = apply manual drawn mask to upscale, Scale2x = smooth edges, ScaleNN = nearest neighbour, \n"
                                 "RotateUnitGraphics = false  # Freely rotate unit graphics, e.g. carryall graphics\n"
+                                "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
                                 "\n"
                                 "[Audio]\n"
                                 "# There are three different possibilities to play music\n"
@@ -665,6 +675,51 @@ std::string getUserLanguage() {
 }
 
 
+/**
+    Automated visual test: starts a custom map directly, without menus, takes a screenshot and quits.
+    The first house section found in the map is played by the local human player, all others by qBotDefend.
+    All houses share one team so nobody wins or loses during the test.
+*/
+static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
+    std::ifstream in(mapFile, std::ios::binary);
+    if(!in) {
+        SDL_Log("Test map '%s' cannot be opened", mapFile.c_str());
+        return;
+    }
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+
+    INIFile mapIni(mapFile);
+    GameInitSettings init(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+
+    bool bHumanAssigned = false;
+    for(int h = 0; h < NUM_HOUSES; h++) {
+        const std::string houseName = getHouseNameByNumber((HOUSETYPE) h);
+        if(!mapIni.hasSection(houseName)) {
+            continue;
+        }
+        GameInitSettings::HouseInfo houseInfo((HOUSETYPE) h, 1);
+        if(!bHumanAssigned) {
+            houseInfo.addPlayerInfo(GameInitSettings::PlayerInfo(settings.general.playerName, HUMANPLAYERCLASS));
+            bHumanAssigned = true;
+        } else {
+            houseInfo.addPlayerInfo(GameInitSettings::PlayerInfo(houseName, "qBotDefend"));
+        }
+        init.addHouseInfo(houseInfo);
+    }
+
+    SDL_Log("Starting test map '%s'...", mapFile.c_str());
+    currentGame = new Game();
+    currentGame->initGame(init);
+    if(!screenshotFile.empty()) {
+        currentGame->testScreenshotFile = screenshotFile;
+        currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
+    }
+    currentGame->runMainLoop();
+    delete currentGame;
+    currentGame = nullptr;
+}
+
 int main(int argc, char *argv[]) {
     SDL_LogSetOutputFunction(logOutputFunction, nullptr);
     SDL_LogSetAllPriority(SDL_LOG_PRIORITY_WARN);
@@ -688,7 +743,8 @@ int main(int argc, char *argv[]) {
             if(parameter == "--showlog") {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
-            } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)) {
+            } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0)) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -773,6 +829,9 @@ int main(int argc, char *argv[]) {
 
         bool bExitGame = false;
         bool bFirstInit = true;
+        std::string testMapFile;
+        std::string testScreenshotFile;
+        int testSeconds = 3;
         bool bFirstGamestart = false;
 
         debug = false;
@@ -812,6 +871,7 @@ int main(int argc, char *argv[]) {
             settings.video.preferredZoomLevel = myINIFile.getIntValue("Video","Preferred Zoom Level", 0);
             settings.video.scaler = myINIFile.getStringValue("Video","Scaler","ScaleHD");
             settings.video.rotateUnitGraphics = myINIFile.getBoolValue("Video","RotateUnitGraphics",false);
+            settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");
             settings.audio.playMusic = myINIFile.getBoolValue("Audio","Play Music", true);
             settings.audio.musicVolume = myINIFile.getIntValue("Audio","Music Volume", 64);
@@ -885,6 +945,12 @@ int main(int argc, char *argv[]) {
                     settings.general.playerName = parameter.substr(strlen("--PlayerName="));
                 } else if(parameter.compare(0, 13, "--ServerPort=") == 0) {
                     settings.network.serverPort = atol(argv[i] + strlen("--ServerPort="));
+                } else if(parameter.compare(0, 11, "--test-map=") == 0) {
+                    testMapFile = parameter.substr(11);
+                } else if(parameter.compare(0, 18, "--test-screenshot=") == 0) {
+                    testScreenshotFile = parameter.substr(18);
+                } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
+                    testSeconds = std::max(1, atoi(parameter.c_str() + 15));
                 }
             }
 
@@ -1083,8 +1149,11 @@ int main(int argc, char *argv[]) {
                 // Re-enable cursor for main menu (fixes Windows cursor visibility issue)
                 SDL_ShowCursor(SDL_ENABLE);
 
-                SDL_Log("Starting main menu...");
-                { // Scope
+                if(!testMapFile.empty()) {
+                    runTestMap(testMapFile, testScreenshotFile, testSeconds);
+                    bExitGame = true;
+                } else {
+                    SDL_Log("Starting main menu...");
                     int menuResult = MainMenu().showMenu();
                     if (menuResult == MENU_QUIT_DEFAULT) {
                         bExitGame = true;

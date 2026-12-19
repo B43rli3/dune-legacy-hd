@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Pack sprite sheets from the design pipeline (render_unit.py / compose.py)
+into Dune Legacy HD packs.
+
+Input:  <sheets>/<unit>_<layer>_color.png and <unit>_<layer>_mask.png,
+        one row of N direction frames (dir 0 = east, counter-clockwise).
+Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png
+        frames re-arranged into a near-square grid so the atlas stays small.
+
+Example (battle tank):
+  python3 tools/hd/pack_unit.py out/tank/sheets tank \
+      --layer hull=Tank_Base --layer turret=Tank_Gun --out data/hd/units
+"""
+import argparse, math, os
+from PIL import Image
+
+ap = argparse.ArgumentParser()
+ap.add_argument("sheets")
+ap.add_argument("unit")
+ap.add_argument("--layer", action="append", required=True,
+                help="pipeline layer = Dune Legacy ObjPic name, e.g. hull=Tank_Base")
+ap.add_argument("--out", default="data/hd/units")
+ap.add_argument("--world-scale", type=float, default=1.6,
+                help="frame width in map tiles (compose.py ingame preview uses 1.6)")
+a = ap.parse_args()
+
+def to_grid(strip, frame, dirs, cols):
+    rows = math.ceil(dirs / cols)
+    g = Image.new("RGBA", (frame * cols, frame * rows), (0, 0, 0, 0))
+    for d in range(dirs):
+        g.paste(strip.crop((d * frame, 0, (d + 1) * frame, frame)), ((d % cols) * frame, (d // cols) * frame))
+    return g
+
+for spec in a.layer:
+    layer, objpic = spec.split("=")
+    color = Image.open(os.path.join(a.sheets, f"{a.unit}_{layer}_color.png")).convert("RGBA")
+    frame = color.height
+    dirs = color.width // frame
+    cols = math.ceil(math.sqrt(dirs))
+    dst = os.path.join(a.out, objpic)
+    os.makedirs(dst, exist_ok=True)
+    to_grid(color, frame, dirs, cols).save(os.path.join(dst, "color.png"), optimize=True)
+    mpath = os.path.join(a.sheets, f"{a.unit}_{layer}_mask.png")
+    has_mask = os.path.exists(mpath)
+    if has_mask:
+        m = Image.open(mpath).convert("RGBA")
+        # house-paint weight = red channel where the mask render is opaque, as in compose.py
+        r, _, _, al = m.split()
+        w = Image.composite(r, Image.new("L", m.size, 0), al.point(lambda v: 255 if v > 2 else 0))
+        to_grid(Image.merge("RGBA", (w, w, w, w)), frame, dirs, cols).getchannel("R").save(os.path.join(dst, "mask.png"), optimize=True)
+    with open(os.path.join(dst, "sprite.ini"), "w") as f:
+        f.write("[Sprite]\n"
+                f"Directions={dirs}\n"
+                f"FrameSize={frame}\n"
+                f"Columns={cols}\n"
+                "AnchorX=0.5\nAnchorY=0.5\n"
+                f"WorldScale={a.world_scale}\n"
+                f"Mask={'mask.png' if has_mask else ''}\n")
+    print(f"{objpic}: {dirs} directions, {frame}px frames, {cols} columns, mask={has_mask}")

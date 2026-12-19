@@ -180,6 +180,7 @@ public:
         int         preferredZoomLevel;
         std::string scaler;
         bool        rotateUnitGraphics;
+        bool        hdUnits;            ///< use HD unit sprites from data/hd/units where available
     } video;
 
     class AudioClass {
