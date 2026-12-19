@@ -17,6 +17,8 @@
 
 #include <ParticleSystem.h>
 
+#include <Tile.h>
+
 #include <globals.h>
 
 #include <Map.h>
@@ -466,13 +468,16 @@ void ParticleSystem::draw(Uint32 cycle) {
             continue;
         }
         alive++;
-        if(age >= 0) {
+        if(age >= 0 && !Tile::isWorldPosHiddenInHD(p.x, p.y)) {     // the fog reveals nothing
             appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, static_cast<float>(age), originX, originY, zoom);
         }
     }
 
     alive += flashes.size();
     for(const Particle& p : flashes) {
+        if(Tile::isWorldPosHiddenInHD(p.x, p.y)) {
+            continue;
+        }
         appendQuad(glowQuads, p, static_cast<float>(cycle - p.birth), originX, originY, zoom);
     }
     flashes.clear();

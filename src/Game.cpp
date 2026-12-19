@@ -1409,13 +1409,18 @@ void Game::drawScreen()
 
     /* draw bullets */
     for(const Bullet* pBullet : bulletList) {
-        pBullet->blitToScreen();
+        if(!Tile::isWorldPosHiddenInHD(pBullet->getRealX().toFloat(), pBullet->getRealY().toFloat())) {
+            pBullet->blitToScreen();
+        }
     }
 
 
     /* draw explosions */
     for(const Explosion* pExplosion : explosionList) {
-        pExplosion->blitToScreen();
+        const Coord& pos = pExplosion->getPosition();
+        if(!Tile::isWorldPosHiddenInHD(static_cast<float>(pos.x), static_cast<float>(pos.y))) {
+            pExplosion->blitToScreen();
+        }
     }
 
     if(testEffects != 0) {

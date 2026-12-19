@@ -418,6 +418,13 @@ public:
 
     /// true if units on this tile must not be drawn for the local player (unexplored or fogged)
     bool isHiddenForLocalTeam() const;
+
+    /**
+        HD look only: is the world position (in world pixels) covered by shroud or fog for the local player?
+        Effects there (shots, explosions, particles) are not drawn, so the fog reveals nothing (Christian, 2026-12-19).
+        Positions outside the map count as hidden. Always false in the classic look, which stays as the original.
+    */
+    static bool isWorldPosHiddenInHD(float worldX, float worldY);
     bool isMountain() const noexcept { return (type == Terrain_Mountain); }
     bool isRock() const noexcept { return ((type == Terrain_Rock) || (type == Terrain_Slab) || (type == Terrain_Mountain)); }
 
