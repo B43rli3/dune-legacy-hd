@@ -173,6 +173,9 @@ public:
     inline const std::string& getServername() const { return servername; };
     inline Uint32 getRandomSeed() const { return randomSeed; };
 
+    /// fixed seed for automated tests (screenshots that can be compared pixel by pixel)
+    inline void setRandomSeed(Uint32 newSeed) { randomSeed = newSeed; };
+
     inline bool isMultiplePlayersPerHouse() const { return multiplePlayersPerHouse; };
     inline void setMultiplePlayersPerHouse(bool multiplePlayersPerHouse) { this->multiplePlayersPerHouse = multiplePlayersPerHouse; };
     inline const SettingsClass::GameOptionsClass& getGameOptions() const { return gameOptions; };

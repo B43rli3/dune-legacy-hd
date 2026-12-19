@@ -664,6 +664,8 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
 
     INIFile mapIni(mapFile);
     GameInitSettings init(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+    // same seed in every test run: two builds can be compared screenshot against screenshot
+    init.setRandomSeed(0x44554E45);
 
     bool bHumanAssigned = false;
     for(int h = 0; h < NUM_HOUSES; h++) {
