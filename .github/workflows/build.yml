@@ -80,7 +80,7 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_HD_TOOLS=ON
       
       - name: Build
-        run: cmake --build build --config Release -j
+        run: cmake --build build --config Release -j "$(nproc)"
       
       - name: Check HD unit packs
         run: ./build/bin/hdsprite_preview data/hd/units/Tank_Base data/hd/units/Tank_Gun build/hd_preview.png
