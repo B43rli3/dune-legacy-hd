@@ -64,7 +64,7 @@ public:
     */
     bool draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const;
 
-    /// true if the tile's terrain type is fully covered by HD terrain (slabs and blooms are not)
+    /// true if the tile's terrain type is fully covered by HD terrain (slabs are not; blooms are sand with a mound on it)
     static bool coversTerrain(int terrainType);
 
 private:
@@ -91,6 +91,9 @@ private:
 
     bool createTextures(SDL_Renderer* renderer) const;
 
+    /// Draws the mound of a spice bloom or a special bloom, which swells a little and sinks again
+    void drawBloom(SDL_Renderer* renderer, const Tile& tile, const SDL_Rect& dest) const;
+
     int tileSize = 256;
     int tilesPerTexture = 8;
     bool loaded = false;
@@ -102,6 +105,7 @@ private:
     mutable SDL_BlendMode maxAlphaMode = SDL_BLENDMODE_INVALID;
     mutable SDL_BlendMode dstAlphaBlendMode = SDL_BLENDMODE_INVALID;
     mutable std::array<LayerData, NUM_LAYERS> layers;
+    mutable std::array<sdl2::texture_ptr, 2> bloomTex;      ///< computed mounds: spice bloom, special bloom
 };
 
 #endif // HDTERRAIN_H

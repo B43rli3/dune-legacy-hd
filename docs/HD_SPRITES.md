@@ -159,3 +159,9 @@ animation of 0.22 seconds; the wheel zooms at the mouse position. There are stil
 classic sprites only exist for those. During the animation `Game::drawWorldZooming()` draws the world at the level that
 shows more and enlarges the part in view. Mouse input uses the new level at once, and nothing of this is saved or part
 of the game state.
+
+## Spice blooms
+
+Blooms need no pack: `HDTerrain` draws HD sand and puts a computed mound on it, which swells and sinks a little. As in
+the classic graphics the special bloom differs only a little in its shape, so it does not give away what it is. When a
+bloom bursts, its animation is followed by spice dust over the new field. Test map: `tests/maps/hd_bloom_test.ini`.
