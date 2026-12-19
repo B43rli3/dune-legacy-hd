@@ -34,6 +34,9 @@ public:
     /// the text shown in the HD look
     void setHDLabel(const std::string& label) { hdLabel = label; }
 
+    /// draw an arrow instead of a text in the HD look: -1 = up, 1 = down, 0 = none
+    void setHDArrow(int direction) { hdArrow = direction; }
+
     void draw(Point position) override {
         HDUI* pUI = HDUI::get();
         if(pUI == nullptr || !isVisible()) {
@@ -51,11 +54,25 @@ public:
         if(bDown) {
             textRect.y += 1.0f;
         }
-        pUI->drawText(hdLabel, HDUI::Title, std::clamp(rect.h * 0.55f, 11.0f, 20.0f), pUI->getColor(isEnabled() ? "text" : "text_dim"), textRect);
+        const SDL_Color textColor = pUI->getColor(isEnabled() ? "text" : "text_dim");
+        if(hdArrow != 0) {
+            // a small triangle in the text color
+            const float cx = textRect.x + textRect.w / 2.0f;
+            const float cy = textRect.y + textRect.h / 2.0f;
+            const float half = std::min(textRect.w, textRect.h) * 0.22f;
+            const SDL_FColor c = { textColor.r / 255.0f, textColor.g / 255.0f, textColor.b / 255.0f, 1.0f };
+            const float tip = cy + hdArrow * half * 0.8f;
+            const float base = cy - hdArrow * half * 0.8f;
+            const SDL_Vertex v[3] = { { { cx - half, base }, c, { 0, 0 } }, { { cx + half, base }, c, { 0, 0 } }, { { cx, tip }, c, { 0, 0 } } };
+            SDL_RenderGeometry(renderer, nullptr, v, 3, nullptr, 0);
+        } else {
+            pUI->drawText(hdLabel, HDUI::Title, std::clamp(rect.h * 0.55f, 11.0f, 20.0f), textColor, textRect);
+        }
     }
 
 private:
     std::string hdLabel;
+    int hdArrow = 0;
 };
 
 /**

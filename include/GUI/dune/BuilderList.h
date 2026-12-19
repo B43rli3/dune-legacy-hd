@@ -20,6 +20,7 @@
 
 #include <GUI/StaticContainer.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/TextButton.h>
 #include <misc/SDL2pp.h>
 
@@ -153,8 +154,8 @@ private:
     void onCancel();
 
     int currentListPos;
-    PictureButton   upButton;
-    PictureButton   downButton;
+    HDPictureButton upButton;
+    HDPictureButton downButton;
     Uint32          builderObjectID;
 
     TextButton  orderButton;

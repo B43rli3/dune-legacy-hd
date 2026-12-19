@@ -303,6 +303,20 @@ float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color
     return w;
 }
 
+void HDUI::drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH) {
+    constexpr float fontSize = 13.0f;
+    const float inset = getContentInset(Tooltip);
+    const float w = getTextWidth(text, Body, fontSize) + 2.0f * inset + 4.0f;
+    const float h = fontSize * 1.4f + 2.0f * inset;
+    SDL_FRect rect = { x - anchorX * w, y - anchorY * h, w, h };
+    rect.x = std::clamp(rect.x, 0.0f, std::max(0.0f, screenW - w));
+    rect.y = std::clamp(rect.y, 0.0f, std::max(0.0f, screenH - h));
+    SDL_Color glow = getGlowColor();
+    glow.a = 90;
+    drawPart(Tooltip, rect, glow);
+    drawText(text, Body, fontSize, getColor("text"), rect, Align::Center);
+}
+
 SDL_Color HDUI::getColor(const std::string& name) const {
     auto iter = colors.find(name);
     return (iter != colors.end()) ? iter->second : SDL_Color{ 255, 255, 255, 255 };

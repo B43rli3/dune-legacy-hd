@@ -72,6 +72,13 @@ public:
     */
     float drawText(const std::string& text, Font font, float sizePx, SDL_Color color, const SDL_FRect& rect, Align align = Align::Center);
 
+    /**
+        Draws a tooltip (dark plate, faint glow, Exo 2 text) with its anchor point at (x, y), kept inside the screen.
+        \param anchorX     0 = the tooltip starts at x, 1 = it ends at x
+        \param anchorY     0 = it starts at y, 0.5 = centered on y, 1 = it ends at y
+    */
+    void drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH);
+
     /// width of a line of text in logical pixels
     float getTextWidth(const std::string& text, Font font, float sizePx);
 

@@ -40,6 +40,9 @@
 #include <sstream>
 
 BuilderList::BuilderList(Uint32 builderObjectID) {
+    upButton.setHDArrow(-1);
+    downButton.setHDArrow(1);
+
     enableResizing(false,true);
     this->builderObjectID = builderObjectID;
 
@@ -466,6 +469,13 @@ void BuilderList::drawOverlay(Point position) {
 
         if(buildItemIter->itemID == pBuilder->getCurrentProducedItem() && pBuilder->isWaitingToPlace()) {
             text += " (Hotkey: P)";
+        }
+
+        if(HDUI* pUI = HDUI::get()) {
+            const SDL_Rect screen = getRendererSize();
+            pUI->drawTooltip(text, static_cast<float>(position.x + getButtonPosition(btn).x - 6), static_cast<float>(position.y + lastMousePos.y),
+                             1.0f, 0.5f, static_cast<float>(screen.w), static_cast<float>(screen.h));
+            return;
         }
 
         if(text != tooltipText) {

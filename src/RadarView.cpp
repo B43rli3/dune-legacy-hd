@@ -18,6 +18,8 @@
 #include <misc/SDL3Compat.h>
 #include <RadarView.h>
 
+#include <HDUI.h>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -62,6 +64,13 @@ int RadarView::getMapSizeY() const {
 
 void RadarView::draw(Point position)
 {
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: the radar sits in a dark field with a faint house glow
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 110;
+        pUI->drawPart(HDUI::Field, SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
+                                              static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f }, glow);
+    }
     SDL_Rect radarPosition = { position.x + RADARVIEW_BORDERTHICKNESS, position.y + RADARVIEW_BORDERTHICKNESS, RADARWIDTH, RADARHEIGHT};
 
     switch(currentRadarMode) {
