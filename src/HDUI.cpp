@@ -1,0 +1,317 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <HDUI.h>
+
+#include <globals.h>
+#include <Game.h>
+#include <House.h>
+
+#include <FileClasses/FileManager.h>
+#include <FileClasses/HDSprite.h>
+#include <FileClasses/INIFile.h>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace {
+    std::unique_ptr<HDUI> instance;
+    bool loadFailed = false;
+
+    constexpr int LEVEL_FACTOR[3] = { 1, 2, 4 };
+    constexpr const char* LEVEL_DIR[3] = { "x1", "x2", "x4" };
+    constexpr size_t TEXT_CACHE_SIZE = 256;
+
+    std::vector<uint8_t> readWholeFile(const std::string& filename) {
+        sdl2::RWops_ptr rw = pFileManager->openFile(filename);
+        std::vector<uint8_t> data;
+        const Sint64 size = SDL_GetIOSize(rw.get());
+        if(size > 0) {
+            data.resize(static_cast<size_t>(size));
+            if(sdl3::readIO(rw.get(), data.data(), data.size(), 1) != 1) {
+                data.clear();
+            }
+        }
+        return data;
+    }
+
+    sdl2::texture_ptr loadTexture(const std::string& filename) {
+        const HDImage img = HDSpriteUtil::decodePNG(readWholeFile(filename));
+        if(img.empty()) {
+            throw std::runtime_error("cannot decode " + filename);
+        }
+        sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height) };
+        if(!tex || !SDL_UpdateTexture(tex.get(), nullptr, img.pixels.data(), img.width * 4)) {
+            throw std::runtime_error(std::string("cannot create a texture for ") + filename + ": " + SDL_GetError());
+        }
+        SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex.get(), SDL_SCALEMODE_LINEAR);
+        return tex;
+    }
+
+    SDL_Color parseColor(const std::string& hex) {
+        SDL_Color c{ 255, 255, 255, 255 };
+        if(hex.size() == 7 && hex[0] == '#') {
+            const unsigned long v = std::stoul(hex.substr(1), nullptr, 16);
+            c.r = static_cast<Uint8>((v >> 16) & 0xFF);
+            c.g = static_cast<Uint8>((v >> 8) & 0xFF);
+            c.b = static_cast<Uint8>(v & 0xFF);
+        }
+        return c;
+    }
+
+    void parsePair(const std::string& s, float& a, float& b) {
+        const size_t comma = s.find(',');
+        a = std::stof(s.substr(0, comma));
+        b = (comma == std::string::npos) ? a : std::stof(s.substr(comma + 1));
+    }
+}
+
+HDUI* HDUI::get() {
+    if(!settings.video.hdGraphics || loadFailed || renderer == nullptr) {
+        return nullptr;
+    }
+    if(!instance) {
+        std::unique_ptr<HDUI> pKit(new HDUI());
+        if(!pKit->load()) {
+            loadFailed = true;
+            return nullptr;
+        }
+        instance = std::move(pKit);
+    }
+    return instance.get();
+}
+
+void HDUI::shutdown() {
+    instance.reset();
+}
+
+bool HDUI::load() {
+    static constexpr const char* NAMES[NUM_PARTS] = {
+        "panel", "field", "tooltip", "plate_sand", "bar_track", "bar_fill", "divider",
+        "button_normal", "button_hover", "button_pressed", "button_disabled",
+        "slot_normal", "slot_hover", "slot_ready", "slot_disabled"
+    };
+
+    try {
+        if(!pFileManager->exists("hd/ui/ui.ini")) {
+            return false;
+        }
+        INIFile ini(pFileManager->openFile("hd/ui/ui.ini").get());
+
+        for(int i = 0; i < NUM_PARTS; i++) {
+            PartInfo& p = parts[i];
+            p.name = NAMES[i];
+            parsePair(ini.getStringValue(p.name, "Size", "48,48"), p.w, p.h);
+            parsePair(ini.getStringValue(p.name, "Border", "12"), p.borderX, p.borderY);
+            p.content = static_cast<float>(ini.getIntValue(p.name, "Content", 4));
+            for(int level = 0; level < 3; level++) {
+                const std::string dir = std::string("hd/ui/") + LEVEL_DIR[level] + "/";
+                p.base[level] = loadTexture(dir + p.name + ".png");
+                if(pFileManager->exists(dir + p.name + "_glow.png")) {
+                    p.glow[level] = loadTexture(dir + p.name + "_glow.png");
+                    SDL_SetTextureBlendMode(p.glow[level].get(), SDL_BLENDMODE_ADD);
+                }
+            }
+        }
+        for(int level = 0; level < 3; level++) {
+            const std::string dir = std::string("hd/ui/") + LEVEL_DIR[level] + "/";
+            grainMetal[level] = loadTexture(dir + "grain_metal.png");
+            grainSand[level] = loadTexture(dir + "grain_sand.png");
+        }
+
+        for(const char* name : { "outline", "steel_hi", "steel", "steel_lo", "groove", "panel", "panel_lo", "field",
+                                 "sand_hi", "sand", "sand_lo", "text", "text_dim", "text_sand", "ok", "warn", "bad" }) {
+            colors[name] = parseColor(ini.getStringValue("Colors", name, "#ffffff"));
+        }
+        static constexpr const char* HOUSE_KEYS[6] = { "harkonnen", "atreides", "ordos", "fremen", "sardaukar", "mercenary" };
+        for(int h = 0; h < 6; h++) {
+            houseGlow[h] = parseColor(ini.getStringValue("Glow", HOUSE_KEYS[h], "#ffffff"));
+        }
+
+        fontData[Title] = readWholeFile("hd/ui/fonts/Rajdhani-Bold.ttf");
+        fontData[Body] = readWholeFile("hd/ui/fonts/Exo2-SemiBold.ttf");
+        if(fontData[Title].empty() || fontData[Body].empty()) {
+            throw std::runtime_error("the UI fonts are missing");
+        }
+    } catch(std::exception& e) {
+        SDL_Log("Warning: HD user interface is off, using the classic look: %s", e.what());
+        return false;
+    }
+    SDL_Log("HD user interface loaded");
+    return true;
+}
+
+float HDUI::physicalScale() const {
+    // physical pixels per logical pixel: the render scale (screen texture) times the logical presentation
+    float sx = 1.0f;
+    float sy = 1.0f;
+    SDL_GetRenderScale(renderer, &sx, &sy);
+    float scale = std::max(sx, sy);
+    int lw = 0;
+    int lh = 0;
+    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
+    if(SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &mode) && mode != SDL_LOGICAL_PRESENTATION_DISABLED && lw > 0 && lh > 0
+       && SDL_GetRenderTarget(renderer) == nullptr) {
+        int ow = 0;
+        int oh = 0;
+        if(SDL_GetCurrentRenderOutputSize(renderer, &ow, &oh) && ow > 0 && oh > 0) {
+            scale *= std::min(static_cast<float>(ow) / lw, static_cast<float>(oh) / lh);
+        }
+    }
+    return std::max(1.0f, scale);
+}
+
+int HDUI::pickLevel() const {
+    const float s = physicalScale();
+    return (s <= 1.0f) ? 0 : (s <= 2.0f) ? 1 : 2;
+}
+
+void HDUI::drawPart(Part part, const SDL_FRect& rect, SDL_Color glow) {
+    if(part < 0 || part >= NUM_PARTS || rect.w <= 0.0f || rect.h <= 0.0f) {
+        return;
+    }
+    PartInfo& p = parts[part];
+    const int level = pickLevel();
+    const float f = static_cast<float>(LEVEL_FACTOR[level]);
+
+    // small widgets (classic buttons are often only 16-24 px high) get thinner borders
+    float fit = 1.0f;
+    if(p.borderX > 0.0f) fit = std::min(fit, rect.w / (2.0f * p.borderX));
+    if(p.borderY > 0.0f) fit = std::min(fit, rect.h / (2.0f * p.borderY));
+    fit = std::max(fit, 0.25f);
+
+    const float bx = p.borderX * f;
+    const float by = p.borderY * f;
+    SDL_RenderTexture9Grid(renderer, p.base[level].get(), nullptr, bx, bx, by, by, fit / f, &rect);
+
+    // grain: tiled, never stretched
+    SDL_Texture* pGrain = nullptr;
+    float inset = 0.0f;
+    if(part == Panel) { pGrain = grainMetal[level].get(); inset = 9.0f; }
+    else if(part == PlateSand) { pGrain = grainSand[level].get(); inset = 2.0f; }
+    if(pGrain != nullptr) {
+        inset *= fit;
+        const SDL_FRect inner = { rect.x + inset, rect.y + inset, rect.w - 2.0f * inset, rect.h - 2.0f * inset };
+        if(inner.w > 0.0f && inner.h > 0.0f) {
+            SDL_RenderTextureTiled(renderer, pGrain, nullptr, 1.0f / f, &inner);
+        }
+    }
+
+    if(glow.a > 0 && p.glow[level]) {
+        SDL_Texture* pGlow = p.glow[level].get();
+        SDL_SetTextureColorMod(pGlow, glow.r, glow.g, glow.b);
+        SDL_SetTextureAlphaMod(pGlow, glow.a);
+        SDL_RenderTexture9Grid(renderer, pGlow, nullptr, bx, bx, by, by, fit / f, &rect);
+    }
+}
+
+TTF_Font* HDUI::getFont(Font font, int pixelSize) {
+    pixelSize = std::clamp(pixelSize, 6, 400);
+    const int key = static_cast<int>(font) * 1000 + pixelSize;
+    auto iter = fonts.find(key);
+    if(iter != fonts.end()) {
+        return iter->second.get();
+    }
+    const std::vector<uint8_t>& data = fontData[font];
+    TTF_Font* pFont = TTF_OpenFontIO(SDL_IOFromConstMem(data.data(), data.size()), true, static_cast<float>(pixelSize));
+    if(pFont == nullptr) {
+        SDL_Log("Warning: HD UI font cannot be opened: %s", SDL_GetError());
+        return nullptr;
+    }
+    fonts[key].reset(pFont);
+    return pFont;
+}
+
+float HDUI::getTextWidth(const std::string& text, Font font, float sizePx) {
+    const float s = physicalScale();
+    TTF_Font* pFont = getFont(font, static_cast<int>(std::lround(sizePx * s)));
+    int w = 0;
+    int h = 0;
+    if(pFont == nullptr || text.empty() || !TTF_GetStringSize(pFont, text.c_str(), 0, &w, &h)) {
+        return 0.0f;
+    }
+    return static_cast<float>(w) / s;
+}
+
+float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color color, const SDL_FRect& rect, Align align) {
+    if(text.empty()) {
+        return 0.0f;
+    }
+    const float s = physicalScale();
+    const int pixelSize = static_cast<int>(std::lround(sizePx * s));
+    const std::string key = std::to_string(static_cast<int>(font)) + "|" + std::to_string(pixelSize) + "|" + text;
+
+    auto iter = textCache.find(key);
+    if(iter == textCache.end()) {
+        TTF_Font* pFont = getFont(font, pixelSize);
+        if(pFont == nullptr) {
+            return 0.0f;
+        }
+        // rendered in white, the color comes from the color mod: one texture for every color
+        sdl2::surface_ptr pSurface{ TTF_RenderText_Blended(pFont, text.c_str(), 0, SDL_Color{ 255, 255, 255, 255 }) };
+        if(!pSurface) {
+            return 0.0f;
+        }
+        CachedText cached;
+        cached.tex.reset(SDL_CreateTextureFromSurface(renderer, pSurface.get()));
+        if(!cached.tex) {
+            return 0.0f;
+        }
+        SDL_SetTextureScaleMode(cached.tex.get(), SDL_SCALEMODE_LINEAR);
+        cached.w = static_cast<float>(pSurface->w);
+        cached.h = static_cast<float>(pSurface->h);
+        if(textCache.size() >= TEXT_CACHE_SIZE) {
+            textCache.erase(textCacheOrder.front());
+            textCacheOrder.pop_front();
+        }
+        textCacheOrder.push_back(key);
+        iter = textCache.emplace(key, std::move(cached)).first;
+    }
+
+    const CachedText& t = iter->second;
+    const float w = t.w / s;
+    const float h = t.h / s;
+    float x = rect.x;
+    if(align == Align::Center) {
+        x = rect.x + (rect.w - w) / 2.0f;
+    } else if(align == Align::Right) {
+        x = rect.x + rect.w - w;
+    }
+    // whole physical pixels keep the glyphs sharp
+    const SDL_FRect dest = { std::round(x * s) / s, std::round((rect.y + (rect.h - h) / 2.0f) * s) / s, w, h };
+    SDL_SetTextureColorMod(t.tex.get(), color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(t.tex.get(), color.a);
+    SDL_RenderTexture(renderer, t.tex.get(), nullptr, &dest);
+    return w;
+}
+
+SDL_Color HDUI::getColor(const std::string& name) const {
+    auto iter = colors.find(name);
+    return (iter != colors.end()) ? iter->second : SDL_Color{ 255, 255, 255, 255 };
+}
+
+SDL_Color HDUI::getGlowColor(int house) const {
+    if(house < 0 && currentGame != nullptr && pLocalHouse != nullptr) {
+        house = pLocalHouse->getHouseID();
+    }
+    if(house >= 0 && house < static_cast<int>(houseGlow.size())) {
+        return houseGlow[house];
+    }
+    return getColor("sand_hi");
+}

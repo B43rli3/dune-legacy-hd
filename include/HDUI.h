@@ -1,0 +1,117 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef HDUI_H
+#define HDUI_H
+
+#include <misc/SDL2pp.h>
+
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
+
+#include <array>
+#include <list>
+#include <memory>
+#include <string>
+#include <unordered_map>
+
+/**
+    HD user interface kit (UI concept package U2): dark metal, sandstone plates and a glowing edge in the house color.
+
+    The parts come from data/hd/ui (style package DuneHD_ui_stil_v2, see ui.ini): every part is a 9-slice image in
+    three sizes (x1, x2, x4) plus an optional white glow edge that is tinted and drawn additively. Everything is drawn
+    straight to the renderer every frame (no cached surfaces), in logical coordinates, with the image size picked for the
+    physical resolution, so the UI is sharp on 4K and Retina screens and follows the Classic/HD switch (F8) at once.
+
+    Text uses Rajdhani Bold (titles, buttons, numbers) and Exo 2 SemiBold (text), both under the SIL Open Font License
+    (the license texts are in data/hd/ui/fonts and ship with the game).
+*/
+class HDUI {
+public:
+    enum Part {
+        Panel, Field, Tooltip, PlateSand, BarTrack, BarFill, Divider,
+        ButtonNormal, ButtonHover, ButtonPressed, ButtonDisabled,
+        SlotNormal, SlotHover, SlotReady, SlotDisabled,
+        NUM_PARTS
+    };
+
+    enum Font { Title, Body };
+
+    enum class Align { Left, Center, Right };
+
+    /// the kit if the HD look is on and the kit could be loaded, otherwise nullptr (draw the classic look then)
+    static HDUI* get();
+
+    /// frees all textures and fonts (call before the renderer is destroyed)
+    static void shutdown();
+
+    /**
+        Draws a part as 9-slice into rect (logical coordinates), with its grain and its glow edge.
+        \param glow     glow color; alpha 0 = no glow
+    */
+    void drawPart(Part part, const SDL_FRect& rect, SDL_Color glow = SDL_Color{0, 0, 0, 0});
+
+    /**
+        Draws one line of text, vertically centered in rect.
+        \param sizePx   font size in logical pixels
+        \return the width of the text in logical pixels
+    */
+    float drawText(const std::string& text, Font font, float sizePx, SDL_Color color, const SDL_FRect& rect, Align align = Align::Center);
+
+    /// width of a line of text in logical pixels
+    float getTextWidth(const std::string& text, Font font, float sizePx);
+
+    /// minimum distance of the content to the edge of a part in logical pixels
+    float getContentInset(Part part) const { return parts[part].content; }
+
+    /// a color of the style ("text", "text_dim", "sand_hi", "ok", "warn", "bad", ...); white if unknown
+    SDL_Color getColor(const std::string& name) const;
+
+    /// glow color of a house (HOUSETYPE); house < 0 = the local player's house in a game, a neutral sand glow elsewhere
+    SDL_Color getGlowColor(int house = -1) const;
+
+private:
+    HDUI() = default;
+    bool load();
+    int pickLevel() const;
+    float physicalScale() const;
+
+    struct PartInfo {
+        std::string name;
+        float w = 0, h = 0;                 ///< size at UI scale 1
+        float borderX = 0, borderY = 0;     ///< 9-slice border at UI scale 1
+        float content = 0;
+        std::array<sdl2::texture_ptr, 3> base;      ///< x1, x2, x4
+        std::array<sdl2::texture_ptr, 3> glow;
+    };
+    std::array<PartInfo, NUM_PARTS> parts;
+    std::array<sdl2::texture_ptr, 3> grainMetal;
+    std::array<sdl2::texture_ptr, 3> grainSand;
+    std::unordered_map<std::string, SDL_Color> colors;
+    std::array<SDL_Color, 6> houseGlow{};
+
+    struct FontDeleter { void operator()(TTF_Font* p) const { if(p) TTF_CloseFont(p); } };
+    std::array<std::vector<uint8_t>, 2> fontData;                                       ///< TTF files in memory
+    std::unordered_map<int, std::unique_ptr<TTF_Font, FontDeleter>> fonts;              ///< key: font * 1000 + pixel size
+
+    struct CachedText { sdl2::texture_ptr tex; float w = 0, h = 0; };
+    std::unordered_map<std::string, CachedText> textCache;
+    std::list<std::string> textCacheOrder;
+    TTF_Font* getFont(Font font, int pixelSize);
+};
+
+#endif // HDUI_H

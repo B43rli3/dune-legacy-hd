@@ -112,6 +112,7 @@ target_sources(dunelegacy
         ObjectPointer.cpp
         RadarView.cpp
         SoftFog.cpp
+        HDUI.cpp
         ScreenBorder.cpp
         sand.cpp
         SoundPlayer.cpp

@@ -58,6 +58,7 @@
 #include <CutScenes/Intro.h>
 #include <CursorManager.h>
 #include <Game.h>
+#include <HDUI.h>
 #include <GameInitSettings.h>
 #include <sand.h>
 
@@ -1195,6 +1196,7 @@ int main(int argc, char *argv[]) {
             SDL_Log("Deinitialize...");
 
             GUIStyle::destroyGUIStyle();
+            HDUI::shutdown();     // its textures belong to the renderer
 
             // clear everything
             if(bExitGame == true) {

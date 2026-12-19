@@ -21,6 +21,10 @@
 #include "Button.h"
 #include "GUIStyle.h"
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <string>
 
 #include <iostream>
@@ -101,6 +105,45 @@ public:
     Point getMinimumSize() const override
     {
         return GUIStyle::getInstance().getMinimumButtonSize(text);
+    }
+
+    /**
+        Draws this button. In the HD look (F8) it is drawn with the HD UI kit: metal button, glowing edge in the
+        house color, Rajdhani text. The size and the layout stay as in the classic look.
+        \param  position    Position to draw the button to
+    */
+    void draw(Point position) override
+    {
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr || !isVisible()) {
+            Button::draw(position);
+            return;
+        }
+
+        const bool bDown = bToggleState || bPressed;
+        HDUI::Part part = HDUI::ButtonNormal;
+        if(!isEnabled()) {
+            part = HDUI::ButtonDisabled;
+        } else if(bDown) {
+            part = HDUI::ButtonPressed;
+        } else if(bHover || isActive()) {
+            part = HDUI::ButtonHover;
+        }
+
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = (part == HDUI::ButtonDisabled) ? 0 : (part == HDUI::ButtonNormal) ? 150 : 255;
+        pUI->drawPart(part, rect, glow);
+
+        // hover keeps the normal text tone (style guide); disabled is dimmed
+        const SDL_Color textColor = pUI->getColor(isEnabled() ? "text" : "text_dim");
+        const float fontSize = std::clamp(rect.h * 0.62f, 11.0f, 24.0f);
+        SDL_FRect textRect = rect;
+        if(bDown) {
+            textRect.y += 1.0f;     // pressed: the label moves down with the button
+        }
+        pUI->drawText(text, HDUI::Title, fontSize, textColor, textRect, HDUI::Align::Center);
     }
 
 protected:
