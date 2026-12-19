@@ -17,6 +17,8 @@
 
 #include <Menu/OptionsMenu.h>
 
+#include <cmath>
+
 #include <globals.h>
 
 #include <GUI/Label.h>
@@ -515,7 +517,7 @@ void OptionsMenu::determineAvailableScreenResolutions() {
         const SDL_DisplayMode* pDisplayMode = displayModes.get()[i];
         if(pDisplayMode != nullptr) {
             // SDL2 reported the mode in pixels, SDL3 in points with a pixel density
-            Coord screenRes(static_cast<int>(pDisplayMode->w * pDisplayMode->pixel_density), static_cast<int>(pDisplayMode->h * pDisplayMode->pixel_density));
+            Coord screenRes(static_cast<int>(std::lround(pDisplayMode->w * pDisplayMode->pixel_density)), static_cast<int>(std::lround(pDisplayMode->h * pDisplayMode->pixel_density)));
             if(screenRes.x >= SCREEN_MIN_WIDTH && screenRes.y >= SCREEN_MIN_HEIGHT) {
                 if(std::find(availScreenRes.begin(), availScreenRes.end(), screenRes) == availScreenRes.end()) {
                     // not yet in the list (might happen if e.g. multiple refresh rates are reported)

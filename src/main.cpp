@@ -155,6 +155,23 @@ static void clampWindowSizeToDisplay(SDL_DisplayID displayIndex, int& w, int& h)
     }
 }
 
+/**
+    SDL3 display modes are in points plus a pixel density (SDL2 gave pixels): macOS Retina 1728x1117 points
+    at density 2 = 3456x2234 pixels. The settings keep pixels, so convert at every place that reads a mode.
+*/
+static float getDisplayPixelDensity(SDL_DisplayID displayIndex) {
+    const SDL_DisplayMode* pMode = SDL_GetDesktopDisplayMode(displayIndex);
+    return (pMode != nullptr && pMode->pixel_density > 0.0f) ? pMode->pixel_density : 1.0f;
+}
+
+static int modePixelsW(const SDL_DisplayMode& mode) {
+    return static_cast<int>(std::lround(mode.w * ((mode.pixel_density > 0.0f) ? mode.pixel_density : 1.0f)));
+}
+
+static int modePixelsH(const SDL_DisplayMode& mode) {
+    return static_cast<int>(std::lround(mode.h * ((mode.pixel_density > 0.0f) ? mode.pixel_density : 1.0f)));
+}
+
 void setVideoMode(SDL_DisplayID displayIndex)
 {
     if(displayIndex == 0) {
@@ -171,7 +188,11 @@ void setVideoMode(SDL_DisplayID displayIndex)
 
     SDL_DisplayMode closestDisplayMode;
 
-    if(!SDL_GetClosestFullscreenDisplayMode(displayIndex, settings.video.physicalWidth, settings.video.physicalHeight, 0.0f, true, &closestDisplayMode)) {
+    // the settings are in pixels, SDL_GetClosestFullscreenDisplayMode wants points
+    const float density = getDisplayPixelDensity(displayIndex);
+    const int wantedW = static_cast<int>(std::lround(settings.video.physicalWidth / density));
+    const int wantedH = static_cast<int>(std::lround(settings.video.physicalHeight / density));
+    if(!SDL_GetClosestFullscreenDisplayMode(displayIndex, wantedW, wantedH, 0.0f, true, &closestDisplayMode)) {
         SDL_Log("Warning: Falling back to a display resolution of 640x480!");
         settings.video.physicalWidth = 640;
         settings.video.physicalHeight = 480;
@@ -186,8 +207,8 @@ void setVideoMode(SDL_DisplayID displayIndex)
         if(settings.video.width < 640) settings.video.width = 640;
         if(settings.video.height < 480) settings.video.height = 480;
     } else {
-        settings.video.physicalWidth = closestDisplayMode.w;
-        settings.video.physicalHeight = closestDisplayMode.h;
+        settings.video.physicalWidth = modePixelsW(closestDisplayMode);
+        settings.video.physicalHeight = modePixelsH(closestDisplayMode);
         float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
         // Prevent division by zero and ensure minimum dimensions
         if(factor < 1.0f) {
@@ -208,8 +229,9 @@ void setVideoMode(SDL_DisplayID displayIndex)
     // On non-Windows platforms, let SDL choose the best renderer
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
 #endif
-    int windowW = settings.video.physicalWidth;
-    int windowH = settings.video.physicalHeight;
+    // the window size is in points (SDL_WINDOW_HIGH_PIXEL_DENSITY gives the full pixels for drawing)
+    int windowW = std::max(1, static_cast<int>(std::lround(settings.video.physicalWidth / density)));
+    int windowH = std::max(1, static_cast<int>(std::lround(settings.video.physicalHeight / density)));
     clampWindowSizeToDisplay(displayIndex, windowW, windowH);
 
     window = SDL_CreateWindow("Dune Legacy", windowW, windowH, videoFlags);
@@ -983,11 +1005,13 @@ int main(int argc, char *argv[]) {
                     displayMode = *pDesktopMode;
                 }
 
-                const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h));
-                settings.video.physicalWidth = displayMode.w;
-                settings.video.physicalHeight = displayMode.h;
-                settings.video.width = static_cast<int>(std::floor(displayMode.w / factor));
-                settings.video.height = static_cast<int>(std::floor(displayMode.h / factor));
+                const int pixelsW = modePixelsW(displayMode);
+                const int pixelsH = modePixelsH(displayMode);
+                const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(pixelsW, pixelsH));
+                settings.video.physicalWidth = pixelsW;
+                settings.video.physicalHeight = pixelsH;
+                settings.video.width = static_cast<int>(std::floor(pixelsW / factor));
+                settings.video.height = static_cast<int>(std::floor(pixelsH / factor));
                 settings.video.preferredZoomLevel = 1;
 
                 myINIFile.setIntValue("Video","Width",settings.video.width);

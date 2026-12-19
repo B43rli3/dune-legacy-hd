@@ -135,8 +135,8 @@ void Window::handleInput(SDL_Event& event) {
         } break;
 
         case SDL_EVENT_MOUSE_WHEEL: {
-            if(event.wheel.y != 0) {
-                handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.y > 0));
+            if(event.wheel.integer_y != 0) {
+                handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.integer_y > 0));
             }
         } break;
 

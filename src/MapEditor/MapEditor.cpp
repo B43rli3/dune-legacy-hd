@@ -1146,7 +1146,7 @@ void MapEditor::processInput() {
                 } break;
 
                 case SDL_EVENT_MOUSE_WHEEL: {
-                    if (event.wheel.y != 0) {
+                    if (event.wheel.integer_y != 0) {
                         if(screenborder->isScreenCoordInsideMap(drawnMouseX, drawnMouseY) == true) {
                             //if mouse is not over side bar
                             int xpos = screenborder->screen2MapX(drawnMouseX);
@@ -1155,7 +1155,7 @@ void MapEditor::processInput() {
                             for(const Unit& unit : units) {
                                 Coord position = unit.position;
                                 if((position.x == xpos) && (position.y == ypos)) {
-                                    if(event.wheel.y > 0) {
+                                    if(event.wheel.integer_y > 0) {
                                         pInterface->onUnitRotateLeft(unit.id);
                                     } else {
                                         pInterface->onUnitRotateRight(unit.id);
@@ -1165,7 +1165,7 @@ void MapEditor::processInput() {
                             }
                         }
 
-                        pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.y > 0));
+                        pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.integer_y > 0));
                     }
                 } break;
 
