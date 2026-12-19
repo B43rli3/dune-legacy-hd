@@ -2,7 +2,7 @@
     Draws the light pass with known colors on every graphics API of this computer and compares the result with the
     formula on the CPU. Metal on macOS, Direct3D 12 and Vulkan on Windows, Vulkan on Linux must give the same picture.
 
-    shader_test             all drivers, exit code 0 = all good
+    shader_test             all available drivers, exit code 0 = all good
     shader_test --bench     also measures the light pass in 4K for every quality level
 */
 #include <LightPass.h>
@@ -178,10 +178,21 @@ int main(int argc, char* argv[]) {
         SDL_Log("SDL cannot be initialized: %s", SDL_GetError());
         return 1;
     }
-    bool ok = (SDL_GetNumGPUDrivers() > 0);
+    bool ok = true;
+    int numTested = 0;
     for(int i = 0; i < SDL_GetNumGPUDrivers(); i++) {
-        ok = testDriver(SDL_GetGPUDriver(i), withBench) && ok;
+        const char* driver = SDL_GetGPUDriver(i);
+        // SDL also lists drivers that this computer does not have, e.g. Vulkan on a Mac
+        if(!SDL_GPUSupportsShaderFormats(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, driver)) {
+            SDL_Log("%s: skipped, not available on this computer", driver);
+            continue;
+        }
+        ok = testDriver(driver, withBench) && ok;
+        numTested++;
+    }
+    if(numTested == 0) {
+        SDL_Log("No graphics API could be tested");
     }
     SDL_Quit();
-    return ok ? 0 : 1;
+    return (ok && (numTested > 0)) ? 0 : 1;
 }
