@@ -78,7 +78,7 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
 }
 
 const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
-    if(!settings.video.hdUnits || objPicID >= NUM_OBJPICS) {
+    if(!settings.video.hdGraphics || !settings.video.hdUnits || objPicID >= NUM_OBJPICS) {
         return nullptr;
     }
 
@@ -96,7 +96,7 @@ const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
 }
 
 const HDSprite* HDSpriteManager::getSprite(const std::string& name) {
-    if(!settings.video.hdUnits) {
+    if(!settings.video.hdGraphics || !settings.video.hdUnits) {
         return nullptr;
     }
     auto iter = namedSprites.find(name);

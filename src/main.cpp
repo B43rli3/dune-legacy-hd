@@ -518,6 +518,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "UI Scale = 0                # 0 = automatic; else physical pixels per UI pixel (e.g. 2, 2.5, 3): bigger = larger map, buttons and menus\n"
                                 "Scaler = ScaleHD            # Scaler to use: ScaleHD = apply manual drawn mask to upscale, Scale2x = smooth edges, ScaleNN = nearest neighbour, \n"
                                 "RotateUnitGraphics = false  # Freely rotate unit graphics, e.g. carryall graphics\n"
+                                "HD Graphics = true          # Classic/HD switch (F8 in game): false = original graphics everywhere\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
@@ -846,6 +847,7 @@ int main(int argc, char *argv[]) {
             settings.video.uiScale = myINIFile.getFloatValue("Video","UI Scale", 0.0f);
             settings.video.scaler = myINIFile.getStringValue("Video","Scaler","ScaleHD");
             settings.video.rotateUnitGraphics = myINIFile.getBoolValue("Video","RotateUnitGraphics",false);
+            settings.video.hdGraphics = myINIFile.getBoolValue("Video","HD Graphics",true);
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
             settings.video.hdTerrain = myINIFile.getBoolValue("Video","HD Terrain",true);
             settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);

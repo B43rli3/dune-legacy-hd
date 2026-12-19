@@ -535,13 +535,17 @@ public:
     const HDSprite*  getHDSprite(unsigned int id) { return hdSpriteManager.getSprite(id); }
     const HDSprite*  getHDSprite(const std::string& name) { return hdSpriteManager.getSprite(name); }
 
-    /// HD terrain (data/hd/terrain), nullptr if switched off or not available
+    /// HD terrain (data/hd/terrain), nullptr if switched off or not available.
+    /// Stays loaded while the Classic/HD switch (F8) shows the classic terrain, so switching back is instant.
     const HDTerrain* getHDTerrain() {
+        if(!settings.video.hdTerrain) {
+            return nullptr;
+        }
         if(!hdTerrainTried) {
             hdTerrainTried = true;
-            hdTerrainLoaded = settings.video.hdTerrain && hdTerrain.load();
+            hdTerrainLoaded = hdTerrain.load();
         }
-        return hdTerrainLoaded ? &hdTerrain : nullptr;
+        return (hdTerrainLoaded && settings.video.hdGraphics) ? &hdTerrain : nullptr;
     }
 
 private:

@@ -339,8 +339,15 @@ void Tile::blitGround(int xPos, int yPos) {
     }
 }
 
+bool Tile::isHiddenForLocalTeam() const {
+    // HD sprites reach beyond their tile: units on unexplored tiles must not be drawn at all, otherwise their edges
+    // would show next to the shroud. The classic graphics were fully covered by the shroud, so nothing changes there.
+    const int teamID = pLocalHouse->getTeamID();
+    return (!debug && !isExploredByTeam(teamID)) || isFoggedByTeam(teamID);
+}
+
 void Tile::blitUndergroundUnits(int xPos, int yPos) const {
-    if (!hasAnUndergroundUnit() || isFoggedByTeam(pLocalHouse->getTeamID()))
+    if (!hasAnUndergroundUnit() || isHiddenForLocalTeam())
         return;
 
     auto current = getUndergroundUnit();
@@ -353,7 +360,7 @@ void Tile::blitUndergroundUnits(int xPos, int yPos) const {
 }
 
 void Tile::blitDeadUnits(int xPos, int yPos) {
-    if (isFoggedByTeam(pLocalHouse->getTeamID()))
+    if (isHiddenForLocalTeam())
         return;
 
     const auto zoomed_tile = world2zoomedWorld(TILESIZE);
@@ -412,7 +419,7 @@ void Tile::blitDeadUnits(int xPos, int yPos) {
 }
 
 void Tile::blitInfantry(int xPos, int yPos) {
-    if (isFoggedByTeam(pLocalHouse->getTeamID()))
+    if (isHiddenForLocalTeam())
         return;
 
     for (auto objectID : assignedInfantryList) {
@@ -430,7 +437,7 @@ void Tile::blitInfantry(int xPos, int yPos) {
 }
 
 void Tile::blitNonInfantryGroundUnits(int xPos, int yPos) {
-    if (isFoggedByTeam(pLocalHouse->getTeamID()))
+    if (isHiddenForLocalTeam())
         return;
 
     for (auto objectID : assignedNonInfantryGroundObjectList) {
@@ -452,7 +459,7 @@ void Tile::blitAirUnits(int xPos, int yPos) {
             continue;
         }
 
-        if (!isFoggedByTeam(pLocalHouse->getTeamID()) || (pAirUnit->getOwner() == pLocalHouse)) {
+        if (!isHiddenForLocalTeam() || (pAirUnit->getOwner() == pLocalHouse)) {
             if (pAirUnit->isVisible(pLocalHouse->getTeamID())) {
                 if (location == pAirUnit->getLocation()) {
                     pAirUnit->blitToScreen();

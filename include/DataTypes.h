@@ -182,8 +182,9 @@ public:
         std::string scaler;
         bool        rotateUnitGraphics;
         bool        grabMouse = true;   ///< keep the mouse inside the window while playing (edge scrolling)
-        bool        hdUnits;
-        bool        hdTerrain = true;   ///< use HD terrain from data/hd/terrain where available            ///< use HD unit sprites from data/hd/units where available
+        bool        hdGraphics = true;  ///< master switch Classic/HD (F8 in game); false = original graphics everywhere
+        bool        hdUnits;            ///< use HD unit sprites from data/hd/units where available
+        bool        hdTerrain = true;   ///< use HD terrain from data/hd/terrain where available
     } video;
 
     class AudioClass {

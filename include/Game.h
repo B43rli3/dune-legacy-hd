@@ -48,6 +48,8 @@
 #include <cmath>
 #include <array>
 
+#include <SoftFog.h>
+
 // forward declarations
 class ObjectBase;
 class InGameMenu;
@@ -229,6 +231,15 @@ public:
         This method resumes the current paused game.
     */
     void resumeGame();
+
+    /**
+        Switches between the classic and the HD graphics (F8). Only the drawing changes, the simulation is untouched,
+        so this is safe in multiplayer games and replays. The choice is saved to the config file.
+    */
+    void toggleHDGraphics();
+
+    /// draws the last classic/HD frame over the new one while the switch fades (0.3 s)
+    void drawHDSwitchFade();
 
     /**
         This method writes out an object to a stream.
@@ -819,6 +830,11 @@ private:
     bool    bReplay = false;                    ///< Is this game actually a replay
 
     bool    bShowFPS = false;                   ///< Show the FPS
+
+    SDL_Texture* hdSwitchFadeTexture = nullptr; ///< last frame before the Classic/HD switch (F8), faded out over the new look
+    Uint32  hdSwitchFadeStart = 0;              ///< SDL_GetTicks() of the last Classic/HD switch, 0 = no fade running
+
+    SoftFog softFog;                            ///< soft shroud and fog of war for the HD look
 
     bool    bShowTime = false;                  ///< Show how long this game is running
 

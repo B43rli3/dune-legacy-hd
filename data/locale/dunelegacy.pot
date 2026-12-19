@@ -2701,3 +2701,9 @@ msgstr ""
 #: src/units/MCV.cpp:87
 msgid "You cannot deploy here."
 msgstr ""
+
+msgid "HD graphics (F8: classic)"
+msgstr ""
+
+msgid "Classic graphics (F8: HD)"
+msgstr ""
