@@ -103,6 +103,15 @@ public:
     /// call it before the world is drawn: remembers the HD sprites for the light until draw()
     void beginFrame();
 
+    /**
+        Dust behind a vehicle that drives on sand or spice, nothing on other ground. Call it once per game cycle.
+        \param seed        spreads the puffs of several vehicles over time, e.g. an object ID
+        \param x, y        middle of the vehicle in world coordinates
+        \param dx, dy      movement in this cycle
+        \param scale       1 = tank
+    */
+    void addVehicleDust(Uint32 seed, float x, float y, float dx, float dy, float scale, Uint32 cycle);
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 
