@@ -9,15 +9,13 @@ name: Windows and Mac check
 on:
   pull_request:
     paths-ignore: [ '**.md' ]
-  push:                                       # TEMPORARY: first trial run before there is a pull request
-    branches: [ claude/ci-windows-mac ]
 
 permissions:
   contents: read
 
 # a newer push to the same pull request cancels the running check
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
