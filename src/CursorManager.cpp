@@ -24,6 +24,9 @@
 #include <structures/StructureBase.h>
 #include <structures/Palace.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
 struct CursorCache {
     SDL_Cursor* normal = nullptr;
@@ -31,34 +34,34 @@ struct CursorCache {
     SDL_Cursor* attack = nullptr;
     SDL_Cursor* capture = nullptr;
     SDL_Cursor* carryallDrop = nullptr;
-
-    ~CursorCache() {
-        if(normal) {
-            SDL_FreeCursor(normal);
-            normal = nullptr;
-        }
-        if(move) {
-            SDL_FreeCursor(move);
-            move = nullptr;
-        }
-        if(attack) {
-            SDL_FreeCursor(attack);
-            attack = nullptr;
-        }
-        if(capture) {
-            SDL_FreeCursor(capture);
-            capture = nullptr;
-        }
-        if(carryallDrop) {
-            SDL_FreeCursor(carryallDrop);
-            carryallDrop = nullptr;
-        }
-    }
+    float scale = 0.0f;     ///< size of the cursors relative to the original graphics, 0 = not created yet
 };
 
-CursorCache& getCursorCache() {
-    static CursorCache cache;
-    return cache;
+CursorCache cursorCache;
+
+void freeCursorCache(CursorCache& cache) {
+    for(SDL_Cursor* pCursor : { cache.normal, cache.move, cache.attack, cache.capture, cache.carryallDrop }) {
+        if(pCursor != nullptr) {
+            SDL_FreeCursor(pCursor);
+        }
+    }
+    cache = CursorCache();
+}
+
+/// The system draws the cursor, so the logical size of the renderer does not apply to it. Returns the size of a logical
+/// pixel in window units (pixels on Windows and Linux, points on macOS, the same units a cursor is measured in).
+float getCursorScale() {
+    int windowW = 0;
+    int windowH = 0;
+    if(window != nullptr) {
+        SDL_GetWindowSize(window, &windowW, &windowH);
+    }
+    if(windowW <= 0 || windowH <= 0 || settings.video.width <= 0 || settings.video.height <= 0) {
+        return 1.0f;
+    }
+
+    const float scale = std::min(static_cast<float>(windowW) / settings.video.width, static_cast<float>(windowH) / settings.video.height);
+    return std::max(1.0f, scale);
 }
 
 inline Uint32 getPixelValue(SDL_Surface* surface, int x, int y) {
@@ -118,13 +121,73 @@ SDL_Point findTopLeftOpaquePixel(SDL_Surface* surface) {
 }
 }
 
-CursorManager::CursorManager() : 
-    normalCursor(nullptr),
-    moveCursor(nullptr),
-    attackCursor(nullptr),
-    captureCursor(nullptr),
-    carryallDropCursor(nullptr),
-    initialized(false) {
+namespace {
+/// creates a cursor from a color-keyed surface, enlarged by scale; hard pixel edges like the rest of the classic graphics
+SDL_Cursor* createScaledCursor(SDL_Surface* surface, SDL_Point hotspot, float scale) {
+    if(surface == nullptr) {
+        return nullptr;
+    }
+
+    const int width = std::max(1, static_cast<int>(std::lround(surface->w * scale)));
+    const int height = std::max(1, static_cast<int>(std::lround(surface->h * scale)));
+    sdl2::surface_ptr scaled{ SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888) };
+    if(scaled == nullptr || SDL_LockSurface(surface) != 0) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "CursorManager: Failed to scale cursor: %s", SDL_GetError());
+        return SDL_CreateColorCursor(surface, hotspot.x, hotspot.y);
+    }
+
+    Uint32 colorKey = 0;
+    const bool hasColorKey = SDL_GetColorKey(surface, &colorKey) == 0;
+
+    for(int y = 0; y < height; ++y) {
+        Uint32* pRow = reinterpret_cast<Uint32*>(static_cast<Uint8*>(scaled->pixels) + y * scaled->pitch);
+        for(int x = 0; x < width; ++x) {
+            const Uint32 pixel = getPixelValue(surface, x * surface->w / width, y * surface->h / height);
+            Uint8 r = 0;
+            Uint8 g = 0;
+            Uint8 b = 0;
+            Uint8 a = 0;
+            if(!hasColorKey || pixel != colorKey) {
+                SDL_GetRGBA(pixel, surface->format, &r, &g, &b, &a);
+            }
+            pRow[x] = SDL_MapRGBA(scaled->format, r, g, b, a);
+        }
+    }
+    SDL_UnlockSurface(surface);
+
+    return SDL_CreateColorCursor(scaled.get(), hotspot.x * width / surface->w, hotspot.y * height / surface->h);
+}
+
+SDL_Cursor* createCenteredCursor(unsigned int uiGraphicID, float scale) {
+    SDL_Surface* surface = pGFXManager->getUIGraphicSurface(uiGraphicID);
+    return (surface != nullptr) ? createScaledCursor(surface, SDL_Point{ surface->w / 2, surface->h / 2 }, scale) : nullptr;
+}
+
+/// (re)creates the cursors if the window scale has changed
+CursorCache& getCursorCache() {
+    const float scale = getCursorScale();
+    if((pGFXManager == nullptr) || (cursorCache.scale == scale)) {
+        return cursorCache;
+    }
+
+    CursorCache newCache;
+    newCache.scale = scale;
+    if(SDL_Surface* normalSurface = pGFXManager->getUIGraphicSurface(UI_CursorNormal)) {
+        newCache.normal = createScaledCursor(normalSurface, findTopLeftOpaquePixel(normalSurface), scale);
+    }
+    newCache.move = createCenteredCursor(UI_CursorMove_Zoomlevel0, scale);
+    newCache.attack = createCenteredCursor(UI_CursorAttack_Zoomlevel0, scale);
+    newCache.capture = createCenteredCursor(UI_CursorCapture_Zoomlevel0, scale);
+    newCache.carryallDrop = createCenteredCursor(UI_CursorCarryallDrop_Zoomlevel0, scale);
+
+    freeCursorCache(cursorCache);
+    cursorCache = newCache;
+    SDL_Log("Mouse cursor scale: %.2f", scale);
+    return cursorCache;
+}
+}
+
+CursorManager::CursorManager() : initialized(false) {
 }
 
 CursorManager::~CursorManager() {
@@ -136,55 +199,23 @@ void CursorManager::initialize() {
         return;
     }
 
-    auto& cache = getCursorCache();
+    showNormalCursor();
+    initialized = true;
+}
 
-    if(cache.normal == nullptr) {
-        SDL_Surface* normalSurface = pGFXManager->getUIGraphicSurface(UI_CursorNormal);
-        SDL_Surface* moveSurface = pGFXManager->getUIGraphicSurface(UI_CursorMove_Zoomlevel0);
-        SDL_Surface* attackSurface = pGFXManager->getUIGraphicSurface(UI_CursorAttack_Zoomlevel0);
-        SDL_Surface* captureSurface = pGFXManager->getUIGraphicSurface(UI_CursorCapture_Zoomlevel0);
-        SDL_Surface* carryallDropSurface = pGFXManager->getUIGraphicSurface(UI_CursorCarryallDrop_Zoomlevel0);
-
-        if (normalSurface) {
-            SDL_Point hotspot = findTopLeftOpaquePixel(normalSurface);
-            cache.normal = SDL_CreateColorCursor(normalSurface, hotspot.x, hotspot.y);
-        }
-        if (moveSurface) {
-            cache.move = SDL_CreateColorCursor(moveSurface, moveSurface->w / 2, moveSurface->h / 2);
-        }
-        if (attackSurface) {
-            cache.attack = SDL_CreateColorCursor(attackSurface, attackSurface->w / 2, attackSurface->h / 2);
-        }
-        if (captureSurface) {
-            cache.capture = SDL_CreateColorCursor(captureSurface, captureSurface->w / 2, captureSurface->h / 2);
-        }
-        if (carryallDropSurface) {
-            cache.carryallDrop = SDL_CreateColorCursor(carryallDropSurface, carryallDropSurface->w / 2, carryallDropSurface->h / 2);
-        }
-    }
-
-    normalCursor = cache.normal;
-    moveCursor = cache.move;
-    attackCursor = cache.attack;
-    captureCursor = cache.capture;
-    carryallDropCursor = cache.carryallDrop;
-
-    // Set default cursor
-    if (normalCursor) {
-        SDL_SetCursor(normalCursor);
+void CursorManager::showNormalCursor() {
+    if(SDL_Cursor* pCursor = getCursorCache().normal) {
+        SDL_SetCursor(pCursor);
         SDL_ShowCursor(SDL_ENABLE);
     }
+}
 
-    initialized = true;
+void CursorManager::freeCursors() {
+    freeCursorCache(cursorCache);
 }
 
 void CursorManager::cleanup() {
     initialized = false;
-    normalCursor = nullptr;
-    moveCursor = nullptr;
-    attackCursor = nullptr;
-    captureCursor = nullptr;
-    carryallDropCursor = nullptr;
 }
 
 void CursorManager::setCursorMode(int mode) {
@@ -192,28 +223,28 @@ void CursorManager::setCursorMode(int mode) {
         return;
     }
 
-    SDL_Cursor* cursorToSet = normalCursor; // Default fallback
+    const CursorCache& cache = getCursorCache();
+    SDL_Cursor* cursorToSet = nullptr;
 
     switch (mode) {
-        case Game::CursorMode_Normal:
-        case Game::CursorMode_Placing:
-            cursorToSet = normalCursor;
-            break;
         case Game::CursorMode_Move:
-            cursorToSet = moveCursor ? moveCursor : normalCursor;
+            cursorToSet = cache.move;
             break;
         case Game::CursorMode_Attack:
-            cursorToSet = attackCursor ? attackCursor : normalCursor;
+            cursorToSet = cache.attack;
             break;
         case Game::CursorMode_Capture:
-            cursorToSet = captureCursor ? captureCursor : normalCursor;
+            cursorToSet = cache.capture;
             break;
         case Game::CursorMode_CarryallDrop:
-            cursorToSet = carryallDropCursor ? carryallDropCursor : normalCursor;
+            cursorToSet = cache.carryallDrop;
             break;
         default:
-            cursorToSet = normalCursor;
             break;
+    }
+
+    if (cursorToSet == nullptr) {
+        cursorToSet = cache.normal;
     }
 
     if (cursorToSet) {

@@ -57,6 +57,7 @@
 #include <mmath.h>
 
 #include <CutScenes/Intro.h>
+#include <CursorManager.h>
 #include <Game.h>
 #include <GameInitSettings.h>
 #include <sand.h>
@@ -278,6 +279,9 @@ void toogleFullscreen()
             SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
         }
     }
+
+    // the window size may have changed: adapt the cursor size (the game sets its own cursor again in the next frame)
+    CursorManager::showNormalCursor();
 
     // we just need to flush all events; otherwise we might get them twice
     SDL_PumpEvents();
@@ -1160,6 +1164,7 @@ int main(int argc, char *argv[]) {
 #endif
 
                 GUIStyle::setGUIStyle(std::make_unique<DuneStyle>());
+                CursorManager::showNormalCursor();
 
                 if(bFirstInit == true) {
                     SDL_Log("Starting sound player...");
@@ -1250,6 +1255,7 @@ int main(int argc, char *argv[]) {
             }
 
             if(bExitGame == true) {
+                CursorManager::freeCursors();
                 TTF_Quit();
                 SDL_Quit();
             }
