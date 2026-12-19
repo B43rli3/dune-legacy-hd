@@ -66,8 +66,10 @@ namespace {
 
     SDL_Color parseColor(const std::string& hex) {
         SDL_Color c{ 255, 255, 255, 255 };
-        if(hex.size() == 7 && hex[0] == '#') {
-            const unsigned long v = std::stoul(hex.substr(1), nullptr, 16);
+        // ui.ini writes colors without '#' (the INI reader treats '#' as a comment)
+        const std::string digits = (!hex.empty() && hex[0] == '#') ? hex.substr(1) : hex;
+        if(digits.size() == 6) {
+            const unsigned long v = std::stoul(digits, nullptr, 16);
             c.r = static_cast<Uint8>((v >> 16) & 0xFF);
             c.g = static_cast<Uint8>((v >> 8) & 0xFF);
             c.b = static_cast<Uint8>(v & 0xFF);
@@ -137,11 +139,11 @@ bool HDUI::load() {
 
         for(const char* name : { "outline", "steel_hi", "steel", "steel_lo", "groove", "panel", "panel_lo", "field",
                                  "sand_hi", "sand", "sand_lo", "text", "text_dim", "text_sand", "ok", "warn", "bad" }) {
-            colors[name] = parseColor(ini.getStringValue("Colors", name, "#ffffff"));
+            colors[name] = parseColor(ini.getStringValue("Colors", name, "ffffff"));
         }
         static constexpr const char* HOUSE_KEYS[6] = { "harkonnen", "atreides", "ordos", "fremen", "sardaukar", "mercenary" };
         for(int h = 0; h < 6; h++) {
-            houseGlow[h] = parseColor(ini.getStringValue("Glow", HOUSE_KEYS[h], "#ffffff"));
+            houseGlow[h] = parseColor(ini.getStringValue("Glow", HOUSE_KEYS[h], "ffffff"));
         }
 
         fontData[Title] = readWholeFile("hd/ui/fonts/Rajdhani-Bold.ttf");

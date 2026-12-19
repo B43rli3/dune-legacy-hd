@@ -18,6 +18,10 @@
 #include <misc/SDL3Compat.h>
 #include <GUI/dune/NewsTicker.h>
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -77,6 +81,33 @@ void NewsTicker::draw(Point position) {
     }
 
     SDL_Rect dest = calcDrawingRect(pBackground, position.x, position.y);
+
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: dark field with a faint glow, Exo 2 text that scrolls up like the classic one
+        const SDL_FRect field = { static_cast<float>(dest.x), static_cast<float>(dest.y), static_cast<float>(dest.w), static_cast<float>(dest.h) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 80;
+        pUI->drawPart(HDUI::Field, field, glow);
+        if(messages.empty()) {
+            return;
+        }
+        if(timer++ == MESSAGESCROLLTIME) {
+            timer = -MESSAGETIME;
+            messages.pop();
+            if(messages.empty()) {
+                return;
+            }
+        }
+        const float inset = pUI->getContentInset(HDUI::Field);
+        const SDL_Rect clip = { dest.x + 2, dest.y + 2, dest.w - 4, dest.h - 4 };
+        SDL_SetRenderClipRect(renderer, &clip);
+        const float scroll = (timer > 0) ? static_cast<float>(timer / MESSAGESCROLLSPEED) : 0.0f;
+        pUI->drawText(messages.front(), HDUI::Body, std::min(12.0f, field.h * 0.6f), pUI->getColor("text"),
+                      SDL_FRect{ field.x + inset + 4.0f, field.y - scroll, field.w - 2.0f * inset, field.h }, HDUI::Align::Left);
+        SDL_SetRenderClipRect(renderer, nullptr);
+        return;
+    }
+
     sdl3::renderTexture(renderer, pBackground, nullptr, &dest);
 
     // draw message
