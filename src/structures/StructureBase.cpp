@@ -159,7 +159,7 @@ void StructureBase::blitToScreen() {
         pHDSprite->draw(renderer, 0.0f,
                         screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2,
                         screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2,
-                        tilePixels, getOwner()->getHouseID(), index - 2);
+                        tilePixels, getOwner()->getHouseID(), HDSpriteUtil::structureFrame(pHDSprite->getInfo(), index));
     } else {
         int indexX = index % numImagesX;
         int indexY = index / numImagesX;

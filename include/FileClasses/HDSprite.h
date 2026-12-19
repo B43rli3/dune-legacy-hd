@@ -68,6 +68,7 @@ struct HDSpriteInfo {
     float muzzleForward = 0.0f;     ///< distance pivot - end of the barrel in map tiles, 0 = no weapon
     float muzzleHeight = 0.0f;      ///< how far the barrel is drawn above the pivot in map tiles
     float muzzleSpread = 0.0f;      ///< twin barrels: distance of each barrel from the middle in map tiles
+    std::vector<int> classicFrames; ///< structures: HD frame for classic frame 2, 3, ...; empty = the same order
     std::string mask;               ///< mask file name, empty = no house color
     std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
 };
@@ -92,6 +93,12 @@ namespace HDSpriteUtil {
 
     /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
     int directionForAngle(float angle8, int directions);
+
+    /// reads the list "0,0,1,1" of sprite.ini; throws if an entry is not one of the frames
+    std::vector<int> parseClassicFrames(const std::string& list, int frames);
+
+    /// HD frame of a structure for a classic frame (2 = first frame after the construction site)
+    int structureFrame(const HDSpriteInfo& info, int classicFrame);
 
     /**
         End of the barrel relative to the pivot, for the direction that is drawn for this angle.

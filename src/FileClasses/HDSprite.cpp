@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
+#include <sstream>
 
 namespace HDSpriteUtil {
 
@@ -119,6 +120,29 @@ HDImage downscaleHalf(const HDImage& src) {
         }
     }
     return dst;
+}
+
+std::vector<int> parseClassicFrames(const std::string& list, int frames) {
+    std::vector<int> result;
+    std::istringstream stream(list);
+    std::string entry;
+    while(std::getline(stream, entry, ',')) {
+        std::istringstream number(entry);
+        int frame = -1;
+        if(!(number >> frame) || (frame < 0) || (frame >= frames)) {
+            throw std::runtime_error("HDSprite: invalid entry in ClassicFrames: " + entry);
+        }
+        result.push_back(frame);
+    }
+    return result;
+}
+
+int structureFrame(const HDSpriteInfo& info, int classicFrame) {
+    const int index = std::max(0, classicFrame - 2);
+    if(info.classicFrames.empty()) {
+        return index % std::max(1, info.frames);
+    }
+    return info.classicFrames[std::min(static_cast<size_t>(index), info.classicFrames.size() - 1)];
 }
 
 int directionForAngle(float angle8, int directions) {
