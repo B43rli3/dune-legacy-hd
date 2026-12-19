@@ -31,7 +31,7 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Sonic tank | `Tank_Base` + `Sonictank_Gun` | shares the battle tank hull |
 | Rocket launcher | `Tank_Base` + `Launcher_Gun` | shares the battle tank hull |
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
-| Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4, same pivot as the body |
+| Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
 
 Units with a turret switch to HD only when hull **and** turret packs exist, so a classic
@@ -46,6 +46,13 @@ Convert them with:
 ```
 python3 tools/hd/pack_unit.py out/tank/sheets tank \
     --layer hull=Tank_Base --layer turret=Tank_Gun --out data/hd/units
+```
+
+Animated graphics have one row per animation frame in the input sheet. Pass `--frames`:
+
+```
+python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
+    --layer sand=Harvester_Sand --frames 4 --out data/hd/units
 ```
 
 ## How it is drawn
