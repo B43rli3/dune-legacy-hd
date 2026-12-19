@@ -21,6 +21,8 @@
 
 #include <globals.h>
 
+#include <FileClasses/GFXManager.h>
+
 #include <Map.h>
 #include <ScreenBorder.h>
 #include <data.h>
@@ -189,9 +191,123 @@ void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cy
     }
 }
 
-void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uint32 cycle) {
+namespace {
+    constexpr struct { Uint32 explosionID; unsigned int objPicID; } animationTable[] = {
+        { Explosion_Small,          ObjPic_ExplosionSmall },
+        { Explosion_Medium1,        ObjPic_ExplosionMedium1 },
+        { Explosion_Medium2,        ObjPic_ExplosionMedium2 },
+        { Explosion_Large1,         ObjPic_ExplosionLarge1 },
+        { Explosion_Large2,         ObjPic_ExplosionLarge2 },
+        { Explosion_Gas,            ObjPic_Hit_Gas },
+        { Explosion_ShellSmall,     ObjPic_Hit_ShellSmall },
+        { Explosion_ShellMedium,    ObjPic_Hit_ShellMedium },
+        { Explosion_ShellLarge,     ObjPic_Hit_ShellLarge },
+        { Explosion_SmallUnit,      ObjPic_ExplosionSmallUnit },
+        { Explosion_Flames,         ObjPic_ExplosionFlames },
+        { Explosion_SpiceBloom,     ObjPic_ExplosionSpiceBloom }
+    };
+}
+
+const HDSprite* ParticleSystem::getAnimation(Uint32 explosionID) {
+    for(const auto& entry : animationTable) {
+        if(entry.explosionID == explosionID) {
+            return pGFXManager->getHDEffect(entry.objPicID);
+        }
+    }
+    return nullptr;
+}
+
+namespace {
+    /// duration of an HD animation in game cycles (62 per second at normal speed)
+    Uint32 animationCycles(Uint32 explosionID) {
+        switch(explosionID) {
+            case Explosion_ShellSmall:
+            case Explosion_ShellMedium:     return 26;
+            case Explosion_ShellLarge:      return 32;
+            case Explosion_Small:
+            case Explosion_SmallUnit:       return 42;
+            case Explosion_Large1:
+            case Explosion_Large2:          return 62;
+            case Explosion_Gas:             return 62;
+            case Explosion_SpiceBloom:      return 80;
+            case Explosion_Flames:          return 126;     // like the classic animation: 21 frames of 6 cycles
+            default:                        return 52;
+        }
+    }
+}
+
+void ParticleSystem::loadAnimations() {
+    if(animationsLoaded) {
+        return;
+    }
+    // all at once, otherwise the game would stutter at the first explosion of each type
+    animationsLoaded = true;
+    const Uint64 start = SDL_GetTicksNS();
+    std::vector<unsigned int> ids;
+    for(const auto& entry : animationTable) {
+        ids.push_back(entry.objPicID);
+    }
+    pGFXManager->preloadHDEffects(ids);
+    int count = 0;
+    for(const unsigned int id : ids) {
+        if(const HDSprite* pSprite = pGFXManager->getHDEffect(id)) {
+            pSprite->createTextures(renderer);
+            count++;
+        }
+    }
+    SDL_Log("HD effects: %d explosion animations loaded in %d ms", count, static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
+}
+
+void ParticleSystem::addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth) {
+    animations.push_back({ explosionID, position, house, birth, animationCycles(explosionID) });
+}
+
+void ParticleSystem::drawAnimations(Uint32 cycle) {
+    loadAnimations();
+
+    animations.erase(std::remove_if(animations.begin(), animations.end(),
+                                    [cycle](const Animation& a) { return cycle - a.birth >= a.life; }),
+                     animations.end());
+
+    constexpr float GLOW_STRENGTH = 0.25f;      // the fire is already bright in the color atlas
+    constexpr Uint32 FLAMES_FRAME_CYCLES = 3;
+    constexpr Uint32 FLAMES_FADE_CYCLES = 24;
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    for(const Animation& a : animations) {
+        const HDSprite* pSprite = getAnimation(a.explosionID);
+        if(pSprite == nullptr) {
+            continue;
+        }
+        const HDSpriteInfo& info = pSprite->getInfo();
+        const int size = static_cast<int>(std::ceil(info.worldScale * TILESIZE));
+        if(!screenborder->isInsideScreen(a.position, Coord(size, size))
+           || Tile::isWorldPosHiddenInHD(static_cast<float>(a.position.x), static_cast<float>(a.position.y))) {
+            continue;
+        }
+        const Uint32 age = cycle - a.birth;
+        int frame = static_cast<int>(age * static_cast<Uint32>(info.frames) / a.life);
+        float alpha = 1.0f;
+        if(a.explosionID == Explosion_Flames) {
+            // a loop; not every fire starts with the same picture
+            frame = static_cast<int>((age / FLAMES_FRAME_CYCLES + static_cast<Uint32>(a.position.x + 3*a.position.y)) % static_cast<Uint32>(info.frames));
+            alpha = std::min(1.0f, static_cast<float>(a.life - age) / FLAMES_FADE_CYCLES);
+        }
+        const int x = screenborder->world2screenX(a.position.x);
+        const int y = screenborder->world2screenY(a.position.y);
+        pSprite->draw(renderer, 0.0f, x, y, tilePixels, a.house, frame, alpha, GLOW_STRENGTH);
+    }
+}
+
+void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int house, Uint32 cycle) {
     if(!isEnabled()) {
         return;
+    }
+
+    // the animation already contains fire, smoke and dust: add only light, sparks and some lingering smoke
+    loadAnimations();
+    const bool animated = (getAnimation(explosionID) != nullptr);
+    if(animated) {
+        addAnimation(explosionID, position, house, cycle);
     }
 
     const float x = static_cast<float>(position.x);
@@ -205,7 +321,9 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uin
             const float s = (explosionID == Explosion_ShellSmall) ? 0.5f : ((explosionID == Explosion_ShellMedium) ? 0.75f : 1.0f);
             addLight(x, y, 70.0f * s, 0.5f, cycle, 8);
             addSparks(x, y, static_cast<int>(4 + 5*s), 3.0f + 2.0f*s, cycle);
-            addDust(x, y, 0.6f * s + 0.3f, static_cast<int>(2 + 3*s), cycle);
+            if(!animated) {
+                addDust(x, y, 0.6f * s + 0.3f, static_cast<int>(2 + 3*s), cycle);
+            }
         } return;
 
         case Explosion_Gas: {
@@ -213,6 +331,10 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uin
         } return;
 
         case Explosion_SpiceBloom: {
+            if(animated) {
+                addLight(x, y, 200.0f, 0.4f, cycle, 30);
+                return;
+            }
             addDust(x, y, 2.5f, 24, cycle);
             for(int i = 0; i < 16; i++) {
                 addPuff(x + random(-40.0f, 40.0f), y + random(-40.0f, 40.0f), 30.0f, random(80.0f, 130.0f), SDL_Color{ 196, 112, 52, 255 },
@@ -224,7 +346,9 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uin
             // a wreck keeps burning as long as the classic animation runs (21 frames of 6 cycles)
             for(int i = 0; i < 24; i++) {
                 const auto delay = static_cast<Uint32>(i * 5);
-                addFire(x + random(-12.0f, 12.0f), y + random(-10.0f, 10.0f), random(18.0f, 30.0f), cycle + delay, static_cast<Uint32>(random(14.0f, 26.0f)));
+                if(!animated) {
+                    addFire(x + random(-12.0f, 12.0f), y + random(-10.0f, 10.0f), random(18.0f, 30.0f), cycle + delay, static_cast<Uint32>(random(14.0f, 26.0f)));
+                }
                 addPuff(x + random(-10.0f, 10.0f), y - 8.0f, 14.0f, random(40.0f, 62.0f), SDL_Color{ 48, 44, 42, 255 }, 0.45f, 0.65f,
                         cycle + delay + 4, static_cast<Uint32>(random(55.0f, 100.0f)));
                 if(i % 3 == 0) {
@@ -244,21 +368,24 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uin
 
     addLight(x, y, 230.0f * scale, 0.55f, cycle, static_cast<Uint32>(16 + 10*scale));
 
-    const int numFire = static_cast<int>(4 + 6*scale);
+    const int numFire = animated ? 0 : static_cast<int>(4 + 6*scale);
     for(int i = 0; i < numFire; i++) {
         addFire(x + random(-14.0f, 14.0f) * scale, y + random(-14.0f, 14.0f) * scale, random(34.0f, 58.0f) * scale,
                 cycle + static_cast<Uint32>(random(0.0f, 7.0f)), static_cast<Uint32>(random(16.0f, 32.0f)));
     }
 
     addSparks(x, y, static_cast<int>(8 + 14*scale), 4.0f + 3.0f*scale, cycle);
-    addDust(x, y, 0.9f * scale, static_cast<int>(3 + 3*scale), cycle);
+    if(!animated) {
+        addDust(x, y, 0.9f * scale, static_cast<int>(3 + 3*scale), cycle);
+    }
 
-    const int numSmoke = static_cast<int>(4 + 6*scale);
+    const Uint32 smokeDelay = animated ? animationCycles(explosionID) / 2 : 0;
+    const int numSmoke = animated ? 3 : static_cast<int>(4 + 6*scale);
     for(int i = 0; i < numSmoke; i++) {
         const auto gray = static_cast<Uint8>(random(40.0f, 72.0f));
         addPuff(x + random(-16.0f, 16.0f) * scale, y + random(-16.0f, 16.0f) * scale, 24.0f * scale, random(58.0f, 92.0f) * scale,
                 SDL_Color{ gray, gray, gray, 255 }, 0.5f, random(0.2f, 0.5f),
-                cycle + static_cast<Uint32>(random(6.0f, 20.0f)), static_cast<Uint32>(random(60.0f, 120.0f)));
+                cycle + smokeDelay + static_cast<Uint32>(random(6.0f, 20.0f)), static_cast<Uint32>(random(60.0f, 120.0f)));
     }
 }
 
@@ -443,10 +570,16 @@ void ParticleSystem::render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode 
 }
 
 void ParticleSystem::draw(Uint32 cycle) {
-    if(!isEnabled() || textureFailed) {
+    if(!isEnabled()) {
         flashes.clear();
         return;
     }
+    drawAnimations(cycle);
+    if(textureFailed) {
+        flashes.clear();
+        return;
+    }
+
     const Uint64 start = SDL_GetPerformanceCounter();
 
     smokeQuads.clear();

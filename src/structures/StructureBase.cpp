@@ -141,7 +141,30 @@ void StructureBase::assignToMap(const Coord& pos) {
     }
 }
 
+int StructureBase::getConstructionSiteFrame() const {
+    if(itemID == Structure_Wall) {
+        return -1;      // the frame of a wall selects its shape
+    }
+    if(fogged) {
+        return (lastVisibleFrame < 2) ? 0 : -1;
+    }
+    // The classic graphics blink between the first site and the finished structure. The HD graphics grow instead:
+    // first site, second site, structure. The timer counts down from 6, the first step takes twice as long.
+    return (justPlacedTimer >= 5) ? 0 : ((justPlacedTimer >= 2) ? 1 : -1);
+}
+
+const HDSprite* StructureBase::getHDConstructionSite() const {
+    return pGFXManager->getHDSprite("ConstructionSite_" + std::to_string(structureSize.x) + "x" + std::to_string(structureSize.y));
+}
+
 const HDSprite* StructureBase::getHDStructureSprite() const {
+    if(getConstructionSiteFrame() >= 0) {
+        const HDSprite* pSite = getHDConstructionSite();
+        if(pSite != nullptr) {
+            return pSite;
+        }
+    }
+
     // the frame of a wall or turret selects its shape or direction, not an animation step
     if((graphicID < 0) || (itemID == Structure_Wall) || (itemID == Structure_GunTurret) || (itemID == Structure_RocketTurret)) {
         return nullptr;
@@ -152,14 +175,24 @@ const HDSprite* StructureBase::getHDStructureSprite() const {
 void StructureBase::blitToScreen() {
     int index = fogged ? lastVisibleFrame : curAnimFrame;
 
-    // frames 0 and 1 show the construction site of a structure that was just placed; HD packs start with frame 2
-    const HDSprite* pHDSprite = (index >= 2) ? getHDStructureSprite() : nullptr;
+    const HDSprite* pHDSprite = getHDStructureSprite();
+    int hdFrame = 0;
+    if(pHDSprite != nullptr) {
+        const int siteFrame = getConstructionSiteFrame();
+        if((siteFrame >= 0) && (pHDSprite == getHDConstructionSite())) {
+            hdFrame = siteFrame;
+        } else if(index >= 2) {
+            hdFrame = HDSpriteUtil::structureFrame(pHDSprite->getInfo(), index);
+        } else {
+            pHDSprite = nullptr;    // no HD construction site: show the classic one, HD packs start with frame 2
+        }
+    }
     if(pHDSprite != nullptr) {
         const int tilePixels = world2zoomedWorld(TILESIZE);
         pHDSprite->draw(renderer, 0.0f,
                         screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2,
                         screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2,
-                        tilePixels, getOwner()->getHouseID(), HDSpriteUtil::structureFrame(pHDSprite->getInfo(), index));
+                        tilePixels, getOwner()->getHouseID(), hdFrame);
     } else {
         int indexX = index % numImagesX;
         int indexY = index / numImagesX;

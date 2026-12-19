@@ -1314,10 +1314,17 @@ void Game::drawStructures()
 
 void Game::startTestEffects()
 {
-    if((gameCycleCount == lastTestEffectsCycle) || (gameCycleCount % MILLI2CYCLES((testEffects == 2) ? 4200 : 2100) != 0)) {
+    if((gameCycleCount == lastTestEffectsCycle) || (gameCycleCount % MILLI2CYCLES((testEffects >= 2) ? 4200 : 2100) != 0)) {
         return;
     }
     lastTestEffectsCycle = gameCycleCount;
+
+    if(testEffects == 3) {
+        for(StructureBase* pStructure : structureList) {
+            pStructure->setJustPlaced();
+        }
+        return;
+    }
 
     if(testEffects == 2) {
         // muzzle flashes: the units of the player fire in 16 directions

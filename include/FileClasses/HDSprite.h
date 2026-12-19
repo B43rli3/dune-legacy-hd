@@ -142,8 +142,11 @@ public:
         \param tilePixels size of one map tile on screen in pixels
         \param house      HOUSETYPE of the owner, -1 = no house color
         \param frame      animation frame (wraps around Frames)
+        \param alpha      opacity, 0..1
+        \param emissiveStrength   how much of the glow atlas is added, 0..1
     */
-    void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0) const;
+    void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0,
+              float alpha = 1.0f, float emissiveStrength = 1.0f) const;
 
     const HDSpriteInfo& getInfo() const { return info; }
     bool hasMask() const { return hasPaint; }
@@ -176,8 +179,21 @@ public:
     /// HD-only graphics that have no classic ObjPic (e.g. "Deviator_Gun"); nullptr if there is no pack
     const HDSprite* getSprite(const std::string& name);
 
+    /// animation of an explosion from data/hd/fx/<ObjPicName>/; nullptr if there is no pack or HD effects are disabled
+    const HDSprite* getEffect(unsigned int objPicID);
+
+    /// loads several effects at once; the pictures are decoded on all processor cores
+    void preloadEffects(const std::vector<unsigned int>& objPicIDs);
+
 private:
+    struct PackFiles;
+    /// reads the files of a pack; nullptr if there is none. Not thread-safe
+    static std::unique_ptr<PackFiles> readPack(const std::string& name);
+    /// decodes the pictures, may run on any thread; nullptr after an error
+    static std::unique_ptr<HDSprite> decodePack(const PackFiles& files);
+    /// \param name   folder below data/hd/
     std::unique_ptr<HDSprite> load(const std::string& name);
+    const HDSprite* getNamed(const std::string& name);
     std::map<std::string, std::unique_ptr<HDSprite>> namedSprites;
     std::vector<std::unique_ptr<HDSprite>> sprites;
     std::vector<bool> tried;

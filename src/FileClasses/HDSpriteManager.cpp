@@ -24,6 +24,8 @@
 
 #include <globals.h>
 
+#include <algorithm>
+#include <atomic>
 #include <exception>
 
 static std::vector<uint8_t> readWholeFile(const std::string& filename) {
@@ -39,15 +41,32 @@ static std::vector<uint8_t> readWholeFile(const std::string& filename) {
     return data;
 }
 
-std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
-    const std::string dir = "hd/units/" + name + "/";
+/// the undecoded files of a pack
+struct HDSpriteManager::PackFiles {
+    std::string name;
+    HDSpriteInfo info;
+    std::vector<uint8_t> color;
+    std::vector<uint8_t> mask;
+    std::vector<uint8_t> accent;
+    std::vector<uint8_t> emissive;
+    int maxFrame = 0;
+};
+
+static void logLoadError(const std::string& name, const std::exception& e) {
+    SDL_Log("Warning: HD sprite for '%s' could not be loaded, using the classic graphic: %s", name.c_str(), e.what());
+}
+
+std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std::string& name) {
+    const std::string dir = "hd/" + name + "/";
     if(!pFileManager->exists(dir + "sprite.ini")) {
         return nullptr;
     }
 
     try {
+        auto files = std::make_unique<PackFiles>();
+        files->name = name;
+        HDSpriteInfo& info = files->info;
         INIFile ini(pFileManager->openFile(dir + "sprite.ini").get());
-        HDSpriteInfo info;
         info.directions = ini.getIntValue("Sprite", "Directions", info.directions);
         info.frames     = ini.getIntValue("Sprite", "Frames", info.frames);
         info.frameSize  = ini.getIntValue("Sprite", "FrameSize", info.frameSize);
@@ -62,29 +81,92 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
         info.mask       = ini.getStringValue("Sprite", "Mask", "");
         info.accent     = ini.getStringValue("Sprite", "Accent", "");
         info.emissive   = ini.getStringValue("Sprite", "Emissive", "");
-
-        HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
-        HDImage mask;
-        if(!info.mask.empty()) {
-            mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
+        if(info.emissive.empty() && (name.rfind("fx/", 0) == 0) && pFileManager->exists(dir + "glow.png")) {
+            info.emissive = "glow.png";
         }
 
-        HDImage accent;
-        if(!info.accent.empty()) {
-            accent = HDSpriteUtil::decodePNG(readWholeFile(dir + info.accent));
-        }
+        const auto readOptional = [&dir](const std::string& filename) {
+            return filename.empty() ? std::vector<uint8_t>{} : readWholeFile(dir + filename);
+        };
+        files->color = readWholeFile(dir + "color.png");
+        files->mask = readOptional(info.mask);
+        files->accent = readOptional(info.accent);
+        files->emissive = readOptional(info.emissive);
+        files->maxFrame = HDSpriteUtil::maxFrameForScreen(info, screenTextureScale);
+        return files;
+    } catch(std::exception& e) {
+        logLoadError(name, e);
+        return nullptr;
+    }
+}
 
-        HDImage emissive;
-        if(!info.emissive.empty()) {
-            emissive = HDSpriteUtil::decodePNG(readWholeFile(dir + info.emissive));
-        }
-
-        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale), accent, emissive);
-        SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", name.c_str(), info.directions, info.frames, info.frameSize);
+std::unique_ptr<HDSprite> HDSpriteManager::decodePack(const PackFiles& files) {
+    try {
+        const HDSpriteInfo& info = files.info;
+        const auto decodeOptional = [](const std::string& filename, const std::vector<uint8_t>& data) {
+            return filename.empty() ? HDImage{} : HDSpriteUtil::decodePNG(data);
+        };
+        auto sprite = std::make_unique<HDSprite>(info, HDSpriteUtil::decodePNG(files.color), decodeOptional(info.mask, files.mask), files.maxFrame,
+                                                 decodeOptional(info.accent, files.accent), decodeOptional(info.emissive, files.emissive));
+        SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", files.name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {
-        SDL_Log("Warning: HD sprite for '%s' could not be loaded, using the classic graphic: %s", name.c_str(), e.what());
+        logLoadError(files.name, e);
         return nullptr;
+    }
+}
+
+std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
+    const std::unique_ptr<PackFiles> files = readPack(name);
+    return (files != nullptr) ? decodePack(*files) : nullptr;
+}
+
+void HDSpriteManager::preloadEffects(const std::vector<unsigned int>& objPicIDs) {
+    if(!settings.video.hdGraphics || !settings.video.hdEffects) {
+        return;
+    }
+
+    struct Job {
+        std::unique_ptr<PackFiles> files;
+        std::unique_ptr<HDSprite>  sprite;
+    };
+    std::vector<Job> jobs;
+    for(const unsigned int id : objPicIDs) {
+        const std::string name = "fx/" + ObjPicNames.at(id);
+        if(namedSprites.count(name) == 0) {
+            if(auto files = readPack(name)) {
+                jobs.push_back({ std::move(files), nullptr });
+            } else {
+                namedSprites.emplace(name, nullptr);
+            }
+        }
+    }
+
+    struct Work {
+        std::vector<Job>& jobs;
+        std::atomic<size_t> next{ 0 };
+    } work{ jobs };
+    const auto run = [](void* data) -> int {
+        auto& w = *static_cast<Work*>(data);
+        for(size_t i = w.next++; i < w.jobs.size(); i = w.next++) {
+            w.jobs[i].sprite = decodePack(*w.jobs[i].files);
+        }
+        return 0;
+    };
+    std::vector<SDL_Thread*> threads;
+    const size_t numThreads = std::min(jobs.size(), static_cast<size_t>(std::max(1, SDL_GetNumLogicalCPUCores())));
+    for(size_t i = 1; i < numThreads; i++) {
+        if(SDL_Thread* pThread = SDL_CreateThread(run, "HD effects", &work)) {
+            threads.push_back(pThread);
+        }
+    }
+    run(&work);     // this thread helps, and does everything if no other thread could be created
+    for(SDL_Thread* pThread : threads) {
+        SDL_WaitThread(pThread, nullptr);
+    }
+
+    for(Job& job : jobs) {
+        namedSprites.emplace(job.files->name, std::move(job.sprite));
     }
 }
 
@@ -100,7 +182,7 @@ const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
 
     if(!tried[objPicID]) {
         tried[objPicID] = true;
-        sprites[objPicID] = load(ObjPicNames.at(objPicID));
+        sprites[objPicID] = load("units/" + ObjPicNames.at(objPicID));
     }
 
     return sprites[objPicID].get();
@@ -110,6 +192,17 @@ const HDSprite* HDSpriteManager::getSprite(const std::string& name) {
     if(!settings.video.hdGraphics || !settings.video.hdUnits) {
         return nullptr;
     }
+    return getNamed("units/" + name);
+}
+
+const HDSprite* HDSpriteManager::getEffect(unsigned int objPicID) {
+    if(!settings.video.hdGraphics || !settings.video.hdEffects || objPicID >= NUM_OBJPICS) {
+        return nullptr;
+    }
+    return getNamed("fx/" + ObjPicNames.at(objPicID));
+}
+
+const HDSprite* HDSpriteManager::getNamed(const std::string& name) {
     auto iter = namedSprites.find(name);
     if(iter == namedSprites.end()) {
         iter = namedSprites.emplace(name, load(name)).first;
