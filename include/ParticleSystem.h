@@ -26,6 +26,8 @@
 #include <cstddef>
 #include <vector>
 
+class HDSprite;
+
 /**
     Sparks, smoke, light and dust on top of the classic explosions and rockets (HD effects).
 
@@ -52,9 +54,13 @@ public:
         Adds the particles of an explosion.
         \param explosionID  type of the explosion (Explosion_...)
         \param position     center in world coordinates
+        \param house        owner of a gas cloud
         \param cycle        current game cycle
     */
-    void addExplosion(Uint32 explosionID, const Coord& position, Uint32 cycle);
+    void addExplosion(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
+
+    /// HD animation that replaces the classic graphic of this explosion, or nullptr
+    static const HDSprite* getAnimation(Uint32 explosionID);
 
     /**
         Adds the trail of a rocket for one game cycle.
@@ -101,6 +107,18 @@ private:
         Uint32 life = 1;                ///< game cycles
     };
 
+    /// HD animation of an explosion; it has its own duration, so it can be longer than the classic one
+    struct Animation {
+        Uint32 explosionID;
+        Coord  position;
+        int    house;
+        Uint32 birth;                   ///< game cycle
+        Uint32 life;                    ///< game cycles
+    };
+
+    void loadAnimations();
+    void drawAnimations(Uint32 cycle);
+
     void add(const Particle& particle);
     float random(float from, float to);
     static float muzzleScale(int bulletID);
@@ -115,6 +133,8 @@ private:
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
+    std::vector<Animation>  animations;     ///< oldest first
+    bool                    animationsLoaded = false;
     std::vector<Particle>   flashes;        ///< muzzle flashes of the current frame
     bool                    muzzleFlashesHeld = false;
     std::vector<Particle>   particles;      ///< ring buffer

@@ -71,7 +71,8 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   needs `ClassicFrames`: the HD frames for classic frame 2, 3, 4, ... (the last entry counts for all later ones).
   The refinery uses classic 2-3 when idle, 2-7 while it waits for a harvester and 8-9 with a harvester in the dock,
   so a pack with an empty and a full dock has `Frames = 2` and `ClassicFrames = 0,0,0,0,0,0,1,1`.
-  Right after placing, the classic construction site (classic frame 0) still flashes for a moment.
+- `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
+  except walls: frame 0, then frame 1, then the structure, about 4 seconds in all. The classic graphics blink instead.
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
   neighbor and its roof covers the building above it.
 - Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
@@ -127,5 +128,11 @@ used for HD units: bake the turret position into the turret sheet.
 Particles (sparks, smoke, light, dust), rocket trails and muzzle flashes live in `src/ParticleSystem.cpp`. They are only
 drawn: nothing is saved and the simulation never reads them. Switch off with `HD Effects = false` in `[Video]`.
 
-Visual tests: `--test-effects` shows all explosions and rockets, `--test-muzzle` with `tests/maps/hd_muzzle_test.ini`
+`data/hd/fx/<ObjPicName>/` replaces a classic explosion with an HD animation: `sprite.ini` as for units (`Directions=1`),
+`color.png` and `glow.png` (fire on black, added weakly). The names are `Hit_Gas`, `Hit_ShellSmall`, `Hit_ShellMedium`,
+`Hit_ShellLarge`, `ExplosionSmall`, `ExplosionMedium1`, `ExplosionMedium2`, `ExplosionLarge1`, `ExplosionLarge2`,
+`ExplosionSmallUnit`, `ExplosionFlames` (a loop) and `ExplosionSpiceBloom`. The duration is set in
+`src/ParticleSystem.cpp`; the classic explosion object keeps its own, so savegames do not change.
+
+Visual tests: `--test-construction` (map `tests/maps/hd_construction_test.ini`) sets up all structures again and again, `--test-effects` shows all explosions and rockets, `--test-muzzle` with `tests/maps/hd_muzzle_test.ini`
 lets every unit with an HD weapon fire in 16 directions and holds the flashes for a second.

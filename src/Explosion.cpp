@@ -42,7 +42,7 @@ Explosion::Explosion(Uint32 explosionID, const Coord& position, int house)
     frameTimer = CYCLES_PER_FRAME;
     currentFrame = 0;
 
-    currentGame->getParticleSystem().addExplosion(explosionID, position, currentGame->getGameCycleCount());
+    currentGame->getParticleSystem().addExplosion(explosionID, position, house, currentGame->getGameCycleCount());
 }
 
 Explosion::Explosion(InputStream& stream)
@@ -140,6 +140,10 @@ void Explosion::save(OutputStream& stream) const
 
 void Explosion::blitToScreen() const
 {
+    if(ParticleSystem::getAnimation(explosionID) != nullptr) {
+        return;     // the particle system draws the HD animation
+    }
+
     Uint16 width = getWidth(graphic[currentZoomlevel])/numFrames;
     Uint16 height = getHeight(graphic[currentZoomlevel]);
 

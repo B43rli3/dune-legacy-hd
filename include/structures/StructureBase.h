@@ -79,6 +79,9 @@ public:
     /// HD structures have a transparent background: the ground is drawn underneath them.
     const HDSprite* getHDStructureSprite() const;
 
+    /// HD frame of the construction site (0 or 1) while the structure is being set up, otherwise -1
+    int getConstructionSiteFrame() const;
+
     void playConfirmSound() override { }
     void playSelectSound() override { }
 
@@ -161,6 +164,8 @@ protected:
     int         lastVisibleFrame;   ///< store picture drawn before fogged
 
     // drawing information
+    const HDSprite* getHDConstructionSite() const;
+
     int     justPlacedTimer;          ///< When the structure is justed placed, we draw some special graphic
     std::list<StructureSmoke> smoke;  ///< A vector containing all the smoke for this structure
 

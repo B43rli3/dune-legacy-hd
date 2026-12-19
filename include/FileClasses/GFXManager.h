@@ -534,6 +534,8 @@ public:
     /// HD true-color sprite for this ObjPic, or nullptr if there is none (see HDSprite.h)
     const HDSprite*  getHDSprite(unsigned int id) { return hdSpriteManager.getSprite(id); }
     const HDSprite*  getHDSprite(const std::string& name) { return hdSpriteManager.getSprite(name); }
+    void preloadHDEffects(const std::vector<unsigned int>& ids) { hdSpriteManager.preloadEffects(ids); }
+    const HDSprite*  getHDEffect(unsigned int id) { return hdSpriteManager.getEffect(id); }
 
     /// HD terrain (data/hd/terrain), nullptr if switched off or not available.
     /// Stays loaded while the Classic/HD switch (F8) shows the classic terrain, so switching back is instant.

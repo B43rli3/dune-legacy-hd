@@ -120,7 +120,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-reveal] [--test-effects] [--test-muzzle]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -673,7 +673,7 @@ std::string getUserLanguage() {
 */
 static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
-static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire
+static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
 
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
     std::ifstream in(mapFile, std::ios::binary);
@@ -744,7 +744,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -964,6 +964,8 @@ int main(int argc, char *argv[]) {
                     testShowEffects = 1;
                 } else if(parameter == "--test-muzzle") {
                     testShowEffects = 2;
+                } else if(parameter == "--test-construction") {
+                    testShowEffects = 3;
                 }
             }
 

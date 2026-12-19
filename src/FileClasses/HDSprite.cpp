@@ -235,6 +235,9 @@ static sdl2::texture_ptr createTextureFromImage(SDL_Renderer* renderer, const HD
 }
 
 void HDSprite::createTextures(SDL_Renderer* renderer) const {
+    if(texturesCreated) {
+        return;
+    }
     for(int i = 0; i < numLods; i++) {
         colorTex[i] = createTextureFromImage(renderer, colorImg[i]);
         if(hasPaint) {
@@ -256,7 +259,8 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     texturesCreated = true;
 }
 
-void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame) const {
+void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame,
+                    float alpha, float emissiveStrength) const {
     if(!texturesCreated) {
         createTextures(renderer);
     }
@@ -282,21 +286,25 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
 
+    SDL_SetTextureAlphaModFloat(colorTex[lod].get(), alpha);
     sdl3::renderTexture(renderer, colorTex[lod].get(), &src, &dest);
 
     if(hasPaint && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
         SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
+        SDL_SetTextureAlphaModFloat(paintTex[lod].get(), alpha);
         sdl3::renderTexture(renderer, paintTex[lod].get(), &src, &dest);
     }
 
     if(hasAccent && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
         const SDL_Color& ac = HDSpriteUtil::accentColors[house];
         SDL_SetTextureColorMod(accentTex[lod].get(), ac.r, ac.g, ac.b);
+        SDL_SetTextureAlphaModFloat(accentTex[lod].get(), alpha);
         sdl3::renderTexture(renderer, accentTex[lod].get(), &src, &dest);
     }
 
-    if(hasGlow) {
+    if(hasGlow && (emissiveStrength > 0.0f)) {
+        SDL_SetTextureAlphaModFloat(emissiveTex[lod].get(), alpha * emissiveStrength);
         sdl3::renderTexture(renderer, emissiveTex[lod].get(), &src, &dest);
     }
 }
