@@ -66,7 +66,7 @@ ParticleSystem::~ParticleSystem() {
 }
 
 bool ParticleSystem::isEnabled() {
-    return settings.video.hdEffects;
+    return settings.video.hdGraphics && settings.video.hdEffects;     // F8 switches hdGraphics
 }
 
 float ParticleSystem::random(float from, float to) {
