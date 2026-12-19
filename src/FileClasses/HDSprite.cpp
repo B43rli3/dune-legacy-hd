@@ -167,7 +167,7 @@ int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale
     return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f * std::max(1.0f, displayScale))));
 }
 
-HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent)
+HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent, const HDImage& emissive)
  : info(info) {
 
     if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
@@ -181,10 +181,15 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
 
     hasPaint = !mask.empty();
     hasAccent = !accent.empty();
+    hasGlow = !emissive.empty();
+    if(hasGlow && (emissive.width != color.width || emissive.height != color.height)) {
+        throw std::runtime_error("HDSprite: the emissive atlas must have the same size as color.png");
+    }
 
     HDImage c = color;
     HDImage p = hasPaint ? HDSpriteUtil::buildPaintImage(color, mask) : HDImage{};
     HDImage a = hasAccent ? HDSpriteUtil::buildPaintImage(color, accent) : HDImage{};
+    HDImage e = hasGlow ? emissive : HDImage{};
     int frame = info.frameSize;
 
     // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
@@ -192,6 +197,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         c = HDSpriteUtil::downscaleHalf(c);
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
         if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
+        if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
         frame /= 2;
     }
 
@@ -201,6 +207,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         colorImg[numLods] = c;
         if(hasPaint) { paintImg[numLods] = p; }
         if(hasAccent) { accentImg[numLods] = a; }
+        if(hasGlow) { emissiveImg[numLods] = e; }
         numLods++;
 
         if(frame < 32 || frame % 2 != 0) {
@@ -209,6 +216,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         c = HDSpriteUtil::downscaleHalf(c);
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
         if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
+        if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
         frame /= 2;
     }
 }
@@ -239,6 +247,11 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
             accentTex[i] = createTextureFromImage(renderer, accentImg[i]);
         }
         accentImg[i] = HDImage{};
+        if(hasGlow) {
+            emissiveTex[i] = createTextureFromImage(renderer, emissiveImg[i]);
+            SDL_SetTextureBlendMode(emissiveTex[i].get(), SDL_BLENDMODE_ADD);
+        }
+        emissiveImg[i] = HDImage{};
     }
     texturesCreated = true;
 }
@@ -281,5 +294,9 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         const SDL_Color& ac = HDSpriteUtil::accentColors[house];
         SDL_SetTextureColorMod(accentTex[lod].get(), ac.r, ac.g, ac.b);
         sdl3::renderTexture(renderer, accentTex[lod].get(), &src, &dest);
+    }
+
+    if(hasGlow) {
+        sdl3::renderTexture(renderer, emissiveTex[lod].get(), &src, &dest);
     }
 }

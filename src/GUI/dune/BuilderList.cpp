@@ -18,6 +18,10 @@
 #include <misc/SDL3Compat.h>
 #include <GUI/dune/BuilderList.h>
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -36,6 +40,9 @@
 #include <sstream>
 
 BuilderList::BuilderList(Uint32 builderObjectID) {
+    upButton.setHDArrow(-1);
+    downButton.setHDArrow(1);
+
     enableResizing(false,true);
     this->builderObjectID = builderObjectID;
 
@@ -190,7 +197,132 @@ bool BuilderList::handleKeyPress(SDL_KeyboardEvent& key) {
     return StaticContainer::handleKeyPress(key);
 }
 
+void BuilderList::updateButtonStates() {
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder == nullptr) {
+        return;
+    }
+    StarPort* pStarport = dynamic_cast<StarPort*>(pBuilder);
+    orderButton.setVisible(pStarport != nullptr);
+    if(pStarport != nullptr) {
+        orderButton.setEnabled(pStarport->okToOrder());
+    }
+    const int numItems = static_cast<int>(pBuilder->getBuildList().size());
+    const bool bScroll = getNumButtons(getSize().y) < numItems;
+    upButton.setVisible(bScroll);
+    downButton.setVisible(bScroll);
+    upButton.setEnabled(currentListPos != 0);
+    downButton.setEnabled(currentListPos + getNumButtons(getSize().y) < numItems);
+}
+
+void BuilderList::drawHD(Point position) {
+    HDUI* pUI = HDUI::get();
+    updateButtonStates();
+
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder != nullptr) {
+        StarPort* pStarport = dynamic_cast<StarPort*>(pBuilder);
+        const int hoverButton = getButton(lastMousePos.x, lastMousePos.y);
+        const SDL_Color glowColor = pUI->getGlowColor();
+        const SDL_Color white = pUI->getColor("text");
+
+        int i = 0;
+        for(const BuildItem& buildItem : pBuilder->getBuildList()) {
+            if((i >= currentListPos) && (i < currentListPos + getNumButtons(getSize().y))) {
+                const Point buttonPos = getButtonPosition(i - currentListPos);
+                const SDL_FRect slot = { static_cast<float>(position.x + buttonPos.x), static_cast<float>(position.y + buttonPos.y),
+                                         static_cast<float>(BUILDERBTN_WIDTH), static_cast<float>(BUILDERBTN_HEIGHT) };
+
+                const bool bCurrent = (buildItem.itemID == pBuilder->getCurrentProducedItem());
+                const bool bReady = bCurrent && pBuilder->isWaitingToPlace();
+                bool bUnavailable = false;
+                std::string status;
+                if(pStarport != nullptr) {
+                    const bool bSoldOut = (pStarport->getOwner()->getChoam().getNumAvailable(buildItem.itemID) == 0);
+                    bUnavailable = !pStarport->okToOrder() || bSoldOut;
+                    if(bSoldOut) status = _("SOLD OUT");
+                } else if(currentGame->getGameInitSettings().getGameOptions().onlyOnePalace && buildItem.itemID == Structure_Palace && pBuilder->getOwner()->getNumItems(Structure_Palace) > 0) {
+                    bUnavailable = true;
+                    status = _("ALREADY\nBUILT");
+                }
+
+                HDUI::Part part = HDUI::SlotNormal;
+                if(bUnavailable) part = HDUI::SlotDisabled;
+                else if(bReady) part = HDUI::SlotReady;
+                else if(hoverButton == i) part = HDUI::SlotHover;
+                SDL_Color glow = glowColor;
+                glow.a = bUnavailable ? 0 : (part == HDUI::SlotNormal) ? 110 : 255;
+                pUI->drawPart(part, slot, glow);
+
+                // the picture inside the slot, a little smaller so the metal edge stays visible
+                if(SDL_Texture* pTexture = resolveItemPicture(buildItem.itemID)) {
+                    const float inset = 3.0f;
+                    const SDL_FRect pic = { slot.x + inset, slot.y + inset, slot.w - 2.0f * inset, slot.h - 2.0f * inset };
+                    SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
+                }
+
+                if(isStructure(buildItem.itemID)) {
+                    SDL_Texture* pLattice = pGFXManager->getUIGraphic(UI_StructureSizeLattice);
+                    SDL_Rect destLattice = calcDrawingRect(pLattice, static_cast<int>(slot.x) + 5, static_cast<int>(slot.y) + 5);
+                    sdl3::renderTexture(renderer, pLattice, nullptr, &destLattice);
+                    SDL_Texture* pConcrete = pGFXManager->getUIGraphic(UI_StructureSizeConcrete);
+                    SDL_Rect srcConcrete = { 0, 0, 1 + getStructureSize(buildItem.itemID).x*6, 1 + getStructureSize(buildItem.itemID).y*6 };
+                    SDL_Rect destConcrete = { destLattice.x, destLattice.y, srcConcrete.w, srcConcrete.h };
+                    sdl3::renderTexture(renderer, pConcrete, &srcConcrete, &destConcrete);
+                }
+
+                // dark strip at the bottom with the price (Rajdhani), like the style sample
+                const SDL_FRect strip = { slot.x + 3.0f, slot.y + slot.h - 15.0f, slot.w - 6.0f, 12.0f };
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+                SDL_RenderFillRect(renderer, &strip);
+                pUI->drawText(std::to_string(buildItem.price), HDUI::Title, 12.0f, white, strip, HDUI::Align::Center);
+
+                if(bUnavailable) {
+                    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);
+                    SDL_RenderFillRect(renderer, &slot);
+                } else if(bCurrent) {
+                    const float progress = (pBuilder->getProductionProgress() / FixPoint(buildItem.price)).toFloat();
+                    if(bReady) {
+                        status = _("PLACE IT");
+                    } else {
+                        // unfinished part darkened from the right, percentage in the middle
+                        const float done = std::clamp(progress, 0.0f, 1.0f);
+                        const SDL_FRect rest = { slot.x + slot.w * done, slot.y, slot.w * (1.0f - done), slot.h };
+                        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);
+                        SDL_RenderFillRect(renderer, &rest);
+                        if(pBuilder->isOnHold()) status = _("ON HOLD");
+                        else if(pBuilder->isUnitLimitReached(buildItem.itemID)) status = _("UNIT LIMIT\nREACHED");
+                        else status = std::to_string(static_cast<int>(done * 100.0f)) + " %";
+                    }
+                }
+
+                std::replace(status.begin(), status.end(), '\n', ' ');
+                if(!status.empty()) {
+                    const SDL_Color statusColor = bReady ? pUI->getColor("ok") : white;
+                    const float size = (status.size() > 6) ? 11.0f : 16.0f;
+                    pUI->drawText(status, HDUI::Title, size, statusColor, SDL_FRect{ slot.x, slot.y, slot.w, slot.h - 12.0f }, HDUI::Align::Center);
+                }
+
+                if(buildItem.num > 0) {
+                    // queue count in a small sand plate at the top right
+                    const SDL_FRect plate = { slot.x + slot.w - 16.0f, slot.y + 3.0f, 13.0f, 12.0f };
+                    pUI->drawPart(HDUI::PlateSand, plate);
+                    pUI->drawText(std::to_string(buildItem.num), HDUI::Title, 11.0f, pUI->getColor("text_sand"), plate, HDUI::Align::Center);
+                }
+            }
+            i++;
+        }
+    }
+
+    StaticContainer::draw(position);
+}
+
 void BuilderList::draw(Point position) {
+    if(HDUI::get() != nullptr) {
+        drawHD(position);
+        return;
+    }
+
     SDL_Rect blackRectDest = {  position.x, position.y + ARROWBTN_HEIGHT + BUILDERBTN_SPACING,
                                 getSize().x, getRealHeight(getSize().y) - 2*(ARROWBTN_HEIGHT + BUILDERBTN_SPACING) - BUILDERBTN_SPACING - ORDERBTN_HEIGHT };
     renderFillRect(renderer, &blackRectDest, COLOR_BLACK);
@@ -337,6 +469,13 @@ void BuilderList::drawOverlay(Point position) {
 
         if(buildItemIter->itemID == pBuilder->getCurrentProducedItem() && pBuilder->isWaitingToPlace()) {
             text += " (Hotkey: P)";
+        }
+
+        if(HDUI* pUI = HDUI::get()) {
+            const SDL_Rect screen = getRendererSize();
+            pUI->drawTooltip(text, static_cast<float>(position.x + getButtonPosition(btn).x - 6), static_cast<float>(position.y + lastMousePos.y),
+                             1.0f, 0.5f, static_cast<float>(screen.w), static_cast<float>(screen.h));
+            return;
         }
 
         if(text != tooltipText) {

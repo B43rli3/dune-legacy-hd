@@ -20,7 +20,8 @@ dunelegacy_SOURCES =	AStarSearch.cpp\
 						ObjectManager.cpp\
 						ObjectPointer.cpp\
 						RadarView.cpp\
-						SoftFog.cpp\
+						SoftFog.cpp \
+						HDUI.cpp \
 						ScreenBorder.cpp\
 						sand.cpp\
 						SoundPlayer.cpp\

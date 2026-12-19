@@ -18,6 +18,10 @@
 #include <misc/SDL3Compat.h>
 #include <GUI/Button.h>
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <globals.h>
 
 #include <SoundPlayer.h>
@@ -170,6 +174,12 @@ void Button::drawOverlay(Point position) {
     if(SDL_GetTicks() - tooltipLastMouseMotion <= 750) return;
 
     SDL_Rect renderRect = getRendererSize();
+
+    if(HDUI* pUI = HDUI::get()) {
+        pUI->drawTooltip(tooltipText, static_cast<float>(drawnMouseX), static_cast<float>(drawnMouseY), 0.0f, 1.0f,
+                         static_cast<float>(renderRect.w), static_cast<float>(renderRect.h));
+        return;
+    }
     SDL_Rect dest = calcDrawingRect(tooltipTexture.get(), drawnMouseX, drawnMouseY, HAlign::Left, VAlign::Bottom);
     if(dest.x + dest.w >= renderRect.w) {
         // do not draw tooltip outside screen

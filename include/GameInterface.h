@@ -25,6 +25,7 @@
 #include <GUI/TextButton.h>
 #include <GUI/PictureButton.h>
 #include <GUI/PictureLabel.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/dune/ChatManager.h>
 #include <GUI/dune/NewsTicker.h>
 
@@ -100,15 +101,18 @@ private:
 
     HBox                topBarHBox;             ///< The container for the top bar containing newsticker, options button and mentat button
     NewsTicker          newsticker;             ///< The newsticker showing news on the game (e.g. new starport prices, harvester fill level, etc.)
-    PictureButton       optionsButton;          ///< Button for accessing the ingame menu
-    PictureButton       mentatButton;           ///< Button for accessing the mentat menu
-    PictureLabel        topBar;                 ///< The background of the top bar
+    HDPictureButton     optionsButton;          ///< Button for accessing the ingame menu
+    HDPictureButton     mentatButton;           ///< Button for accessing the mentat menu
+    HDPanelLabel        topBar;                 ///< The background of the top bar
 
-    PictureLabel        sideBar;                ///< The background of the side bar
+    HDPanelLabel        sideBar;                ///< The background of the side bar
 
     RadarView           radarView;              ///< This is the minimap/radar in the side bar
 
     ChatManager         chatManager;            ///< Manages chat manages shown overlayed with the main map
     TextButton          ornithopterSelectButton;///< Button that selects all owned ornithopters
+
+    /// HD look (F8): metal panels instead of the classic bars; credits, power and spice in the HD style
+    void drawHDIndicators();
 };
     #endif // GAMEINTERFACE_H

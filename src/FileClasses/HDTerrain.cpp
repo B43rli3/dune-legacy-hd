@@ -62,13 +62,14 @@ namespace {
         if(pTile == nullptr) {
             return true;
         }
+        const int type = pTile->getDrawnType();     // fogged tiles: as the player saw them last
         switch(layer) {
             case HDTerrain::Layer_Sand:       return true;
-            case HDTerrain::Layer_Dunes:      return pTile->isDunes();
-            case HDTerrain::Layer_Spice:      return pTile->isSpice();
-            case HDTerrain::Layer_ThickSpice: return pTile->isThickSpice();
-            case HDTerrain::Layer_Rock:       return pTile->isRock();
-            case HDTerrain::Layer_Mountain:   return pTile->isMountain();
+            case HDTerrain::Layer_Dunes:      return type == Terrain_Dunes;
+            case HDTerrain::Layer_Spice:      return (type == Terrain_Spice) || (type == Terrain_ThickSpice);
+            case HDTerrain::Layer_ThickSpice: return type == Terrain_ThickSpice;
+            case HDTerrain::Layer_Rock:       return (type == Terrain_Rock) || (type == Terrain_Slab) || (type == Terrain_Mountain);
+            case HDTerrain::Layer_Mountain:   return type == Terrain_Mountain;
             default:                          return false;
         }
     }
@@ -305,7 +306,7 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
 }
 
 bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const {
-    if(!loaded || unsupported || !coversTerrain(tile.getType())) {
+    if(!loaded || unsupported || !coversTerrain(tile.getDrawnType())) {
         return false;
     }
     if(!texturesCreated && !createTextures(renderer)) {

@@ -721,6 +721,10 @@ void Map::viewMap(int houseID, const Coord& location, const int maxViewRange) {
     const auto startX = std::max(0, location.x - maxViewRange);
     const auto endX = std::min(sizeX - 1, location.x + maxViewRange);
 
+    // remember the terrain the local player sees (drawn under the fog later, HD look)
+    const House* pViewer = currentGame->getHouse(houseID);
+    const bool bLocalTeam = (pLocalHouse != nullptr) && (pViewer != nullptr) && (pViewer->getTeamID() == pLocalHouse->getTeamID());
+
     Coord coord;
 
     for (coord.x = startX; coord.x <= endX; coord.x++) {
@@ -737,6 +741,9 @@ void Map::viewMap(int houseID, const Coord& location, const int maxViewRange) {
             }
 
             tile->setExplored(houseID, cycle_count);
+            if(bLocalTeam) {
+                tile->rememberTerrain();
+            }
         }
     }
 }

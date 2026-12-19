@@ -20,6 +20,7 @@
 
 #include <GUI/StaticContainer.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/TextButton.h>
 #include <misc/SDL2pp.h>
 
@@ -134,6 +135,10 @@ public:
     BuilderList& operator=(const BuilderList &) = delete;
     BuilderList& operator=(BuilderList &&) = delete;
 private:
+    /// HD look (F8): the build list as metal slots (style package: slot_normal/hover/ready/disabled)
+    void drawHD(Point position);
+    void updateButtonStates();
+
     explicit BuilderList(Uint32 builderObjectID);
     virtual ~BuilderList();
 
@@ -149,8 +154,8 @@ private:
     void onCancel();
 
     int currentListPos;
-    PictureButton   upButton;
-    PictureButton   downButton;
+    HDPictureButton upButton;
+    HDPictureButton downButton;
     Uint32          builderObjectID;
 
     TextButton  orderButton;

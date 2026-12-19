@@ -395,6 +395,15 @@ public:
         explored[houseID] = true;
     }
 
+    /// the local player's team sees this tile now: remember its terrain for drawing it later under the fog
+    void rememberTerrain() noexcept { seenType = static_cast<Sint8>(type); }
+
+    /**
+        Terrain type to draw: in the HD look a fogged tile shows the terrain as the local player saw it last
+        (harvested spice stays visible until it is seen again). Only for drawing, the simulation uses getType().
+    */
+    int getDrawnType() const;
+
     void setOwner(int newOwner) noexcept { owner = newOwner; }
     void setSandRegion(Uint32 newSandRegion) noexcept { sandRegion = newSandRegion; }
     void setDestroyedStructureTile(int newDestroyedStructureTile) noexcept { destroyedStructureTile = newDestroyedStructureTile; };
@@ -418,6 +427,13 @@ public:
 
     /// true if units on this tile must not be drawn for the local player (unexplored or fogged)
     bool isHiddenForLocalTeam() const;
+
+    /**
+        HD look only: is the world position (in world pixels) covered by shroud or fog for the local player?
+        Effects there (shots, explosions, particles) are not drawn, so the fog reveals nothing (Christian, 2026-12-19).
+        Positions outside the map count as hidden. Always false in the classic look, which stays as the original.
+    */
+    static bool isWorldPosHiddenInHD(float worldX, float worldY);
     bool isMountain() const noexcept { return (type == Terrain_Mountain); }
     bool isRock() const noexcept { return ((type == Terrain_Rock) || (type == Terrain_Slab) || (type == Terrain_Mountain)); }
 
@@ -484,6 +500,7 @@ private:
     std::list<Uint32>   assignedUndergroundUnitList;              ///< all underground units on this tile
     std::list<Uint32>   assignedNonInfantryGroundObjectList;      ///< all structures/vehicles on this tile
 
+    Sint8       seenType = -1;          ///< terrain the local team saw last (-1 = not seen yet); drawing only, not saved
     Uint32      lastAccess[NUM_TEAMS];    ///< contains for every team when this tile was seen last by this house
     bool        explored[NUM_TEAMS];      ///< contains for every team if this tile is explored
 

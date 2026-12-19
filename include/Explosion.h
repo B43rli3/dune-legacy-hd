@@ -37,6 +37,8 @@ public:
 
     void blitToScreen() const;
 
+    const Coord& getPosition() const { return position; }
+
     void update();
 
 private:

@@ -18,6 +18,8 @@
 #include <misc/SDL3Compat.h>
 #include <Tile.h>
 
+#include <cmath>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -345,6 +347,25 @@ bool Tile::isHiddenForLocalTeam() const {
     // would show next to the shroud. The classic graphics were fully covered by the shroud, so nothing changes there.
     const int teamID = pLocalHouse->getTeamID();
     return (!debug && !isExploredByTeam(teamID)) || isFoggedByTeam(teamID);
+}
+
+int Tile::getDrawnType() const {
+    if((seenType < 0) || (seenType == type) || !settings.video.hdGraphics || !isFoggedByTeam(pLocalHouse->getTeamID())) {
+        return type;
+    }
+    return seenType;
+}
+
+bool Tile::isWorldPosHiddenInHD(float worldX, float worldY) {
+    if(!settings.video.hdGraphics || debug) {
+        return false;
+    }
+    const int x = static_cast<int>(std::floor(worldX / TILESIZE));
+    const int y = static_cast<int>(std::floor(worldY / TILESIZE));
+    if(!currentGameMap->tileExists(x, y)) {
+        return true;
+    }
+    return currentGameMap->getTile(x, y)->isHiddenForLocalTeam();
 }
 
 void Tile::blitUndergroundUnits(int xPos, int yPos) const {

@@ -17,6 +17,10 @@
 
 #include <GameInterface.h>
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
@@ -64,6 +68,7 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     optionsButton.setTextures(  pGFXManager->getUIGraphic(UI_Options, pLocalHouse->getHouseID()),
                                 pGFXManager->getUIGraphic(UI_Options_Pressed, pLocalHouse->getHouseID()));
     optionsButton.setOnClick(std::bind(&Game::onOptions, currentGame));
+    optionsButton.setHDLabel(_("Options"));
     topBarHBox.addWidget(&optionsButton);
 
     topBarHBox.addWidget(Spacer::create());
@@ -71,6 +76,7 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     mentatButton.setTextures(   pGFXManager->getUIGraphic(UI_Mentat, pLocalHouse->getHouseID()),
                                 pGFXManager->getUIGraphic(UI_Mentat_Pressed, pLocalHouse->getHouseID()));
     mentatButton.setOnClick(std::bind(&Game::onMentat, currentGame));
+    mentatButton.setHDLabel(_("Mentat"));
     topBarHBox.addWidget(&mentatButton);
 
     topBarHBox.addWidget(Spacer::create());
@@ -105,6 +111,14 @@ GameInterface::~GameInterface() {
 }
 
 void GameInterface::draw(Point position) {
+    HDUI* pUI = HDUI::get();
+    if(pUI != nullptr) {
+        // top bar and side bar draw themselves as HD panels (HDPanelLabel)
+        Window::draw(position);
+        drawHDIndicators();
+        return;
+    }
+
     Window::draw(position);
 
     // draw Power Indicator and Spice indicator
@@ -172,6 +186,57 @@ void GameInterface::draw(Point position) {
         SDL_Rect source = calcSpriteSourceRect(digitsTex, CreditsBuffer[i] - '0', 10);
         SDL_Rect dest = calcSpriteDrawingRect(digitsTex, getRendererWidth() - sideBar.getSize().x + 49 + (6 - NumDigits + i)*10, 135, 10);
         sdl3::renderTexture(renderer, digitsTex, &source, &dest);
+    }
+}
+
+void GameInterface::drawHDIndicators() {
+    HDUI* pUI = HDUI::get();
+    // relative to where the side bar was drawn (same coordinates as the widgets)
+    const float sideX = static_cast<float>(sideBar.getLastPosition().x);
+    const float screenH = static_cast<float>(sideBar.getLastPosition().y + sideBar.getSize().y);
+
+    // power (left) and spice storage (right) as two slim vertical bars beside the build list
+    const auto drawVerticalBar = [&](float x, float fill, SDL_Color color) {
+        const SDL_FRect track = { x, 146.0f, 5.0f, screenH - 146.0f - 4.0f };
+        const SDL_Color dark = pUI->getColor("field");
+        SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 255);
+        SDL_RenderFillRect(renderer, &track);
+        const float h = (track.h - 2.0f) * std::clamp(fill, 0.0f, 1.0f);
+        const SDL_FRect bar = { x + 1.0f, track.y + track.h - 1.0f - h, 3.0f, h };
+        SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
+        SDL_RenderFillRect(renderer, &bar);
+    };
+
+    // power: half full = exactly enough, like the classic bar; red below, green from there on
+    float power = 0.5f;
+    if(pLocalHouse->getPowerRequirement() == 0) {
+        power = (pLocalHouse->getProducedPower() > 0) ? 1.0f : 0.5f;
+    } else {
+        power = 0.5f * static_cast<float>(pLocalHouse->getProducedPower()) / static_cast<float>(pLocalHouse->getPowerRequirement());
+    }
+    drawVerticalBar(sideX + 13.0f, power, pUI->getColor((power >= 0.5f) ? "ok" : "bad"));
+
+    float spice = 0.0f;
+    if(pLocalHouse->getCapacity() > 0) {
+        spice = (pLocalHouse->getStoredCredits() / pLocalHouse->getCapacity()).toFloat();
+    }
+    drawVerticalBar(sideX + 19.5f, spice, pUI->getColor("sand_hi"));
+
+    // credits: dark field, "Credits" label and Rajdhani digits in fixed cells (0.55 em), so the counter does not wobble
+    const SDL_FRect field = { sideX + 24.0f, 129.0f, static_cast<float>(sideBar.getSize().x) - 29.0f, 16.0f };
+    SDL_Color glow = pUI->getGlowColor();
+    glow.a = 70;
+    pUI->drawPart(HDUI::Field, field, glow);
+    pUI->drawText(_("Credits"), HDUI::Body, 9.0f, pUI->getColor("text_dim"), SDL_FRect{ field.x + 5.0f, field.y, field.w, field.h }, HDUI::Align::Left);
+
+    const auto credits = pLocalHouse->getCredits();
+    const std::string digits = std::to_string((credits < 0) ? 0 : credits);
+    constexpr float digitSize = 13.0f;
+    const float cell = 0.55f * digitSize;
+    float x = field.x + field.w - 5.0f - cell * static_cast<float>(digits.size());
+    for(char c : digits) {
+        pUI->drawText(std::string(1, c), HDUI::Title, digitSize, pUI->getColor("text"), SDL_FRect{ x, field.y, cell, field.h }, HDUI::Align::Center);
+        x += cell;
     }
 }
 
