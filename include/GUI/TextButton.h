@@ -138,7 +138,7 @@ public:
 
         // hover keeps the normal text tone (style guide); disabled is dimmed
         const SDL_Color textColor = pUI->getColor(isEnabled() ? "text" : "text_dim");
-        const float fontSize = std::clamp(rect.h * 0.62f, 11.0f, 24.0f);
+        const float fontSize = std::clamp(rect.h * 0.5f, 11.0f, 20.0f);
         SDL_FRect textRect = rect;
         if(bDown) {
             textRect.y += 1.0f;     // pressed: the label moves down with the button

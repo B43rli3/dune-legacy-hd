@@ -18,6 +18,10 @@
 #include <misc/SDL3Compat.h>
 #include <GUI/Button.h>
 
+#include <HDUI.h>
+
+#include <algorithm>
+
 #include <globals.h>
 
 #include <SoundPlayer.h>
@@ -170,6 +174,22 @@ void Button::drawOverlay(Point position) {
     if(SDL_GetTicks() - tooltipLastMouseMotion <= 750) return;
 
     SDL_Rect renderRect = getRendererSize();
+
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: dark tooltip plate with a faint glow and Exo 2 text, kept inside the screen like the classic one
+        constexpr float fontSize = 13.0f;
+        const float inset = pUI->getContentInset(HDUI::Tooltip);
+        const float w = pUI->getTextWidth(tooltipText, HDUI::Body, fontSize) + 2.0f * inset + 4.0f;
+        const float h = fontSize * 1.4f + 2.0f * inset;
+        SDL_FRect rect = { static_cast<float>(drawnMouseX), static_cast<float>(drawnMouseY) - h, w, h };
+        rect.x = std::min(rect.x, renderRect.w - w);
+        rect.y = std::clamp(rect.y, 0.0f, std::max(0.0f, renderRect.h - h));
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 90;
+        pUI->drawPart(HDUI::Tooltip, rect, glow);
+        pUI->drawText(tooltipText, HDUI::Body, fontSize, pUI->getColor("text"), rect, HDUI::Align::Center);
+        return;
+    }
     SDL_Rect dest = calcDrawingRect(tooltipTexture.get(), drawnMouseX, drawnMouseY, HAlign::Left, VAlign::Bottom);
     if(dest.x + dest.w >= renderRect.w) {
         // do not draw tooltip outside screen
