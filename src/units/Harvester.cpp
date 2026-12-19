@@ -373,6 +373,10 @@ void Harvester::destroy()
 
 void Harvester::drawSelectionBox()
 {
+    const float spiceFill = ((getOwner() == pLocalHouse) && (spice > 0)) ? (spice / HARVESTERMAXSPICE).toFloat() : -1.0f;
+    if(drawHDSelection(true, spiceFill)) {
+        return;
+    }
     SDL_Texture* selectionBox = nullptr;
 
     switch(currentZoomlevel) {

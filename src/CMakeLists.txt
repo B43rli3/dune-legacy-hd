@@ -115,6 +115,7 @@ target_sources(dunelegacy
         RadarView.cpp
         SoftFog.cpp
         HDUI.cpp
+        HDIcons.cpp
         ScreenBorder.cpp
         sand.cpp
         SoundPlayer.cpp

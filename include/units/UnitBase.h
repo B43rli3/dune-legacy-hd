@@ -275,6 +275,18 @@ protected:
         \return false if not drawn; the caller then draws the classic graphics
     */
     /// draws the selection box graphic centered on the unit, grown to the size of an HD unit; returns where it was drawn
+    /// selection area on screen: the classic box, grown to the HD body (same as drawSelectionBoxGraphic draws)
+    SDL_Rect getSelectionRect(SDL_Texture* selectionBox) const;
+
+    /// HD look: segmented health bar of a selected unit (the ring is drawn under the unit); false in the classic look
+    bool drawHDSelection(bool bOwnSelection, float extraBar = -1.0f) const;
+
+public:
+    /// HD look: selection ring on the ground, drawn right before the unit itself so it lies under the unit
+    void drawHDSelectionRing() const;
+
+protected:
+
     SDL_Rect drawSelectionBoxGraphic(SDL_Texture* selectionBox) const;
 
     bool blitHDHullAndTurret(int screenX, int screenY);

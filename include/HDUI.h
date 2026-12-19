@@ -19,6 +19,7 @@
 #define HDUI_H
 
 #include <misc/SDL2pp.h>
+#include <HDIcons.h>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -79,8 +80,23 @@ public:
     */
     void drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH);
 
+    /// selection ring on the ground (StarCraft-like ellipse with soft edges) around (cx, cy)
+    static void drawSelectionRing(float cx, float cy, float rx, float ry, SDL_Color color);
+
+    /// selection brackets at the corners of a rectangle (structures)
+    static void drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color);
+
+    /// segmented status bar (health, spice) with a dark backing; fraction 0..1
+    void drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color);
+
+    /// health color of the style: ok, warn, bad
+    SDL_Color getHealthColor(float fraction) const;
+
     /// size of the screen in the coordinates the GUI draws with (also while drawing into the game's screen texture)
     static SDL_FPoint getLogicalScreenSize();
+
+    /// draws an HD icon centered in rect, as large as fits; dimmed = disabled look
+    void drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed = false);
 
     /// width of a line of text in logical pixels
     float getTextWidth(const std::string& text, Font font, float sizePx);
@@ -122,6 +138,8 @@ private:
     std::unordered_map<std::string, CachedText> textCache;
     std::list<std::string> textCacheOrder;
     TTF_Font* getFont(Font font, int pixelSize);
+
+    std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
 };
 
 #endif // HDUI_H

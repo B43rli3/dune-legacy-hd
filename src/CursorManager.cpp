@@ -24,6 +24,8 @@
 #include <units/UnitBase.h>
 #include <structures/StructureBase.h>
 #include <structures/Palace.h>
+#include <HDUI.h>
+#include <HDIcons.h>
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +38,7 @@ struct CursorCache {
     SDL_Cursor* capture = nullptr;
     SDL_Cursor* carryallDrop = nullptr;
     float scale = 0.0f;     ///< size of the cursors relative to the original graphics, 0 = not created yet
+    bool hd = false;        ///< drawn HD cursors instead of the classic pictures
 };
 
 CursorCache cursorCache;
@@ -164,26 +167,61 @@ SDL_Cursor* createCenteredCursor(unsigned int uiGraphicID, float scale) {
     return (surface != nullptr) ? createScaledCursor(surface, SDL_Point{ surface->w / 2, surface->h / 2 }, scale) : nullptr;
 }
 
-/// (re)creates the cursors if the window scale has changed
+/// HD cursor of `points` window units; on high density displays (Retina) with a sharper alternate image in real pixels
+SDL_Cursor* createHDCursor(HDIcon icon, float points) {
+    float density = (window != nullptr) ? SDL_GetWindowPixelDensity(window) : 1.0f;
+    if(density <= 0.0f) {
+        density = 1.0f;
+    }
+    const int size = std::max(8, static_cast<int>(std::lround(points)));
+    sdl2::surface_ptr surface = renderHDIcon(icon, size);
+    if(!surface) {
+        return nullptr;
+    }
+    if(density > 1.01f) {
+        if(sdl2::surface_ptr sharp = renderHDIcon(icon, static_cast<int>(std::lround(size * density)))) {
+            SDL_AddSurfaceAlternateImage(surface.get(), sharp.get());
+        }
+    }
+    const SDL_FPoint hotspot = getHDIconHotspot(icon);
+    return SDL_CreateColorCursor(surface.get(), static_cast<int>(hotspot.x * size), static_cast<int>(hotspot.y * size));
+}
+
+/// (re)creates the cursors if the window scale or the look (classic / HD) has changed
 CursorCache& getCursorCache() {
     const float scale = getCursorScale();
-    if((pGFXManager == nullptr) || (cursorCache.scale == scale)) {
+    HDUI* pUI = HDUI::get();
+    const bool hd = (pUI != nullptr);
+    if((pGFXManager == nullptr) || ((cursorCache.scale == scale) && (cursorCache.hd == hd))) {
         return cursorCache;
     }
 
     CursorCache newCache;
     newCache.scale = scale;
-    if(SDL_Surface* normalSurface = pGFXManager->getUIGraphicSurface(UI_CursorNormal)) {
-        newCache.normal = createScaledCursor(normalSurface, findTopLeftOpaquePixel(normalSurface), scale);
+    newCache.hd = hd;
+    if(hd) {
+        // HD cursors: 26 points at scale 1 (the classic arrow is 16 pixels); sharp alternate image on Retina
+        const float points = 26.0f * scale;
+        newCache.normal = createHDCursor(HDIcon::Arrow, points);
+        newCache.move = createHDCursor(HDIcon::Move, points);
+        newCache.attack = createHDCursor(HDIcon::Attack, points);
+        newCache.capture = createHDCursor(HDIcon::Capture, points);
+        newCache.carryallDrop = createHDCursor(HDIcon::CarryallDrop, points);
     }
-    newCache.move = createCenteredCursor(UI_CursorMove_Zoomlevel0, scale);
-    newCache.attack = createCenteredCursor(UI_CursorAttack_Zoomlevel0, scale);
-    newCache.capture = createCenteredCursor(UI_CursorCapture_Zoomlevel0, scale);
-    newCache.carryallDrop = createCenteredCursor(UI_CursorCarryallDrop_Zoomlevel0, scale);
+    // classic pictures (also for any HD cursor that could not be created)
+    if(newCache.normal == nullptr) {
+        if(SDL_Surface* normalSurface = pGFXManager->getUIGraphicSurface(UI_CursorNormal)) {
+            newCache.normal = createScaledCursor(normalSurface, findTopLeftOpaquePixel(normalSurface), scale);
+        }
+    }
+    if(newCache.move == nullptr) newCache.move = createCenteredCursor(UI_CursorMove_Zoomlevel0, scale);
+    if(newCache.attack == nullptr) newCache.attack = createCenteredCursor(UI_CursorAttack_Zoomlevel0, scale);
+    if(newCache.capture == nullptr) newCache.capture = createCenteredCursor(UI_CursorCapture_Zoomlevel0, scale);
+    if(newCache.carryallDrop == nullptr) newCache.carryallDrop = createCenteredCursor(UI_CursorCarryallDrop_Zoomlevel0, scale);
 
     freeCursorCache(cursorCache);
     cursorCache = newCache;
-    SDL_Log("Mouse cursor scale: %.2f", scale);
+    SDL_Log("Mouse cursor scale: %.2f (%s)", scale, hd ? "HD" : "classic");
     return cursorCache;
 }
 }

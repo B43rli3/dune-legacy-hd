@@ -23,6 +23,7 @@
 #include <globals.h>
 
 #include <House.h>
+#include <HDUI.h>
 #include <Game.h>
 #include <Map.h>
 #include <ScreenBorder.h>
@@ -263,6 +264,17 @@ void StructureBase::drawSelectionBox() {
     dest.w = getWidth(graphic[currentZoomlevel])/numImagesX;
     dest.h = getHeight(graphic[currentZoomlevel])/numImagesY;
 
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: soft brackets in the selection color, segmented health bar above the structure
+        const SDL_FRect rect = { static_cast<float>(dest.x), static_cast<float>(dest.y), static_cast<float>(dest.w), static_cast<float>(dest.h) };
+        SDL_Color c = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+        c.a = 230;
+        HDUI::drawSelectionBrackets(rect, c);
+        const float health = (getHealth() / getMaxHealth()).toFloat();
+        pUI->drawStatusBar(SDL_FRect{ rect.x + rect.w * 0.1f, rect.y - 5.0f, rect.w * 0.8f, 3.0f }, health, pUI->getHealthColor(health));
+        return;
+    }
+
     //now draw the selection box thing, with parts at all corners of structure
 
     // top left bit
@@ -296,6 +308,12 @@ void StructureBase::drawSelectionBox() {
 }
 
 void StructureBase::drawOtherPlayerSelectionBox() {
+    if(HDUI::get() != nullptr) {
+        const SDL_FRect rect = { static_cast<float>(screenborder->world2screenX(realX)), static_cast<float>(screenborder->world2screenY(realY)),
+                                 static_cast<float>(getWidth(graphic[currentZoomlevel])/numImagesX), static_cast<float>(getHeight(graphic[currentZoomlevel])/numImagesY) };
+        HDUI::drawSelectionBrackets(SDL_FRect{ rect.x + 3.0f, rect.y + 3.0f, rect.w - 6.0f, rect.h - 6.0f }, SDL_Color{ 120, 190, 255, 200 });
+        return;
+    }
     SDL_Rect dest;
     dest.x = screenborder->world2screenX(realX) + (currentZoomlevel+1);
     dest.y = screenborder->world2screenY(realY) + (currentZoomlevel+1);

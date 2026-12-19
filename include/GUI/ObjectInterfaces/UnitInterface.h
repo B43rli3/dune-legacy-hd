@@ -53,6 +53,7 @@ protected:
         buttonVBox.addWidget(VSpacer::create(6));
 
         moveButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_CursorMove_Zoomlevel0));
+        moveButton.setHDIcon(HDIcon::Move);
         moveButton.setTooltipText(_("Move to a position (Hotkey: M)"));
         moveButton.setToggleButton(true);
         moveButton.setOnClick(std::bind(&UnitInterface::onMove, this));
@@ -61,6 +62,7 @@ protected:
         actionHBox.addWidget(HSpacer::create(2));
 
         attackButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_CursorAttack_Zoomlevel0));
+        attackButton.setHDIcon(HDIcon::Attack);
         attackButton.setTooltipText(_("Attack a unit, structure or position (Hotkey: A)"));
         attackButton.setToggleButton(true);
         attackButton.setOnClick(std::bind(&UnitInterface::onAttack, this));
@@ -69,6 +71,7 @@ protected:
         actionHBox.addWidget(HSpacer::create(2));
 
         carryallDropButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_CursorCarryallDrop_Zoomlevel0));
+        carryallDropButton.setHDIcon(HDIcon::CarryallDrop);
         carryallDropButton.setTooltipText(_("Request Carryall drop to a position (Hotkey: D)"));
         carryallDropButton.setToggleButton(true);
         carryallDropButton.setOnClick(std::bind(&UnitInterface::onCarryallDrop, this));
@@ -77,6 +80,7 @@ protected:
         actionHBox.addWidget(HSpacer::create(2));
 
         captureButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_CursorCapture_Zoomlevel0));
+        captureButton.setHDIcon(HDIcon::Capture);
         captureButton.setTooltipText(_("Capture a building (Hotkey: C)"));
         captureButton.setVisible((itemID == Unit_Soldier) || (itemID == Unit_Trooper));
         captureButton.setToggleButton(true);
@@ -88,6 +92,7 @@ protected:
         buttonVBox.addWidget(VSpacer::create(2));
 
         returnButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_ReturnIcon));
+        returnButton.setHDIcon(HDIcon::Return);
         returnButton.setTooltipText(_("Return harvester to refinery (Hotkey: H)"));
         returnButton.setVisible( (itemID == Unit_Harvester) );
         returnButton.setOnClick(std::bind(&UnitInterface::onReturn, this));
@@ -96,6 +101,7 @@ protected:
         commandHBox.addWidget(HSpacer::create(2));
 
         deployButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_DeployIcon));
+        deployButton.setHDIcon(HDIcon::Deploy);
         deployButton.setTooltipText(_("Build a new construction yard"));
         deployButton.setVisible( (itemID == Unit_MCV) );
         deployButton.setOnClick(std::bind(&UnitInterface::onDeploy, this));
@@ -104,6 +110,7 @@ protected:
         commandHBox.addWidget(HSpacer::create(2));
 
         destructButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_DestructIcon));
+        destructButton.setHDIcon(HDIcon::Destruct);
         destructButton.setTooltipText(_("Self-destruct this unit"));
         destructButton.setVisible( (itemID == Unit_Devastator) );
         destructButton.setOnClick(std::bind(&UnitInterface::onDestruct, this));
@@ -112,6 +119,7 @@ protected:
         commandHBox.addWidget(HSpacer::create(2));
 
         sendToRepairButton.setSymbol(pGFXManager->getUIGraphicSurface(UI_SendToRepairIcon));
+        sendToRepairButton.setHDIcon(HDIcon::Repair);
         sendToRepairButton.setTooltipText(_("Repair this unit (Hotkey: R)"));
         sendToRepairButton.setOnClick(std::bind(&UnitInterface::OnSendToRepair, this));
         commandHBox.addWidget(&sendToRepairButton);
