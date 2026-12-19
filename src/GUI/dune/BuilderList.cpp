@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/dune/BuilderList.h>
+#include <HDItemPictures.h>
 
 #include <HDUI.h>
 
@@ -255,7 +256,8 @@ void BuilderList::drawHD(Point position) {
                 pUI->drawPart(part, slot, glow);
 
                 // the picture inside the slot, a little smaller so the metal edge stays visible
-                if(SDL_Texture* pTexture = resolveItemPicture(buildItem.itemID)) {
+                SDL_Texture* pHDPicture = HDItemPictures::get(buildItem.itemID, pBuilder->getOwner()->getHouseID());
+                if(SDL_Texture* pTexture = (pHDPicture != nullptr) ? pHDPicture : resolveItemPicture(buildItem.itemID)) {
                     const float inset = 3.0f;
                     const SDL_FRect pic = { slot.x + inset, slot.y + inset, slot.w - 2.0f * inset, slot.h - 2.0f * inset };
                     SDL_RenderTexture(renderer, pTexture, nullptr, &pic);

@@ -45,7 +45,7 @@
     \param itemID   the id of the item to resolve (e.g. Unit_Quad)
     \return the surface corresponding. This surface should not be freed or modified. nullptr on error.
 */
-SDL_Texture* resolveItemPicture(int itemID, HOUSETYPE house) {
+int resolveItemPictureID(int itemID, HOUSETYPE house) {
     int newPicID;
 
     switch(itemID) {
@@ -108,7 +108,11 @@ SDL_Texture* resolveItemPicture(int itemID, HOUSETYPE house) {
         break;
     }
 
-    return pGFXManager->getSmallDetailPic(newPicID);
+    return newPicID;
+}
+
+SDL_Texture* resolveItemPicture(int itemID, HOUSETYPE house) {
+    return pGFXManager->getSmallDetailPic(resolveItemPictureID(itemID, house));
 }
 
 

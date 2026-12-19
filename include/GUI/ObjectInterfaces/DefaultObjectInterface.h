@@ -36,6 +36,7 @@
 
 
 #include <HDUI.h>
+#include <HDItemPictures.h>
 
 /**
     The picture of the selected object. In the HD look (F8) it sits in a framed field with a glow in the house
@@ -67,7 +68,13 @@ public:
         SDL_Color glow = pUI->getGlowColor();
         glow.a = 170;
         pUI->drawPart(HDUI::Field, frame, glow);
-        PictureLabel::draw(position);
+        ObjectBase* pPictured = currentGame->getObjectManager().getObject(objectID);
+        SDL_Texture* pHDPicture = (pPictured != nullptr) ? HDItemPictures::get(pPictured->getItemID(), pPictured->getOwner()->getHouseID()) : nullptr;
+        if(pHDPicture != nullptr) {
+            SDL_RenderTexture(renderer, pHDPicture, nullptr, &pic);
+        } else {
+            PictureLabel::draw(position);
+        }
 
         // name in the free space above the picture
         const bool bBlocked = std::any_of(nameBlockers.begin(), nameBlockers.end(), [](const Widget* pWidget) { return pWidget->isVisible(); });
