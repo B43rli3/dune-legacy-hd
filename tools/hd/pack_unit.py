@@ -56,7 +56,14 @@ for spec in a.layer:
     has_accent = os.path.exists(apath)
     if has_accent:
         # accent markings (second house color, e.g. Fremen blue): grayscale weight, white = accent
-        acc = Image.open(apath).convert("L")
+        # same alpha handling as the mask: only where the accent render is opaque
+        src = Image.open(apath)
+        if "A" in src.getbands() or "transparency" in src.info:
+            la = src.convert("LA")
+            l, al = la.split()
+            acc = Image.composite(l, Image.new("L", la.size, 0), al.point(lambda v: 255 if v > 2 else 0))
+        else:
+            acc = src.convert("L")
         to_grid(Image.merge("RGBA", (acc, acc, acc, acc)), frame, dirs, cols).getchannel("R").save(os.path.join(dst, "accent.png"), optimize=True)
     elif os.path.exists(os.path.join(dst, "accent.png")):
         os.remove(os.path.join(dst, "accent.png"))

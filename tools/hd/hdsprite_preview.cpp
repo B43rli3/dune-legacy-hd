@@ -64,6 +64,7 @@ static HDSpriteInfo readInfo(const std::string& dir) {
     if(kv.count("AnchorY"))    info.anchorY    = std::stof(kv["AnchorY"]);
     if(kv.count("WorldScale")) info.worldScale = std::stof(kv["WorldScale"]);
     if(kv.count("Mask"))       info.mask       = kv["Mask"];
+    if(kv.count("Accent"))     info.accent     = kv["Accent"];
     return info;
 }
 
@@ -74,7 +75,11 @@ static std::unique_ptr<HDSprite> loadPack(const std::string& dir) {
     if(!info.mask.empty()) {
         mask = HDSpriteUtil::decodePNG(readFile(dir + "/" + info.mask));
     }
-    return std::make_unique<HDSprite>(info, color, mask);
+    HDImage accent;
+    if(!info.accent.empty()) {
+        accent = HDSpriteUtil::decodePNG(readFile(dir + "/" + info.accent));
+    }
+    return std::make_unique<HDSprite>(info, color, mask, 128, accent);
 }
 
 static int check(bool cond, const char* what) {
