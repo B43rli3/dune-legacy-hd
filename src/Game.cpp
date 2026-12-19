@@ -1540,14 +1540,22 @@ void Game::drawWorld()
     const auto x2 = BottomRightTile.x + 1;
     const auto y2 = BottomRightTile.y + 1;
 
-    particleSystem.beginFrame();
-
     /* draw ground */
     currentGameMap->for_each(x1, y1, x2, y2,
         [](Tile& t) {
             t.blitGround(screenborder->world2screenX(t.getLocation().x*TILESIZE),
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
+
+    /* draw tracks and craters */
+    currentGameMap->for_each(x1, y1, x2, y2,
+        [](Tile& t) {
+            t.blitGroundMarks(screenborder->world2screenX(t.getLocation().x*TILESIZE),
+                screenborder->world2screenY(t.getLocation().y*TILESIZE));
+        });
+
+    // after the ground: the light treats everything below the structures and units as flat
+    particleSystem.beginFrame();
 
     /* draw structures */
     drawStructures();

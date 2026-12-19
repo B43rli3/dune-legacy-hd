@@ -97,6 +97,7 @@ private:
     float muzzleOffsetX = 0.0f;          ///< see setMuzzleOffset(), not saved
     float muzzleOffsetY = 0.0f;
     zoomable_texture graphic{};          ///< The graphic of the bullet
+    int              graphicID = -1;     ///< ObjPic_enum of the graphic, for the HD pack
     int              numFrames = 0;      ///< Number of frames of the bullet
 };
 
