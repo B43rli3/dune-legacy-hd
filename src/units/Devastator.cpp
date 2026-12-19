@@ -72,13 +72,17 @@ void Devastator::save(OutputStream& stream) const
     stream.writeSint32(devastateTimer);
 }
 
+const HDSprite* Devastator::getHDTurretSprite() const {
+    return pGFXManager->getHDSprite(gunGraphicID);
+}
+
 void Devastator::blitToScreen()
 {
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
     // classic turret always points like the hull
-    if(blitHDHullAndTurret(x1, y1, gunGraphicID, angle.toFloat())) {
+    if(blitHDHullAndTurret(x1, y1)) {
         return;
     }
 

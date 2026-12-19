@@ -276,6 +276,64 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
     addLight(x + dx, y + dy, 50.0f * scale, 0.22f, cycle, 3);
 }
 
+float ParticleSystem::muzzleScale(int bulletID) {
+    switch(bulletID) {
+        case Bullet_ShellSmall:     return 0.55f;
+        case Bullet_ShellMedium:    return 1.0f;
+        case Bullet_ShellLarge:     return 1.3f;
+        case Bullet_Rocket:
+        case Bullet_DRocket:        return 0.8f;
+        case Bullet_SmallRocket:    return 0.5f;
+        default:                    return 0.0f;    // e.g. the sonic wave: no fire
+    }
+}
+
+void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle) {
+    const float scale = muzzleScale(bulletID);
+    if(!isEnabled() || (scale <= 0.0f)) {
+        return;
+    }
+    for(int i = 0; i < 3; i++) {
+        addPuff(x + random(-3.0f, 3.0f), y + random(-3.0f, 3.0f), 9.0f * scale, random(20.0f, 30.0f) * scale, SDL_Color{ 190, 184, 176, 255 },
+                0.5f, 0.15f, cycle + 3, static_cast<Uint32>(random(20.0f, 36.0f)));
+    }
+}
+
+void ParticleSystem::showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle) {
+    constexpr Uint32 FLASH_CYCLES = 8;
+    const float scale = muzzleScale(bulletID);
+    Uint32 age = cycle - shotCycle;
+    if(muzzleFlashesHeld && (age < MILLI2CYCLES(1000))) {
+        age = 1;
+    }
+    if(!isEnabled() || (scale <= 0.0f) || (age >= FLASH_CYCLES)) {
+        return;
+    }
+
+    Particle p;
+    p.kind = Kind::Flash;
+    p.r = 255;
+    p.birth = cycle - age;
+    p.life = FLASH_CYCLES;
+    p.rotation = -direction;        // the screen's y axis points down
+
+    const float forwardX = std::cos(direction);
+    const float forwardY = -std::sin(direction);
+    const auto addPart = [&](float forward, float size, Uint8 g, Uint8 b, float alpha) {
+        p.x = x + forward * scale * forwardX;
+        p.y = y + forward * scale * forwardY;
+        p.size0 = p.size1 = size * scale;
+        p.g = g;
+        p.b = b;
+        p.alpha = alpha;
+        flashes.push_back(p);
+    };
+    addPart(12.0f, 22.0f, 150, 50, 1.0f);       // flame
+    addPart(8.0f, 15.0f, 225, 150, 1.0f);       // hot core
+    p.kind = Kind::Light;
+    addPart(6.0f, 75.0f, 170, 85, 0.4f);        // light on the surroundings
+}
+
 bool ParticleSystem::createTexture() {
     const int width = CELL_SIZE * NUM_CELLS;
     std::vector<Uint8> pixels(static_cast<size_t>(width) * CELL_SIZE * 4, 255);
@@ -328,7 +386,9 @@ void ParticleSystem::appendQuad(std::vector<SDL_Vertex>& target, const Particle&
         alpha *= std::min(1.0f, t * 8.0f) * (1.0f - t);
     } else {
         alpha *= (1.0f - t) * (1.0f - t);
-        if(p.kind != Kind::Light) {
+        if(p.kind == Kind::Flash) {
+            halfLength = halfSize * 2.0f;
+        } else if(p.kind != Kind::Light) {
             // cools down from yellow to red
             g *= 1.0f - 0.65f * t;
             b *= 1.0f - t;
@@ -382,6 +442,7 @@ void ParticleSystem::render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode 
 
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled() || textureFailed) {
+        flashes.clear();
         return;
     }
     const Uint64 start = SDL_GetPerformanceCounter();
@@ -409,6 +470,12 @@ void ParticleSystem::draw(Uint32 cycle) {
             appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, static_cast<float>(age), originX, originY, zoom);
         }
     }
+
+    alive += flashes.size();
+    for(const Particle& p : flashes) {
+        appendQuad(glowQuads, p, static_cast<float>(cycle - p.birth), originX, originY, zoom);
+    }
+    flashes.clear();
 
     if((alive > 0) && ((texture != nullptr) || createTexture())) {
         render(smokeQuads, SDL_BLENDMODE_BLEND);

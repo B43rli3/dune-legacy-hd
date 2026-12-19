@@ -5,6 +5,7 @@ dunelegacy_SOURCES =	AStarSearch.cpp\
 						Command.cpp\
 						CommandManager.cpp\
 						Explosion.cpp\
+						ParticleSystem.cpp\
 						Game.cpp\
 						GameInitSettings.cpp\
 						GameInterface.cpp\

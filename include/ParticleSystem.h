@@ -65,11 +65,25 @@ public:
     */
     void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle);
 
+    /// smoke at the barrel after a shot of this bullet type
+    void addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle);
+
+    /**
+        Shows the muzzle flash in the next draw() only. Call it in every frame with the current position of the barrel.
+        \param x, y        end of the barrel in world coordinates
+        \param direction   direction of the barrel in radians, counter-clockwise
+        \param shotCycle   game cycle of the shot, the flash is over after a few cycles
+    */
+    void showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle);
+
+    /// visual test: muzzle flashes stay for a second
+    void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 
 private:
-    enum class Kind : Uint8 { None, Smoke, Fire, Spark, Light };
+    enum class Kind : Uint8 { None, Smoke, Fire, Spark, Light, Flash };
 
     struct Particle {
         Kind   kind = Kind::None;
@@ -89,6 +103,7 @@ private:
 
     void add(const Particle& particle);
     float random(float from, float to);
+    static float muzzleScale(int bulletID);
 
     void addLight(float x, float y, float size, float alpha, Uint32 birth, Uint32 life);
     void addFire(float x, float y, float size, Uint32 birth, Uint32 life);
@@ -100,6 +115,8 @@ private:
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
+    std::vector<Particle>   flashes;        ///< muzzle flashes of the current frame
+    bool                    muzzleFlashesHeld = false;
     std::vector<Particle>   particles;      ///< ring buffer
     size_t                  nextParticle = 0;
     Uint32                  randomState = 0x9E3779B9u;

@@ -119,7 +119,7 @@ public:
     void drawStructures();
 
     /**
-        Automated visual test (--test-effects): starts all explosion types and some rockets every 2.1 seconds.
+        Automated visual test (--test-effects, --test-muzzle), see testEffects.
     */
     void startTestEffects();
 
@@ -810,9 +810,9 @@ public:
     bool        testSelectAll = false;
     /// --test-reveal: show the whole map (debug view, no shroud)
     bool        testReveal = false;
-    /// --test-effects: show all explosions and a few rockets again and again
-    bool        testEffects = false;
-    Uint32      lastTestEffectsCycle = 0;
+    /// 1 = --test-effects: show all explosions and a few rockets again and again; 2 = --test-muzzle: own units fire in 16 directions
+    int         testEffects = 0;
+    Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:
 
     SDL_Rect    powerIndicatorPos = {14, 146, 4, 0};    ///< position of the power indicator in the right game bar

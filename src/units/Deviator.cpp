@@ -58,18 +58,19 @@ void Deviator::init()
 
 Deviator::~Deviator() = default;
 
+const HDSprite* Deviator::getHDTurretSprite() const {
+    // own turret pack "Deviator_Gun" if there is one, else the launcher turret it shares classically
+    static const std::string hdTurretName = "Deviator_Gun";
+    const HDSprite* pHDTurret = pGFXManager->getHDSprite(hdTurretName);
+    return (pHDTurret != nullptr) ? pHDTurret : pGFXManager->getHDSprite(gunGraphicID);
+}
+
 void Deviator::blitToScreen()
 {
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
-    // HD: own turret pack "Deviator_Gun" if there is one, else the launcher turret it shares classically
-    static const std::string hdTurretName = "Deviator_Gun";
-    const HDSprite* pHDTurret = pGFXManager->getHDSprite(hdTurretName);
-    if(pHDTurret == nullptr) {
-        pHDTurret = pGFXManager->getHDSprite(gunGraphicID);
-    }
-    if(blitHDHullAndTurret(x1, y1, pHDTurret, angle.toFloat())) {
+    if(blitHDHullAndTurret(x1, y1)) {
         return;
     }
 

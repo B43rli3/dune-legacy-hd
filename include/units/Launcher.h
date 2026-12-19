@@ -35,6 +35,9 @@ public:
 
     void playAttackSound() override;
 
+protected:
+    const class HDSprite* getHDTurretSprite() const override;
+
 private:
     // drawing information
     zoomable_texture turretGraphic{};    ///< The turret graphic
