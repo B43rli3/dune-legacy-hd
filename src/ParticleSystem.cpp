@@ -432,6 +432,51 @@ void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle
     }
 }
 
+void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+    constexpr Uint32 INTERVAL = 6;      // game cycles between two puffs
+    constexpr Uint32 LIFE = 114;
+    const Uint32 phase = (seed * 5) % INTERVAL;
+    const Uint32 newest = (cycle + phase) / INTERVAL;
+    for(Uint32 i = LIFE / INTERVAL + 1; i-- > 0; ) {       // oldest first
+        if(newest < i) {
+            continue;
+        }
+        const Uint32 number = newest - i;
+        if(number * INTERVAL < phase) {
+            continue;
+        }
+        const Uint32 birth = number * INTERVAL - phase;
+        if((birth < start) || (birth >= end) || (cycle - birth >= LIFE)) {
+            continue;
+        }
+        // always the same random numbers for this puff
+        Uint32 hash = (seed * 2654435761u) ^ (number * 2246822519u);
+        hash ^= hash >> 15;
+        hash *= 3266489917u;
+        hash ^= hash >> 13;
+        const auto part = [hash](int shift) { return static_cast<float>((hash >> shift) & 0xFF) / 255.0f; };
+
+        Particle p;
+        p.kind = Kind::Smoke;
+        p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
+        p.r = p.g = p.b = static_cast<Uint8>(24.0f + 30.0f * part(0));
+        p.alpha = 0.85f;
+        p.x = x + (part(8) - 0.5f) * 7.0f * scale;
+        p.y = y + (part(16) - 0.5f) * 5.0f * scale;
+        p.vx = (0.10f + 0.12f * part(4)) * scale;           // a light wind from the west
+        p.rise = (0.42f + 0.14f * part(12)) * scale;
+        p.size0 = 12.0f * scale;
+        p.size1 = (38.0f + 16.0f * part(20)) * scale;
+        p.rotation = 6.28f * part(2);
+        p.birth = birth;
+        p.life = LIFE;
+        flashes.push_back(p);
+    }
+}
+
 void ParticleSystem::showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle) {
     constexpr Uint32 FLASH_CYCLES = 8;
     const float scale = muzzleScale(bulletID);

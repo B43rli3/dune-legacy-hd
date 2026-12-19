@@ -1369,6 +1369,13 @@ void Game::startTestEffects()
         explosionList.push_back(new Explosion(i, origin + Coord((i % 4) * 5*TILESIZE, (i / 4) * 4*TILESIZE), HOUSE_ORDOS));
     }
 
+    // the buildings of the player smoke as after a hit
+    for(StructureBase* pStructure : structureList) {
+        if(pStructure->getOwner() == pLocalHouse) {
+            pStructure->addSmoke(pStructure->getCenterPoint(), gameCycleCount);
+        }
+    }
+
     for(const UnitBase* pUnit : unitList) {
         if(pUnit->getOwner() != pLocalHouse) {
             continue;
