@@ -134,6 +134,10 @@ public:
     BuilderList& operator=(const BuilderList &) = delete;
     BuilderList& operator=(BuilderList &&) = delete;
 private:
+    /// HD look (F8): the build list as metal slots (style package: slot_normal/hover/ready/disabled)
+    void drawHD(Point position);
+    void updateButtonStates();
+
     explicit BuilderList(Uint32 builderObjectID);
     virtual ~BuilderList();
 
