@@ -5,7 +5,7 @@ name: Linux check
 # - standard runners are free for public repositories, larger runners never are: keep ubuntu-latest
 # - no artifacts and no caches, so no storage is used
 # - the job is skipped if the repository ever becomes private again (minutes would count then)
-# Windows and macOS are built locally; build.yml builds them by hand if needed.
+# Windows and macOS have their own check in windows-mac-check.yml; build.yml builds packages by hand if needed.
 on:
   pull_request:
     paths-ignore: [ '**.md' ]

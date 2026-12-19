@@ -1,0 +1,92 @@
+name: Windows and Mac check
+
+# Runs on every pull request: compiles the game on Windows and macOS and draws every HD unit pack.
+# Costs nothing (Christian, 2026-12-19: no extra cost besides the Claude subscription):
+# - standard runners are free for public repositories, larger runners never are: keep windows-latest and macos-latest
+# - no artifacts and no caches, so no storage is used
+# - the jobs are skipped if the repository ever becomes private again (minutes would count then)
+# Linux has its own check in linux-check.yml; build.yml builds packages by hand if needed.
+on:
+  pull_request:
+    paths-ignore: [ '**.md' ]
+  push:                                       # TEMPORARY: first trial run before there is a pull request
+    branches: [ claude/ci-windows-mac ]
+
+permissions:
+  contents: read
+
+# a newer push to the same pull request cancels the running check
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      # the same compiler and libraries as on Christian's PC
+      - name: Install dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false      # use the MSYS2 that is already on the runner
+          update: true
+          cache: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl2-compat
+            mingw-w64-ucrt-x86_64-sdl2-mixer
+            mingw-w64-ucrt-x86_64-sdl2-ttf
+            mingw-w64-ucrt-x86_64-curl
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_HD_TOOLS=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Draw every HD unit pack
+        run: |
+          failed=0
+          for pack in data/hd/units/*/; do
+            echo "== $pack"
+            ./build/bin/hdsprite_preview "${pack%/}" build/preview.png || failed=1
+          done
+          exit $failed
+
+  macos:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: brew install ninja sdl2 sdl2_mixer sdl2_ttf
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_HD_TOOLS=ON -DCMAKE_PREFIX_PATH="$(brew --prefix)"
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Draw every HD unit pack
+        run: |
+          failed=0
+          for pack in data/hd/units/*/; do
+            echo "== $pack"
+            ./build/bin/hdsprite_preview "${pack%/}" "$RUNNER_TEMP/preview.png" || failed=1
+          done
+          exit $failed
