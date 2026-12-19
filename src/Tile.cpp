@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <Tile.h>
 
 #include <globals.h>
@@ -295,14 +296,14 @@ void Tile::blitGround(int xPos, int yPos) {
     if (destroyedStructureTile == DestroyedStructure_None || destroyedStructureTile == DestroyedStructure_Wall) {
         const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
         if((pHDTerrain == nullptr) || !pHDTerrain->draw(renderer, *this, xPos, yPos, zoomed_tilesize)) {
-            SDL_RenderCopy(renderer, sprite[currentZoomlevel], &source, &drawLocation);
+            sdl3::renderTexture(renderer, sprite[currentZoomlevel], &source, &drawLocation);
         }
     }
 
     if (destroyedStructureTile != DestroyedStructure_None) {
         SDL_Texture* pDestroyedStructureTex = pGFXManager->getZoomedObjPic(ObjPic_DestroyedStructure, currentZoomlevel);
         SDL_Rect source2 = { destroyedStructureTile*zoomed_tilesize, 0, zoomed_tilesize, zoomed_tilesize };
-        SDL_RenderCopy(renderer, pDestroyedStructureTex, &source2, &drawLocation);
+        sdl3::renderTexture(renderer, pDestroyedStructureTex, &source2, &drawLocation);
     }
 
     // no old tracks and craters under structures
@@ -318,7 +319,7 @@ void Tile::blitGround(int xPos, int yPos) {
         if ((tracksCreationTime[i] != 0) && (tracktime < TRACKSTIME)) {
             source.x = ((10 - i) % 8)*zoomed_tilesize;
             SDL_SetTextureAlphaMod(pTracks, std::min(255, 256 * (TRACKSTIME - tracktime) / TRACKSTIME));
-            SDL_RenderCopy(renderer, pTracks, &source, &drawLocation);
+            sdl3::renderTexture(renderer, pTracks, &source, &drawLocation);
         }
     }
 
@@ -331,10 +332,10 @@ void Tile::blitGround(int xPos, int yPos) {
             zoomed_tilesize };
 
         if (damageItem.damageType == Terrain_RockDamage) {
-            SDL_RenderCopy(renderer, pGFXManager->getZoomedObjPic(ObjPic_RockDamage, currentZoomlevel), &source, &dest);
+            sdl3::renderTexture(renderer, pGFXManager->getZoomedObjPic(ObjPic_RockDamage, currentZoomlevel), &source, &dest);
         }
         else {
-            SDL_RenderCopy(renderer, pGFXManager->getZoomedObjPic(ObjPic_SandDamage, currentZoomlevel), &source, &drawLocation);
+            sdl3::renderTexture(renderer, pGFXManager->getZoomedObjPic(ObjPic_SandDamage, currentZoomlevel), &source, &drawLocation);
         }
     }
 }
@@ -413,7 +414,7 @@ void Tile::blitDeadUnits(int xPos, int yPos) {
                 screenborder->world2screenY(deadUnit.realPos.y) - zoomed_tile / 2,
                 zoomed_tile,
                 zoomed_tile };
-            SDL_RenderCopy(renderer, pTexture, &source, &dest);
+            sdl3::renderTexture(renderer, pTexture, &source, &dest);
         }
     }
 }

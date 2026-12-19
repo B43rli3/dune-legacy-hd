@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <units/Harvester.h>
 
 #include <globals.h>
@@ -36,7 +37,7 @@
 
 #include <algorithm>
 #include <map>
-#include <SDL_log.h>
+#include <SDL3/SDL_log.h>
 
 /* how often is the same sandframe redrawn */
 #define HARVESTERDELAY 30
@@ -114,7 +115,7 @@ void Harvester::blitToScreen()
         SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
         SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, 1, HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopy(renderer, pUnitGraphic, &source, &dest);
+        sdl3::renderTexture(renderer, pUnitGraphic, &source, &dest);
     }
 
     if(isHarvesting() == true) {
@@ -154,7 +155,7 @@ void Harvester::blitToScreen()
                                                     NUM_ANGLES, LASTSANDFRAME+1,
                                                     HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopy(renderer, pSandGraphic, &sandSource, &sandDest);
+        sdl3::renderTexture(renderer, pSandGraphic, &sandSource, &sandDest);
     }
 
     if(isBadlyDamaged()) {

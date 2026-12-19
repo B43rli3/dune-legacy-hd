@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/DropDownBox.h>
 
 #include <algorithm>
@@ -175,7 +176,7 @@ bool DropDownBox::handleKeyPress(SDL_KeyboardEvent& key) {
         bool bSavedAutoclose = bAutocloseListBoxOnSelectionChange;
         bAutocloseListBoxOnSelectionChange = false;
 
-        switch(key.keysym.sym) {
+        switch(key.key) {
             case SDLK_UP: {
                 if(listBox.getSelectedIndex() < 0) {
                     listBox.setSelectedItem(0,true);
@@ -221,7 +222,7 @@ void DropDownBox::draw(Point position) {
 
     if(pBackground != nullptr) {
         SDL_Rect dest = calcDrawingRect(pBackground.get(), position.x, position.y);
-        SDL_RenderCopy(renderer, pBackground.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
     }
 
     updateForeground();
@@ -229,10 +230,10 @@ void DropDownBox::draw(Point position) {
     if(pForeground != nullptr && pActiveForeground != nullptr) {
         if(((bHover == true) && pOnClick) || isActive()) {
             SDL_Rect dest = calcDrawingRect(pActiveForeground.get(), position.x + 2, position.y + 2);
-            SDL_RenderCopy(renderer, pActiveForeground.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, pActiveForeground.get(), nullptr, &dest);
         } else {
             SDL_Rect dest = calcDrawingRect(pForeground.get(), position.x + 2, position.y + 2);
-            SDL_RenderCopy(renderer, pForeground.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, pForeground.get(), nullptr, &dest);
         }
     }
 

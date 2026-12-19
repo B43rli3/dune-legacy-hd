@@ -22,10 +22,11 @@
 #include <assert.h>
 #include <misc/exceptions.h>
 #include <misc/unique_or_nonowning_ptr.h>
-#include <SDL.h>
-#include <SDL_endian.h>
-#include <SDL_rwops.h>
-#include <SDL_mixer.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_endian.h>
+#include <SDL3/SDL_iostream.h>
+#include <misc/MixCompat.h>
+#include <misc/SDL3Compat.h>
 
 namespace sdl2
 {
@@ -42,7 +43,7 @@ namespace sdl2
             if (!texture_)
                 return;
 
-            if (0 == SDL_LockTexture(texture_, nullptr, &pixels_, &pitch_))
+            if (SDL_LockTexture(texture_, nullptr, &pixels_, &pitch_))
                 return;
 
             THROW(std::runtime_error, "Unable to lock SDL texture!");
@@ -54,7 +55,7 @@ namespace sdl2
             if (!texture_)
                 return;
 
-            if (0 == SDL_LockTexture(texture_, &rect, &pixels_, &pitch_))
+            if (SDL_LockTexture(texture_, &rect, &pixels_, &pitch_))
                 return;
 
             THROW(std::runtime_error, "Unable to lock SDL texture!");
@@ -85,7 +86,7 @@ namespace sdl2
             if (!surface_)
                 return;
 
-            if (0 == SDL_LockSurface(surface_))
+            if (SDL_LockSurface(surface_))
                 return;
 
             THROW(std::runtime_error, "Unable to lock SDL surface!");
@@ -116,7 +117,7 @@ namespace sdl2
             if (!surface_)
                 return;
 
-            if (0 == SDL_LockSurface(surface_))
+            if (SDL_LockSurface(surface_))
                 return;
 
             surface_ = nullptr;
@@ -164,21 +165,20 @@ namespace sdl2
 
         struct RWops_deleter
         {
-            void operator()(SDL_RWops *RWops) const { if (RWops) { SDL_RWclose(RWops); } }
+            void operator()(SDL_IOStream *RWops) const { if (RWops) { SDL_CloseIO(RWops); } }
         };
     }
 
     template<typename T>
     using sdl_ptr = implementation::unique_ptr_arg_deleter<T, void, SDL_free>;
 
-    typedef implementation::unique_ptr_deleter<SDL_Surface, SDL_FreeSurface> surface_ptr;
-    typedef implementation::unique_or_nonowning_ptr_deleter<SDL_Surface, SDL_FreeSurface> surface_unique_or_nonowning_ptr;
+    typedef implementation::unique_ptr_deleter<SDL_Surface, SDL_DestroySurface> surface_ptr;
+    typedef implementation::unique_or_nonowning_ptr_deleter<SDL_Surface, SDL_DestroySurface> surface_unique_or_nonowning_ptr;
     typedef implementation::unique_ptr_deleter<SDL_Texture, SDL_DestroyTexture> texture_ptr;
     typedef implementation::unique_or_nonowning_ptr_deleter<SDL_Texture, SDL_DestroyTexture> texture_unique_or_nonowning_ptr;
-    typedef implementation::unique_ptr_deleter<SDL_Palette, SDL_FreePalette> palette_ptr;
-    typedef implementation::unique_ptr_deleter<SDL_PixelFormat, SDL_FreeFormat> pixel_format_ptr;
+    typedef implementation::unique_ptr_deleter<SDL_Palette, SDL_DestroyPalette> palette_ptr;
     typedef implementation::unique_ptr_deleter<SDL_Renderer, SDL_DestroyRenderer> renderer_ptr;
-    typedef std::unique_ptr<SDL_RWops, implementation::RWops_deleter> RWops_ptr;
+    typedef std::unique_ptr<SDL_IOStream, implementation::RWops_deleter> RWops_ptr;
 
     typedef implementation::unique_ptr_deleter<Mix_Chunk, Mix_FreeChunk> mix_chunk_ptr;
 

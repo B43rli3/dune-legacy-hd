@@ -39,6 +39,7 @@
  *
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/adl/sound_adlib.h>
 
 #include <misc/exceptions.h>
@@ -54,8 +55,8 @@
 
 #include <memory>
 
-#include <SDL_mixer.h>
-#include <SDL_endian.h>
+#include <misc/MixCompat.h>
+#include <SDL3/SDL_endian.h>
 
 
 #include <FileClasses/adl/wemuopl.h>
@@ -2282,7 +2283,7 @@ const uint8 AdlibDriver::_unkTables[][32] = {
 //#pragma mark -
 
 
-SoundAdlibPC::SoundAdlibPC(SDL_RWops* rwop) : _driver(0), _trackEntries(), _soundDataPtr(nullptr), volume(MIX_MAX_VOLUME/2) {
+SoundAdlibPC::SoundAdlibPC(SDL_IOStream* rwop) : _driver(0), _trackEntries(), _soundDataPtr(nullptr), volume(MIX_MAX_VOLUME/2) {
     memset(_trackEntries, 0, sizeof(_trackEntries));
 
     Mix_QuerySpec(&m_freq, &m_format, &m_channels);
@@ -2302,11 +2303,11 @@ SoundAdlibPC::SoundAdlibPC(SDL_RWops* rwop) : _driver(0), _trackEntries(), _soun
     internalLoadFile(rwop);
 }
 
-SoundAdlibPC::SoundAdlibPC(SDL_RWops* rwop, int freq) : _driver(nullptr), _trackEntries(), _soundDataPtr(nullptr), volume(MIX_MAX_VOLUME/2) {
+SoundAdlibPC::SoundAdlibPC(SDL_IOStream* rwop, int freq) : _driver(nullptr), _trackEntries(), _soundDataPtr(nullptr), volume(MIX_MAX_VOLUME/2) {
     memset(_trackEntries, 0, sizeof(_trackEntries));
 
     m_freq = freq;
-    m_format = AUDIO_S16LSB;
+    m_format = SDL_AUDIO_S16LE;
     m_channels = 2;
 
     _driver = new AdlibDriver(m_freq);
@@ -2454,13 +2455,13 @@ void SoundAdlibPC::beginFadeOut() {
     playSoundEffect(1);
 }
 
-void SoundAdlibPC::internalLoadFile(SDL_RWops* rwop) {
+void SoundAdlibPC::internalLoadFile(SDL_IOStream* rwop) {
   if(rwop == nullptr) {
     return;
   }
 
   uint8 *file_data = 0;
-  const Sint64 endOffset = SDL_RWsize(rwop);
+  const Sint64 endOffset = SDL_GetIOSize(rwop);
   if(endOffset <= 0) {
     SDL_Log("SoundAdlibPC::internalLoadFile(): Cannot determine size of SDL_RWop!");
     return;
@@ -2471,7 +2472,7 @@ void SoundAdlibPC::internalLoadFile(SDL_RWops* rwop) {
   unk1();
 
   file_data = new uint8[file_size];
-  if(SDL_RWread(rwop,file_data,1,file_size) != (unsigned int) file_size) {
+  if(sdl3::readIO(rwop,file_data,1,file_size) != (unsigned int) file_size) {
     SDL_Log("SoundAdlibPC::internalLoadFile(): Cannot read from SDL_RWop!");
     delete [] file_data;
     return;

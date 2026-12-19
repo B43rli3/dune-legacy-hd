@@ -47,9 +47,9 @@ public:
             // load from PAK-File
             inifile = std::make_unique<INIFile>(pFileManager->openFile(this->mapname).get());
         } else if(gameType == GameType::CustomGame || gameType == GameType::CustomMultiplayer) {
-            SDL_RWops* RWops = SDL_RWFromConstMem(mapdata.c_str(), mapdata.size());
+            SDL_IOStream* RWops = SDL_IOFromConstMem(mapdata.c_str(), mapdata.size());
             inifile = std::make_unique<INIFile>(RWops);
-            SDL_RWclose(RWops);
+            SDL_CloseIO(RWops);
         } else {
             inifile = std::make_unique<INIFile>(mapname);
         }

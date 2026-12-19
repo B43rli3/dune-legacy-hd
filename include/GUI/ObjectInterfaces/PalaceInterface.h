@@ -18,6 +18,7 @@
 #ifndef PALACEINTERFACE_H
 #define PALACEINTERFACE_H
 
+#include <misc/SDL3Compat.h>
 #include "DefaultStructureInterface.h"
 
 #include <FileClasses/FontManager.h>
@@ -46,8 +47,8 @@ protected:
 
         sdl2::surface_ptr pText{ pFontManager->createSurfaceWithText(_("READY"), COLOR_WHITE, 12) };
 
-        sdl2::surface_ptr pReady{ SDL_CreateRGBSurface(0, getWidth(pTexture), getHeight(pTexture), SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
-        SDL_FillRect(pReady.get(), nullptr, COLOR_TRANSPARENT);
+        sdl2::surface_ptr pReady{ sdl3::createRGBSurface(0, getWidth(pTexture), getHeight(pTexture), SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+        SDL_FillSurfaceRect(pReady.get(), nullptr, COLOR_TRANSPARENT);
 
         SDL_Rect dest = calcAlignedDrawingRect(pText.get(), pReady.get());
         SDL_BlitSurface(pText.get(), nullptr, pReady.get(), &dest);

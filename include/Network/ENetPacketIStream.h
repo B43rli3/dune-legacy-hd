@@ -94,7 +94,7 @@ public:
 
         Uint16 tmp = *((Uint16*) (packet->data + currentPos));
         currentPos += sizeof(Uint16);
-        return SDL_SwapLE16(tmp);
+        return SDL_Swap16LE(tmp);
     }
 
     Uint32 readUint32() override
@@ -105,7 +105,7 @@ public:
 
         Uint32 tmp = *((Uint32*) (packet->data + currentPos));
         currentPos += sizeof(Uint32);
-        return SDL_SwapLE32(tmp);
+        return SDL_Swap32LE(tmp);
     }
 
     Uint64 readUint64() override
@@ -116,7 +116,7 @@ public:
 
         Uint64 tmp = *((Uint64*) (packet->data + currentPos));
         currentPos += sizeof(Uint64);
-        return SDL_SwapLE64(tmp);
+        return SDL_Swap64LE(tmp);
     }
 
     bool readBool() override

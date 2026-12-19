@@ -43,7 +43,7 @@ public:
 
     bool doInput(SDL_Event &event) override
     {
-        if(event.type == SDL_MOUSEBUTTONDOWN) {
+        if(event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             showNextMentatText();
         }
 

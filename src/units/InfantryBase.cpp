@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <units/InfantryBase.h>
 
 #include <globals.h>
@@ -129,7 +130,7 @@ void InfantryBase::blitToScreen() {
 
     SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel], temp, numImagesX, (walkFrame/10 == 3) ? 1 : walkFrame/10, numImagesY);
 
-    SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+    sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
 }
 
 bool InfantryBase::canPass(int xPos, int yPos) const {

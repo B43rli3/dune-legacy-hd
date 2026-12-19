@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <units/AirUnit.h>
 
 #include <globals.h>
@@ -103,7 +104,7 @@ void AirUnit::blitToScreen()
             SDL_Rect source = calcSpriteSourceRect(shadowGraphic[currentZoomlevel], RIGHT, numImagesX, drawnFrame, numImagesY);
             SDL_Rect dest = calcSpriteDrawingRect(shadowGraphic[currentZoomlevel], x, y, numImagesX, numImagesY, HAlign::Center, VAlign::Center);
 
-            SDL_RenderCopyEx(renderer, shadowGraphic[currentZoomlevel], &source, &dest, rotationAngleDeg, nullptr, SDL_FLIP_NONE);
+            sdl3::renderTextureRotated(renderer, shadowGraphic[currentZoomlevel], &source, &dest, rotationAngleDeg, nullptr, SDL_FLIP_NONE);
         }
 
         int x = screenborder->world2screenX(realX);
@@ -113,7 +114,7 @@ void AirUnit::blitToScreen()
         SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, RIGHT, numImagesX, drawnFrame, numImagesY);
         SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, numImagesY, HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopyEx(renderer, pUnitGraphic, &source, &dest, rotationAngleDeg, nullptr, SDL_FLIP_NONE);
+        sdl3::renderTextureRotated(renderer, pUnitGraphic, &source, &dest, rotationAngleDeg, nullptr, SDL_FLIP_NONE);
     } else {
         if(shadowGraphic[currentZoomlevel] != nullptr) {
             int x = screenborder->world2screenX(realX + 4);
@@ -122,7 +123,7 @@ void AirUnit::blitToScreen()
             SDL_Rect source = calcSpriteSourceRect(shadowGraphic[currentZoomlevel], drawnAngle, numImagesX, drawnFrame, numImagesY);
             SDL_Rect dest = calcSpriteDrawingRect(shadowGraphic[currentZoomlevel], x, y, numImagesX, numImagesY, HAlign::Center, VAlign::Center);
 
-            SDL_RenderCopy(renderer, shadowGraphic[currentZoomlevel], &source, &dest);
+            sdl3::renderTexture(renderer, shadowGraphic[currentZoomlevel], &source, &dest);
         }
 
         int x = screenborder->world2screenX(realX);
@@ -132,7 +133,7 @@ void AirUnit::blitToScreen()
         SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX, drawnFrame, numImagesY);
         SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, numImagesY, HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopy(renderer, pUnitGraphic, &source, &dest);
+        sdl3::renderTexture(renderer, pUnitGraphic, &source, &dest);
     }
 }
 

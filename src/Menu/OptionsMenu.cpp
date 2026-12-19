@@ -17,6 +17,8 @@
 
 #include <Menu/OptionsMenu.h>
 
+#include <cmath>
+
 #include <globals.h>
 
 #include <GUI/Label.h>
@@ -489,19 +491,17 @@ void OptionsMenu::determineAvailableScreenResolutions() {
         return;
     }
 
-    SDL_DisplayMode displayMode;
-    int displayIndex = SDL_GetWindowDisplayIndex(window);
-    
-    // Safety check: ensure display index is valid
-    if(displayIndex < 0) {
-        SDL_Log("Warning: Invalid display index, using fallback resolutions");
-        displayIndex = 0; // Use primary display
+    SDL_DisplayID displayIndex = SDL_GetDisplayForWindow(window);
+    if(displayIndex == 0) {
+        SDL_Log("Warning: Invalid display, using the primary display");
+        displayIndex = SDL_GetPrimaryDisplay();
     }
-    
-    int numDisplayModes = SDL_GetNumDisplayModes(displayIndex);
-    
+
+    int numDisplayModes = 0;
+    sdl2::sdl_ptr<SDL_DisplayMode*> displayModes{ SDL_GetFullscreenDisplayModes(displayIndex, &numDisplayModes) };
+
     // Safety check: ensure we have display modes
-    if(numDisplayModes <= 0) {
+    if(!displayModes || numDisplayModes <= 0) {
         SDL_Log("Warning: No display modes available, using fallback resolutions");
         availScreenRes.emplace_back(640, 480 );    // VGA (4:3)
         availScreenRes.emplace_back(800, 600 );    // SVGA (4:3)
@@ -511,10 +511,13 @@ void OptionsMenu::determineAvailableScreenResolutions() {
         availScreenRes.emplace_back(1920, 1080 );  // 1080p (16:9)
         return;
     }
-    
+
+    // SDL3 lists the modes from the largest to the smallest, SDL2's loop went from the last (smallest) to the first
     for(int i = numDisplayModes-1; i >=0; i--) {
-        if(SDL_GetDisplayMode(displayIndex, i, &displayMode) == 0) {
-            Coord screenRes(displayMode.w, displayMode.h);
+        const SDL_DisplayMode* pDisplayMode = displayModes.get()[i];
+        if(pDisplayMode != nullptr) {
+            // SDL2 reported the mode in pixels, SDL3 in points with a pixel density
+            Coord screenRes(static_cast<int>(std::lround(pDisplayMode->w * pDisplayMode->pixel_density)), static_cast<int>(std::lround(pDisplayMode->h * pDisplayMode->pixel_density)));
             if(screenRes.x >= SCREEN_MIN_WIDTH && screenRes.y >= SCREEN_MIN_HEIGHT) {
                 if(std::find(availScreenRes.begin(), availScreenRes.end(), screenRes) == availScreenRes.end()) {
                     // not yet in the list (might happen if e.g. multiple refresh rates are reported)

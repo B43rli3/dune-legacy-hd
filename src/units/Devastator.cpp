@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <units/Devastator.h>
 
 #include <globals.h>
@@ -90,7 +91,7 @@ void Devastator::blitToScreen()
     SDL_Rect source1 = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
     SDL_Rect dest1 = calcSpriteDrawingRect( pUnitGraphic, x1, y1, numImagesX, 1, HAlign::Center, VAlign::Center);
 
-    SDL_RenderCopy(renderer, pUnitGraphic, &source1, &dest1);
+    sdl3::renderTexture(renderer, pUnitGraphic, &source1, &dest1);
 
     const Coord devastatorTurretOffset[] =  {
                                                 Coord(8, -16),
@@ -110,7 +111,7 @@ void Devastator::blitToScreen()
                                             screenborder->world2screenY(realY + devastatorTurretOffset[drawnAngle].y),
                                             numImagesX, 1, HAlign::Center, VAlign::Center);
 
-    SDL_RenderCopy(renderer, pTurretGraphic, &source2, &dest2);
+    sdl3::renderTexture(renderer, pTurretGraphic, &source2, &dest2);
 
     if(isBadlyDamaged()) {
         drawSmoke(x1, y1);

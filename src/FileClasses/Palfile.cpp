@@ -15,18 +15,19 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/Palfile.h>
 #include <misc/exceptions.h>
 
 #include <stdio.h>
 
-Palette LoadPalette_RW(SDL_RWops* rwop)
+Palette LoadPalette_RW(SDL_IOStream* rwop)
 {
     if(rwop == nullptr) {
         THROW(std::invalid_argument, "Palfile::Palfile(): rwop == nullptr!");
     }
 
-    Sint64 endOffset = SDL_RWsize(rwop);
+    Sint64 endOffset = SDL_GetIOSize(rwop);
     if(endOffset < 0) {
         THROW(std::runtime_error, "Palfile::Palfile(): Cannot determine size of this *.pal-File!");
     }
@@ -43,18 +44,18 @@ Palette LoadPalette_RW(SDL_RWops* rwop)
 
     for (int i=0; i < palette.getNumColors(); i++)
     {
-        if(SDL_RWread(rwop,&buf,1,1) != 1) {
-            THROW(std::runtime_error, "Palfile::Palfile(): SDL_RWread failed!");
+        if(sdl3::readIO(rwop,&buf,1,1) != 1) {
+            THROW(std::runtime_error, "Palfile::Palfile(): SDL_ReadIO failed!");
         }
         palette[i].r = (char) (((double) buf)*255.0/63.0);
 
-        if(SDL_RWread(rwop,&buf,1,1) != 1) {
-            THROW(std::runtime_error, "Palfile::Palfile(): SDL_RWread failed!");
+        if(sdl3::readIO(rwop,&buf,1,1) != 1) {
+            THROW(std::runtime_error, "Palfile::Palfile(): SDL_ReadIO failed!");
         }
         palette[i].g = (char) (((double) buf)*255.0/63.0);
 
-        if(SDL_RWread(rwop,&buf,1,1) != 1) {
-            THROW(std::runtime_error, "Palfile::Palfile(): SDL_RWread failed!");
+        if(sdl3::readIO(rwop,&buf,1,1) != 1) {
+            THROW(std::runtime_error, "Palfile::Palfile(): SDL_ReadIO failed!");
         }
         palette[i].b = (char) (((double) buf)*255.0/63.0);
         palette[i].a = 0xFF;

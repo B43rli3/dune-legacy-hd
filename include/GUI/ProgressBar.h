@@ -132,7 +132,7 @@ public:
 
         if(pBackground) {
             auto dest = calcDrawingRect(pBackground.get(), position.x, position.y);
-            SDL_RenderCopy(renderer, pBackground.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
         }
 
         if(pForeground) {
@@ -142,7 +142,7 @@ public:
                 renderFillRect(renderer, &dest2, COLOR_BLACK);
             }
 
-            SDL_RenderCopy(renderer, pForeground.get(), nullptr, &dest);
+            sdl3::renderTexture(renderer, pForeground.get(), nullptr, &dest);
         }
     }
 

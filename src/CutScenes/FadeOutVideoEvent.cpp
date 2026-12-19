@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <CutScenes/FadeOutVideoEvent.h>
 #include <misc/Scaler.h>
 #include <misc/draw_util.h>
@@ -46,10 +47,10 @@ int FadeOutVideoEvent::draw()
     if(bFadeWhite) {
         // fade to white
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-        SDL_RenderFillRect(renderer, &dest);
+        sdl3::renderFillRect(renderer, &dest);
     }
     SDL_SetTextureAlphaMod(pTexture.get(), alpha);
-    SDL_RenderCopy(renderer, pTexture.get(), nullptr, &dest);
+    sdl3::renderTexture(renderer, pTexture.get(), nullptr, &dest);
 
     currentFrame++;
 

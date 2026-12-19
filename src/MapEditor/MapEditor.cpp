@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <MapEditor/MapEditor.h>
 
 #include <MapEditor/MapGenerator.h>
@@ -965,30 +966,32 @@ void MapEditor::processInput() {
     SDL_Event event;
 
     while(SDL_PollEvent(&event)) {
+        // SDL3 reports the mouse in window coordinates, the game works in logical coordinates
+        SDL_ConvertEventToRenderCoordinates(renderer, &event);
 
         // first of all update mouse
-        if(event.type == SDL_MOUSEMOTION) {
+        if(event.type == SDL_EVENT_MOUSE_MOTION) {
             SDL_MouseMotionEvent* mouse = &event.motion;
-            drawnMouseX = std::max(0, std::min(mouse->x, settings.video.width-1));
-            drawnMouseY = std::max(0, std::min(mouse->y, settings.video.height-1));
+            drawnMouseX = std::max(0, std::min(static_cast<int>(mouse->x), settings.video.width-1));
+            drawnMouseY = std::max(0, std::min(static_cast<int>(mouse->y), settings.video.height-1));
         }
 
         if(pInterface->hasChildWindow()) {
             pInterface->handleInput(event);
         } else {
             switch (event.type) {
-                case SDL_KEYDOWN:
+                case SDL_EVENT_KEY_DOWN:
                 {
-                    switch(event.key.keysym.sym) {
+                    switch(event.key.key) {
 
                         case SDLK_RETURN: {
-                            if(SDL_GetModState() & KMOD_ALT) {
+                            if(SDL_GetModState() & SDL_KMOD_ALT) {
                                 toogleFullscreen();
                             }
                         } break;
 
                         case SDLK_TAB: {
-                            if(SDL_GetModState() & KMOD_ALT) {
+                            if(SDL_GetModState() & SDL_KMOD_ALT) {
                                 SDL_MinimizeWindow(window);
                             }
                         } break;
@@ -1014,8 +1017,8 @@ void MapEditor::processInput() {
                             screenborder->setNewScreenCenter(oldCenterCoord);
                         } break;
 
-                        case SDLK_p: {
-                            if(SDL_GetModState() & KMOD_CTRL) {
+                        case SDLK_P: {
+                            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                                 saveMapshot();
                             }
                         } break;
@@ -1025,14 +1028,14 @@ void MapEditor::processInput() {
                             saveMapshot();
                         } break;
 
-                        case SDLK_z: {
-                            if(SDL_GetModState() & KMOD_CTRL) {
+                        case SDLK_Z: {
+                            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                                     pInterface->onUndo();
                             }
                         } break;
 
-                        case SDLK_y: {
-                            if(SDL_GetModState() & KMOD_CTRL) {
+                        case SDLK_Y: {
+                            if(SDL_GetModState() & SDL_KMOD_CTRL) {
                                     pInterface->onRedo();
                             }
                         } break;
@@ -1043,9 +1046,9 @@ void MapEditor::processInput() {
 
                 } break;
 
-                case SDL_KEYUP:
+                case SDL_EVENT_KEY_UP:
                 {
-                    switch(event.key.keysym.sym) {
+                    switch(event.key.key) {
                         case SDLK_ESCAPE: {
                             // quiting
                             pInterface->onQuit();
@@ -1124,7 +1127,7 @@ void MapEditor::processInput() {
                     }
                 } break;
 
-                case SDL_MOUSEMOTION:
+                case SDL_EVENT_MOUSE_MOTION:
                 {
                     pInterface->handleMouseMovement(drawnMouseX,drawnMouseY);
 
@@ -1142,8 +1145,8 @@ void MapEditor::processInput() {
                     }
                 } break;
 
-                case SDL_MOUSEWHEEL: {
-                    if (event.wheel.y != 0) {
+                case SDL_EVENT_MOUSE_WHEEL: {
+                    if (event.wheel.integer_y != 0) {
                         if(screenborder->isScreenCoordInsideMap(drawnMouseX, drawnMouseY) == true) {
                             //if mouse is not over side bar
                             int xpos = screenborder->screen2MapX(drawnMouseX);
@@ -1152,7 +1155,7 @@ void MapEditor::processInput() {
                             for(const Unit& unit : units) {
                                 Coord position = unit.position;
                                 if((position.x == xpos) && (position.y == ypos)) {
-                                    if(event.wheel.y > 0) {
+                                    if(event.wheel.integer_y > 0) {
                                         pInterface->onUnitRotateLeft(unit.id);
                                     } else {
                                         pInterface->onUnitRotateRight(unit.id);
@@ -1162,11 +1165,11 @@ void MapEditor::processInput() {
                             }
                         }
 
-                        pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.y > 0));
+                        pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.integer_y > 0));
                     }
                 } break;
 
-                case SDL_MOUSEBUTTONDOWN:
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
                 {
                     SDL_MouseButtonEvent* mouse = &event.button;
 
@@ -1202,7 +1205,7 @@ void MapEditor::processInput() {
                     }
                 } break;
 
-                case SDL_MOUSEBUTTONUP:
+                case SDL_EVENT_MOUSE_BUTTON_UP:
                 {
                     SDL_MouseButtonEvent* mouse = &event.button;
 
@@ -1280,7 +1283,7 @@ void MapEditor::processInput() {
                     }
                 } break;
 
-                case SDL_QUIT:
+                case SDL_EVENT_QUIT:
                 {
                     bQuitEditor = true;
                 } break;
@@ -1289,7 +1292,7 @@ void MapEditor::processInput() {
     }
 
     if((pInterface->hasChildWindow() == false) && (SDL_GetWindowFlags(window) & SDL_WINDOW_MOUSE_FOCUS)) {
-        const Uint8 *keystate = SDL_GetKeyboardState(nullptr);
+        const bool *keystate = SDL_GetKeyboardState(nullptr);
         scrollDownMode =  (drawnMouseY >= getRendererHeight()-1-SCROLLBORDER) || keystate[SDL_SCANCODE_DOWN];
         scrollLeftMode = (drawnMouseX <= SCROLLBORDER) || keystate[SDL_SCANCODE_LEFT];
         scrollRightMode = (drawnMouseX >= getRendererWidth()-1-SCROLLBORDER) || keystate[SDL_SCANCODE_RIGHT];
@@ -1446,7 +1449,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                 zoomedTilesize, zoomedTilesize };
             SDL_Rect drawLocation = {   pScreenborder->world2screenX(x*TILESIZE), pScreenborder->world2screenY(y*TILESIZE),
                                         zoomedTilesize, zoomedTilesize };
-            SDL_RenderCopy(renderer, TerrainSprite, &source, &drawLocation);
+            sdl3::renderTexture(renderer, TerrainSprite, &source, &drawLocation);
         }
     }
 
@@ -1465,7 +1468,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
             SDL_Rect source = { Tile::TerrainTile_Slab * zoomedTilesize, 0, zoomedTilesize, zoomedTilesize };
             SDL_Rect dest = { pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE), zoomedTilesize, zoomedTilesize };
 
-            SDL_RenderCopy(renderer, TerrainSprite, &source, &dest);
+            sdl3::renderTexture(renderer, TerrainSprite, &source, &dest);
 
             selectionDest = dest;
         } else if(structure.itemID == Structure_Slab4) {
@@ -1477,7 +1480,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                     SDL_Rect source = { Tile::TerrainTile_Slab * zoomedTilesize, 0, zoomedTilesize, zoomedTilesize };
                     SDL_Rect dest = { pScreenborder->world2screenX(x*TILESIZE), pScreenborder->world2screenY(y*TILESIZE), zoomedTilesize, zoomedTilesize };
 
-                    SDL_RenderCopy(renderer, TerrainSprite, &source, &dest);
+                    sdl3::renderTexture(renderer, TerrainSprite, &source, &dest);
                 }
             }
 
@@ -1540,7 +1543,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
             SDL_Rect source = { maketile * zoomedTilesize, 0, zoomedTilesize, zoomedTilesize };
             SDL_Rect dest = { pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE), zoomedTilesize, zoomedTilesize };
 
-            SDL_RenderCopy(renderer, WallSprite, &source, &dest);
+            sdl3::renderTexture(renderer, WallSprite, &source, &dest);
 
             selectionDest = dest;
         } else {
@@ -1574,7 +1577,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
             SDL_Rect source = { frameSize.x*(structure.itemID == Structure_WindTrap ? 9 : 2), 0, frameSize.x, frameSize.y };
             SDL_Rect dest = { pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE), frameSize.x, frameSize.y };
 
-            SDL_RenderCopy(renderer, ObjectSprite, &source, &dest);
+            sdl3::renderTexture(renderer, ObjectSprite, &source, &dest);
 
             selectionDest = dest;
         }
@@ -1711,7 +1714,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                                         pScreenborder->world2screenY((position.y*TILESIZE)+(TILESIZE/2)),
                                                         framesX, framesY, HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopy(renderer, pObjectSprite, &source, &drawLocation);
+        sdl3::renderTexture(renderer, pObjectSprite, &source, &drawLocation);
 
         if(objectPicGun >= 0) {
             SDL_Texture* pGunSprite = pGFXManager->getZoomedObjPic(objectPicGun, unit.house, currentZoomlevel);
@@ -1722,7 +1725,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                                             pScreenborder->world2screenY((position.y*TILESIZE)+(TILESIZE/2)+gunOffset[unit.angle].y),
                                                             NUM_ANGLES, 1, HAlign::Center, VAlign::Center);
 
-            SDL_RenderCopy(renderer, pGunSprite, &source2, &drawLocation2);
+            sdl3::renderTexture(renderer, pGunSprite, &source2, &drawLocation2);
         }
 
         if(unit.itemID == Unit_RaiderTrike || unit.itemID == Unit_Deviator || unit.itemID == Unit_Special) {
@@ -1733,7 +1736,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                                         pScreenborder->world2screenY((position.y*TILESIZE)+(TILESIZE/2)) + frameSizeY/2 - 1,
                                                         HAlign::Right, VAlign::Bottom);
 
-            SDL_RenderCopy(renderer, pStarSprite, nullptr, &drawLocation2);
+            sdl3::renderTexture(renderer, pStarSprite, nullptr, &drawLocation2);
         }
 
     }
@@ -1850,7 +1853,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
 
                         SDL_Rect drawLocation = {   pScreenborder->world2screenX(x*TILESIZE), pScreenborder->world2screenY(y*TILESIZE),
                                                     zoomedTilesize, zoomedTilesize };
-                        SDL_RenderCopy(renderer, image, nullptr, &drawLocation);
+                        sdl3::renderTexture(renderer, image, nullptr, &drawLocation);
                     }
                 }
             }
@@ -1869,7 +1872,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                     }
                 }
                 SDL_Rect drawLocation = calcDrawingRect(image, pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE));
-                SDL_RenderCopy(renderer, image, nullptr, &drawLocation);
+                sdl3::renderTexture(renderer, image, nullptr, &drawLocation);
             }
         } else if(currentEditorMode.mode == EditorMode::EditorMode_TacticalPos) {
             // draw tactical pos rectangle (the starting screen)
@@ -1904,7 +1907,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                                 pScreenborder->world2screenY((position.y*TILESIZE)+(TILESIZE/2)),
                                                 HAlign::Center, VAlign::Center);
 
-                SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+                sdl3::renderTexture(renderer, selectionBox, nullptr, &dest);
             }
         }
     }
@@ -1929,7 +1932,7 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                                         pScreenborder->world2screenY((selectedMapItemCoord.y*TILESIZE)+(TILESIZE/2)),
                                         HAlign::Center, VAlign::Center);
 
-        SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+        sdl3::renderTexture(renderer, selectionBox, nullptr, &dest);
     }
 }
 
@@ -1955,7 +1958,7 @@ void MapEditor::saveMapshot() {
     }
 
     SDL_Texture* oldRenderTarget = SDL_GetRenderTarget(renderer);
-    if(SDL_SetRenderTarget(renderer, renderTarget.get()) != 0) {
+    if(!SDL_SetRenderTarget(renderer, renderTarget.get())) {
         SDL_Log("SDL_SetRenderTarget() failed: %s", SDL_GetError());
         SDL_SetRenderTarget(renderer, oldRenderTarget);
         currentZoomlevel = oldCurrentZoomlevel;

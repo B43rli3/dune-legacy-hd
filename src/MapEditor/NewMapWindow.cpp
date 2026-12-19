@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <MapEditor/NewMapWindow.h>
 #include <MapEditor/LoadMapWindow.h>
 
@@ -339,13 +340,13 @@ void NewMapWindow::onMapPropertiesChanged() {
 }
 
 sdl2::surface_ptr NewMapWindow::createMinimapPicture(MapData& mapdata, int borderWidth, Uint32 borderColor) {
-    sdl2::surface_ptr pMinimap = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, 128+2*borderWidth, 128+2*borderWidth, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr pMinimap = sdl2::surface_ptr{ sdl3::createRGBSurface(0, 128+2*borderWidth, 128+2*borderWidth, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(!pMinimap) {
         return nullptr;
     }
-    SDL_FillRect(pMinimap.get(), nullptr, borderColor);
+    SDL_FillSurfaceRect(pMinimap.get(), nullptr, borderColor);
     SDL_Rect dest = { borderWidth, borderWidth, pMinimap->w - 2*borderWidth, pMinimap->h - 2*borderWidth};
-    SDL_FillRect(pMinimap.get(), &dest, COLOR_BLACK);
+    SDL_FillSurfaceRect(pMinimap.get(), &dest, COLOR_BLACK);
 
     int offsetX;
     int offsetY;
@@ -365,7 +366,7 @@ sdl2::surface_ptr NewMapWindow::createMinimapPicture(MapData& mapdata, int borde
 
             Uint32 color = getColorByTerrainType(terrainType);
 
-            row[pixelX] = MapRGBA(pMinimap->format, color);
+            row[pixelX] = MapRGBA(pMinimap, color);
         }
     }
 

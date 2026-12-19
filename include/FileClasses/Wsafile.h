@@ -30,10 +30,10 @@
 class Wsafile
 {
 public:
-    explicit Wsafile(SDL_RWops* rwop);
-    Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1);
-    Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1, SDL_RWops* rwop2);
-    Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1, SDL_RWops* rwop2, SDL_RWops* rwop3);
+    explicit Wsafile(SDL_IOStream* rwop);
+    Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1);
+    Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1, SDL_IOStream* rwop2);
+    Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1, SDL_IOStream* rwop2, SDL_IOStream* rwop3);
     Wsafile(int num,...);
     Wsafile(const Wsafile& wsafile) = delete;
     Wsafile(Wsafile&& wsafile) = delete;
@@ -73,7 +73,7 @@ public:
 
 private:
     void decodeFrames(const unsigned char* pFiledata, Uint32* index, int numberOfFrames, unsigned char* pDecodedFrames, int x, int y) const;
-    std::unique_ptr<unsigned char[]> readfile(SDL_RWops* rwop, int* filesize) const;
+    std::unique_ptr<unsigned char[]> readfile(SDL_IOStream* rwop, int* filesize) const;
     void readdata(int numFiles, ...);
     void readdata(int numFiles, va_list args);
     std::vector<unsigned char> decodedFrames;

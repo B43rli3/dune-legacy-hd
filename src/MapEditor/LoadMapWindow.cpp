@@ -144,10 +144,10 @@ bool LoadMapWindow::handleKeyPress(SDL_KeyboardEvent& key) {
     }
 
     if(isEnabled() && (pWindowWidget != nullptr)) {
-        if(key.keysym.sym == SDLK_RETURN) {
+        if(key.key == SDLK_RETURN) {
             onLoad();
             return true;
-        } else if(key.keysym.sym == SDLK_DELETE) {
+        } else if(key.key == SDLK_DELETE) {
             int index = mapList.getSelectedIndex();
             if(index >= 0) {
                 QstBox* pQstBox = QstBox::create(   fmt::sprintf(_("Do you really want to delete '%s' ?"), mapList.getEntry(index).c_str()),

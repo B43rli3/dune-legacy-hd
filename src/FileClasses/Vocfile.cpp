@@ -20,10 +20,11 @@
 
 
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/Vocfile.h>
 
 #include <string>
-#include <SDL_mixer.h>
+#include <misc/MixCompat.h>
 #include <stdlib.h>
 #include <algorithm>
 #include <cstdio>
@@ -80,13 +81,13 @@ static Uint32 getSampleRateFromVOCRate(Uint8 vocSR) {
     \param  rate    The sampling rate of the voc-file
     \return A pointer to a memory block that contains the data.
 */
-static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint32 &rate) {
+static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_IOStream* rwop, Uint32 &decsize, Uint32 &rate) {
     Uint8 description[20];
     Uint16 offset;
     Uint16 version;
     Uint16 id;
 
-    if(SDL_RWread(rwop,(char*) description,20,1) != 1) {
+    if(sdl3::readIO(rwop,(char*) description,20,1) != 1) {
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid header!");
     }
 
@@ -98,20 +99,20 @@ static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint3
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid header!");
     }
 
-    if(SDL_RWread(rwop,&offset,sizeof(offset),1) != 1) {
+    if(sdl3::readIO(rwop,&offset,sizeof(offset),1) != 1) {
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid header!");
     }
-    offset = SDL_SwapLE16(offset);
+    offset = SDL_Swap16LE(offset);
 
-    if(SDL_RWread(rwop,&version,sizeof(version),1) != 1) {
+    if(sdl3::readIO(rwop,&version,sizeof(version),1) != 1) {
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid header!");
     }
-    version = SDL_SwapLE16(version);
+    version = SDL_Swap16LE(version);
 
-    if(SDL_RWread(rwop,&id,sizeof(id),1) != 1) {
+    if(sdl3::readIO(rwop,&id,sizeof(id),1) != 1) {
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid header!");
     }
-    id = SDL_SwapLE16(id);
+    id = SDL_Swap16LE(id);
 
     if(offset != sizeof(description) + sizeof(offset) + sizeof(version) + sizeof(id)) {
         THROW(std::runtime_error, "LoadVOC_RW(): Invalid datablock offset in header!");
@@ -132,13 +133,13 @@ static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint3
 
     Uint8 code;
     rate = 0;
-    while (SDL_RWread(rwop,&code,sizeof(Uint8),1) == 1) {
+    while (sdl3::readIO(rwop,&code,sizeof(Uint8),1) == 1) {
         if(code == VOC_CODE_TERM) {
             return ret_sound;
         }
 
         Uint8 tmp[3];
-        if(SDL_RWread(rwop,tmp,1,3) != 3) {
+        if(sdl3::readIO(rwop,tmp,1,3) != 3) {
             THROW(std::runtime_error, "LoadVOC_RW(): Invalid block length!");
         }
         size_t len = tmp[0];
@@ -148,12 +149,12 @@ static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint3
         switch (code) {
             case VOC_CODE_DATA: {
                 Uint8 time_constant;
-                if(SDL_RWread(rwop,&time_constant,sizeof(Uint8),1) != 1) {
+                if(sdl3::readIO(rwop,&time_constant,sizeof(Uint8),1) != 1) {
                     THROW(std::runtime_error, "LoadVOC_RW(): Cannot read time constant!");
                 }
 
                 Uint8 packing;
-                if(SDL_RWread(rwop,&packing,sizeof(Uint8),1) != 1) {
+                if(sdl3::readIO(rwop,&packing,sizeof(Uint8),1) != 1) {
                     THROW(std::runtime_error, "LoadVOC_RW(): Cannot read packing!");
                 }
                 len -= 2;
@@ -174,7 +175,7 @@ static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint3
                         ret_sound = sdl2::sdl_ptr<Uint8[]> { tmp_ret_sound };
                     }
 
-                    if(SDL_RWread(rwop,ret_sound.get() + decsize,1,len) != len) {
+                    if(sdl3::readIO(rwop,ret_sound.get() + decsize,1,len) != len) {
                         THROW(std::runtime_error, "LoadVOC_RW(): Cannot read data!");
                     }
 
@@ -186,13 +187,13 @@ static sdl2::sdl_ptr<Uint8[]> LoadVOC_RW(SDL_RWops* rwop, Uint32 &decsize, Uint3
 
             case VOC_CODE_SILENCE: {
                 Uint16 SilenceLength;
-                if(SDL_RWread(rwop,&SilenceLength,sizeof(Uint16),1) != 1) {
+                if(sdl3::readIO(rwop,&SilenceLength,sizeof(Uint16),1) != 1) {
                     THROW(std::runtime_error, "LoadVOC_RW(): Cannot read silence length!");
                 }
-                SilenceLength = SDL_SwapLE16(SilenceLength);
+                SilenceLength = SDL_Swap16LE(SilenceLength);
 
                 Uint8 time_constant;
-                if(SDL_RWread(rwop,&time_constant,sizeof(Uint8),1) != 1) {
+                if(sdl3::readIO(rwop,&time_constant,sizeof(Uint8),1) != 1) {
                     THROW(std::runtime_error, "LoadVOC_RW(): Cannot read time constant!");
                 }
 
@@ -279,7 +280,7 @@ inline Sint16 Float2Sint16(float x) {
     return (Sint16) val;
 }
 
-sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
+sdl2::mix_chunk_ptr LoadVOC_RW(SDL_IOStream* rwop) {
 
     if(rwop == nullptr) {
         THROW(std::invalid_argument, "LoadVOC_RW(): rwop == nullptr!");
@@ -340,7 +341,7 @@ sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
 
     // Get audio device specifications
     int TargetFrequency, channels;
-    Uint16 TargetFormat;
+    SDL_AudioFormat TargetFormat;
     if(Mix_QuerySpec(&TargetFrequency, &TargetFormat, &channels) == 0) {
         THROW(std::runtime_error, "LoadVOC_RW(): Mix_QuerySpec failed!");
     }
@@ -391,12 +392,10 @@ sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
 
     int SizeOfTargetSample;
     switch(TargetFormat) {
-        case AUDIO_U8:      SizeOfTargetSample = sizeof(Uint8) * channels;      break;
-        case AUDIO_S8:      SizeOfTargetSample = sizeof(Sint8) * channels;      break;
-        case AUDIO_U16LSB:  SizeOfTargetSample = sizeof(Uint16) * channels;     break;
-        case AUDIO_S16LSB:  SizeOfTargetSample = sizeof(Sint16) * channels;     break;
-        case AUDIO_U16MSB:  SizeOfTargetSample = sizeof(Uint16) * channels;     break;
-        case AUDIO_S16MSB:  SizeOfTargetSample = sizeof(Sint16) * channels;     break;
+        case SDL_AUDIO_U8:      SizeOfTargetSample = sizeof(Uint8) * channels;      break;
+        case SDL_AUDIO_S8:      SizeOfTargetSample = sizeof(Sint8) * channels;      break;
+        case SDL_AUDIO_S16LE:  SizeOfTargetSample = sizeof(Sint16) * channels;     break;
+        case SDL_AUDIO_S16BE:  SizeOfTargetSample = sizeof(Sint16) * channels;     break;
         default: {
             THROW(std::runtime_error, "LoadVOC_RW(): Invalid target sample format!");
         } break;
@@ -408,7 +407,7 @@ sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
     myChunk->alen = TargetData_Samples * SizeOfTargetSample;
 
     switch(TargetFormat) {
-        case AUDIO_U8: {
+        case SDL_AUDIO_U8: {
             Uint8* TargetData = reinterpret_cast<Uint8*>(myChunk->abuf);
             for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
                 TargetData[i] = Float2Uint8(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]);
@@ -418,7 +417,7 @@ sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
             }
         } break;
 
-        case AUDIO_S8: {
+        case SDL_AUDIO_S8: {
             Sint8* TargetData = reinterpret_cast<Sint8*>(myChunk->abuf);
             for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
                 TargetData[i] = Float2Sint8(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]);
@@ -428,42 +427,20 @@ sdl2::mix_chunk_ptr LoadVOC_RW(SDL_RWops* rwop) {
             }
         } break;
 
-        case AUDIO_U16LSB: {
-            Uint16* TargetData = reinterpret_cast<Uint16*>(myChunk->abuf);
-            for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
-                TargetData[i] = SDL_SwapLE16(Float2Uint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
-                for(int j = 1; j < channels; j++) {
-                    TargetData[i+j] = TargetData[i];
-                }
-
-            }
-        } break;
-
-        case AUDIO_S16LSB: {
+        case SDL_AUDIO_S16LE: {
             Sint16* TargetData = reinterpret_cast<Sint16*>(myChunk->abuf);
             for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
-                TargetData[i] = SDL_SwapLE16(Float2Sint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
+                TargetData[i] = SDL_Swap16LE(Float2Sint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
                 for(int j = 1; j < channels; j++) {
                     TargetData[i+j] = TargetData[i];
                 }
             }
         } break;
 
-        case AUDIO_U16MSB: {
-            Uint16* TargetData = reinterpret_cast<Uint16*>(myChunk->abuf);
-            for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
-                TargetData[i] = SDL_SwapBE16(Float2Uint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
-                for(int j = 1; j < channels; j++) {
-                    TargetData[i+j] = TargetData[i];
-                }
-
-            }
-        } break;
-
-        case AUDIO_S16MSB: {
+        case SDL_AUDIO_S16BE: {
             Sint16* TargetData = reinterpret_cast<Sint16*>(myChunk->abuf);
             for(Uint32 i=0; i < TargetData_Samples*channels; i+=channels) {
-                TargetData[i] = SDL_SwapBE16(Float2Sint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
+                TargetData[i] = SDL_Swap16BE(Float2Sint16(TargetDataFloat[(i/channels)+ThreeQuaterSilenceLength]));
                 for(int j = 1; j < channels; j++) {
                     TargetData[i+j] = TargetData[i];
                 }

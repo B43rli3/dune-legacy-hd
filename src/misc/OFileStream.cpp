@@ -19,7 +19,7 @@
 
 #include <misc/exceptions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -107,7 +107,7 @@ void OFileStream::writeUint8(Uint8 x)
 
 void OFileStream::writeUint16(Uint16 x)
 {
-    x = SDL_SwapLE16(x);
+    x = SDL_Swap16LE(x);
 
     if(fwrite(&x,sizeof(Uint16),1,fp) != 1) {
         THROW(OutputStream::error, "OFileStream::writeUint16(): An I/O-Error occurred!");
@@ -116,7 +116,7 @@ void OFileStream::writeUint16(Uint16 x)
 
 void OFileStream::writeUint32(Uint32 x)
 {
-    x = SDL_SwapLE32(x);
+    x = SDL_Swap32LE(x);
 
     if(fwrite(&x,sizeof(Uint32),1,fp) != 1) {
         THROW(OutputStream::error, "OFileStream::writeUint32(): An I/O-Error occurred!");
@@ -125,7 +125,7 @@ void OFileStream::writeUint32(Uint32 x)
 
 void OFileStream::writeUint64(Uint64 x)
 {
-    x = SDL_SwapLE64(x);
+    x = SDL_Swap64LE(x);
     if(fwrite(&x,sizeof(Uint64),1,fp) != 1) {
         THROW(OutputStream::error, "OFileStream::writeUint64(): An I/O-Error occurred!");
     }

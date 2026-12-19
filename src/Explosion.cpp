@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <Explosion.h>
 
 #include <globals.h>
@@ -149,7 +150,7 @@ void Explosion::blitToScreen() const
                                                 numFrames, 1,
                                                 HAlign::Center, VAlign::Center);
         SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel], currentFrame, numFrames);
-        SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+        sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
     }
 }
 

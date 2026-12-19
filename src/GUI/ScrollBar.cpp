@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/ScrollBar.h>
 
 ScrollBar::ScrollBar() : Widget() {
@@ -109,7 +110,7 @@ void ScrollBar::draw(Point position) {
 
     if(pBackground != nullptr) {
         SDL_Rect dest = calcDrawingRect(pBackground.get(), position.x, position.y);
-        SDL_RenderCopy(renderer, pBackground.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
     }
 
     arrow1.draw(position);

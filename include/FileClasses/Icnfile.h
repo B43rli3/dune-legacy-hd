@@ -40,7 +40,7 @@ private:
     };
 
 public:
-    Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop);
+    Icnfile(SDL_IOStream* icnRWop, SDL_IOStream* mapRWop);
     Icnfile(const Icnfile& o) = delete;
     ~Icnfile();
 

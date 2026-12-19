@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/INIFile.h>
 
 #include <misc/exceptions.h>
@@ -350,23 +351,23 @@ INIFile::INIFile(const std::string& filename, bool bWhitespace)
 
     firstLine = nullptr;
     sectionRoot = nullptr;
-    SDL_RWops * file;
+    SDL_IOStream * file;
 
     // open file
-    if((file = SDL_RWFromFile(filename.c_str(),"r")) != nullptr) {
+    if((file = SDL_IOFromFile(filename.c_str(),"r")) != nullptr) {
         readfile(file);
-        SDL_RWclose(file);
+        SDL_CloseIO(file);
     } else {
         sectionRoot = new Section("", INVALID_LINE, 0, 0, bWhitespace);
     }
 }
 
-/// Constructor for reading the INI-File from a SDL_RWops.
+/// Constructor for reading the INI-File from a SDL_IOStream.
 /**
     This constructor reads the INI-File from RWopsFile. The RWopsFile can be readonly.
     \param  RWopsFile   Pointer to RWopsFile (can be readonly)
 */
-INIFile::INIFile(SDL_RWops * RWopsFile, bool bWhitespace)
+INIFile::INIFile(SDL_IOStream * RWopsFile, bool bWhitespace)
  : firstLine(nullptr), sectionRoot(nullptr), bWhitespace(bWhitespace) {
 
     if(RWopsFile == nullptr) {
@@ -811,13 +812,13 @@ INIFile::KeyIterator INIFile::end(const std::string& section) const {
     \return true on success otherwise false.
 */
 bool INIFile::saveChangesTo(const std::string& filename, bool bDOSLineEnding) const {
-    SDL_RWops * file;
-    if((file = SDL_RWFromFile(filename.c_str(),"wb")) == nullptr) {
+    SDL_IOStream * file;
+    if((file = SDL_IOFromFile(filename.c_str(),"wb")) == nullptr) {
         return false;
     }
 
     bool ret = saveChangesTo(file, bDOSLineEnding);
-    SDL_RWclose(file);
+    SDL_CloseIO(file);
     return ret;
 }
 
@@ -825,15 +826,15 @@ bool INIFile::saveChangesTo(const std::string& filename, bool bDOSLineEnding) co
 /**
     Saves the changes made in the INI-File to a RWop specified by file.
     If something goes wrong false is returned otherwise true.
-    \param  file    SDL_RWops that is used for writing. (Cannot be readonly)
+    \param  file    SDL_IOStream that is used for writing. (Cannot be readonly)
     \return true on success otherwise false.
 */
-bool INIFile::saveChangesTo(SDL_RWops * file, bool bDOSLineEnding) const {
+bool INIFile::saveChangesTo(SDL_IOStream * file, bool bDOSLineEnding) const {
     INIFileLine* curLine = firstLine;
 
     bool error = false;
     while(curLine != nullptr) {
-        unsigned int written = SDL_RWwrite(file, curLine->completeLine.c_str(), 1, curLine->completeLine.size());
+        unsigned int written = sdl3::writeIO(file, curLine->completeLine.c_str(), 1, curLine->completeLine.size());
         if(written != curLine->completeLine.size()) {
             std::cout << SDL_GetError() << std::endl;
             error = true;
@@ -841,12 +842,12 @@ bool INIFile::saveChangesTo(SDL_RWops * file, bool bDOSLineEnding) const {
 
         if(bDOSLineEnding) {
             // when dos line ending we also put it at the end of the file
-            if((written = SDL_RWwrite(file,"\r\n",2,1)) != 1) {
+            if((written = sdl3::writeIO(file,"\r\n",2,1)) != 1) {
                 error = true;
             }
         } else if(curLine->nextLine != nullptr) {
             // when no dos line ending we skip the ending at the last line
-            if((written = SDL_RWwrite(file,"\n",1,1)) != 1) {
+            if((written = sdl3::writeIO(file,"\n",1,1)) != 1) {
                 error = true;
             }
         }
@@ -867,7 +868,7 @@ void INIFile::flush() const {
     }
 }
 
-void INIFile::readfile(SDL_RWops * file) {
+void INIFile::readfile(SDL_IOStream * file) {
     sectionRoot = new Section("", INVALID_LINE, 0, 0, bWhitespace);
 
     Section* curSection = sectionRoot;
@@ -888,7 +889,7 @@ void INIFile::readfile(SDL_RWops * file) {
         unsigned char tmp;
 
         while(1) {
-            size_t readbytes = SDL_RWread(file,&tmp,1,1);
+            size_t readbytes = sdl3::readIO(file,&tmp,1,1);
             if(readbytes == 0) {
                 readfinished = true;
                 break;

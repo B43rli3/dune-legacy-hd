@@ -85,7 +85,7 @@ public:
         }
 
         SDL_Rect dest = calcDrawingRect(pTexture.get(), position.x, position.y);
-        SDL_RenderCopy(renderer, pTexture.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pTexture.get(), nullptr, &dest);
     }
 
 

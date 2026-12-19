@@ -230,7 +230,7 @@ void NetworkManager::update()
 
                         ENetPacketOStream packetOStream(ENET_PACKET_FLAG_RELIABLE);
                         packetOStream.writeUint32(NETWORKPACKET_CONNECT);
-                        packetOStream.writeUint32(SDL_SwapBE32(pCurrentPeer->address.host));
+                        packetOStream.writeUint32(SDL_Swap32BE(pCurrentPeer->address.host));
                         packetOStream.writeUint16(pCurrentPeer->address.port);
                         packetOStream.writeString(peerData->name);
 
@@ -250,7 +250,7 @@ void NetworkManager::update()
                         // the client awaiting connection has timed out => send everyone a disconnect message
                         ENetPacketOStream packetStream(ENET_PACKET_FLAG_RELIABLE);
                         packetStream.writeUint32(NETWORKPACKET_DISCONNECT);
-                        packetStream.writeUint32(SDL_SwapBE32(pCurrentPeer->address.host));
+                        packetStream.writeUint32(SDL_Swap32BE(pCurrentPeer->address.host));
                         packetStream.writeUint16(pCurrentPeer->address.port);
 
                         sendPacketToAllConnectedPeers(packetStream);
@@ -322,7 +322,7 @@ void NetworkManager::update()
                         } else {
                             ENetPacketOStream packetStream1(ENET_PACKET_FLAG_RELIABLE);
                             packetStream1.writeUint32(NETWORKPACKET_PEER_CONNECTED);
-                            packetStream1.writeUint32(SDL_SwapBE32(peer->address.host));
+                            packetStream1.writeUint32(SDL_Swap32BE(peer->address.host));
                             packetStream1.writeUint16(peer->address.port);
 
                             sendPacketToHost(packetStream1);
@@ -360,7 +360,7 @@ void NetworkManager::update()
                         if(peerData->peerState == PeerData::PeerState::WaitingForOtherPeersToConnect) {
                             ENetPacketOStream packetStream(ENET_PACKET_FLAG_RELIABLE);
                             packetStream.writeUint32(NETWORKPACKET_DISCONNECT);
-                            packetStream.writeUint32(SDL_SwapBE32(peer->address.host));
+                            packetStream.writeUint32(SDL_Swap32BE(peer->address.host));
                             packetStream.writeUint16(peer->address.port);
 
                             sendPacketToAllConnectedPeers(packetStream);
@@ -377,7 +377,7 @@ void NetworkManager::update()
 
                         ENetPacketOStream packetStream(ENET_PACKET_FLAG_RELIABLE);
                         packetStream.writeUint32(NETWORKPACKET_DISCONNECT);
-                        packetStream.writeUint32(SDL_SwapBE32(peer->address.host));
+                        packetStream.writeUint32(SDL_Swap32BE(peer->address.host));
                         packetStream.writeUint16(peer->address.port);
 
                         sendPacketToAllConnectedPeers(packetStream);
@@ -423,7 +423,7 @@ void NetworkManager::handlePacket(ENetPeer* peer, ENetPacketIStream& packetStrea
                 if(bIsServer == false) {
                     ENetAddress address;
 
-                    address.host = SDL_SwapBE32(packetStream.readUint32());
+                    address.host = SDL_Swap32BE(packetStream.readUint32());
                     address.port = packetStream.readUint16();
 
                     debugNetwork("Connecting to %s:%d\n", Address2String(address).c_str(), address.port);
@@ -445,7 +445,7 @@ void NetworkManager::handlePacket(ENetPeer* peer, ENetPacketIStream& packetStrea
             case NETWORKPACKET_DISCONNECT: {
                 ENetAddress address;
 
-                address.host = SDL_SwapBE32(packetStream.readUint32());
+                address.host = SDL_Swap32BE(packetStream.readUint32());
                 address.port = packetStream.readUint16();
 
                 for(ENetPeer* pCurrentPeer : peerList) {
@@ -468,7 +468,7 @@ void NetworkManager::handlePacket(ENetPeer* peer, ENetPacketIStream& packetStrea
 
                 ENetAddress address;
 
-                address.host = SDL_SwapBE32(packetStream.readUint32());
+                address.host = SDL_Swap32BE(packetStream.readUint32());
                 address.port = packetStream.readUint16();
 
                 if(isServer()) {
@@ -488,7 +488,7 @@ void NetworkManager::handlePacket(ENetPeer* peer, ENetPacketIStream& packetStrea
                                 // send connected to all peers (excluding the new one)
                                 ENetPacketOStream packetOStream(ENET_PACKET_FLAG_RELIABLE);
                                 packetOStream.writeUint32(NETWORKPACKET_PEER_CONNECTED);
-                                packetOStream.writeUint32(SDL_SwapBE32(pCurrentPeer->address.host));
+                                packetOStream.writeUint32(SDL_Swap32BE(pCurrentPeer->address.host));
                                 packetOStream.writeUint16(pCurrentPeer->address.port);
 
                                 sendPacketToAllConnectedPeers(packetOStream);

@@ -15,13 +15,14 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/Wsafile.h>
 #include <FileClasses/Decode.h>
 #include <FileClasses/Palette.h>
 
 #include <Definitions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <algorithm>
@@ -30,64 +31,64 @@ extern Palette palette;
 
 /// Constructor
 /**
-    The constructor reads from the RWop all data and saves them internal. The SDL_RWops can be readonly but must support
+    The constructor reads from the RWop all data and saves them internal. The SDL_IOStream can be readonly but must support
     seeking. Immediately after the Wsafile-Object is constructed RWop can be closed. All data is saved in the class.
-    \param  rwop    SDL_RWops to the wsa-File. (can be readonly)
+    \param  rwop    SDL_IOStream to the wsa-File. (can be readonly)
 */
-Wsafile::Wsafile(SDL_RWops* rwop)
+Wsafile::Wsafile(SDL_IOStream* rwop)
 {
     readdata(1,rwop);
 }
 
 /// Constructor
 /**
-    The constructor reads from the RWops all data and saves them internal. The SDL_RWops can be readonly but must support
+    The constructor reads from the RWops all data and saves them internal. The SDL_IOStream can be readonly but must support
     seeking. Immediately after the Wsafile-Object is constructed both RWops can be closed. All data is saved in the class.
     Both animations are concatinated.
-    \param  rwop0   SDL_RWops for the first wsa-File. (can be readonly)
-    \param  rwop1   SDL_RWops for the second wsa-File. (can be readonly)
+    \param  rwop0   SDL_IOStream for the first wsa-File. (can be readonly)
+    \param  rwop1   SDL_IOStream for the second wsa-File. (can be readonly)
 */
-Wsafile::Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1)
+Wsafile::Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1)
 {
     readdata(2,rwop0,rwop1);
 }
 
 /// Constructor
 /**
-    The constructor reads from the RWops all data and saves them internal. The SDL_RWops can be readonly but must support
+    The constructor reads from the RWops all data and saves them internal. The SDL_IOStream can be readonly but must support
     seeking. Immediately after the Wsafile-Object is constructed both RWops can be closed. All data is saved in the class.
     All three animations are concatinated.
-    \param  rwop0   SDL_RWops for the first wsa-File. (can be readonly)
-    \param  rwop1   SDL_RWops for the second wsa-File. (can be readonly)
-    \param  rwop2   SDL_RWops for the third wsa-File. (can be readonly)
+    \param  rwop0   SDL_IOStream for the first wsa-File. (can be readonly)
+    \param  rwop1   SDL_IOStream for the second wsa-File. (can be readonly)
+    \param  rwop2   SDL_IOStream for the third wsa-File. (can be readonly)
 */
-Wsafile::Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1, SDL_RWops* rwop2)
+Wsafile::Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1, SDL_IOStream* rwop2)
 {
     readdata(3,rwop0,rwop1,rwop2);
 }
 
 /// Constructor
 /**
-    The constructor reads from the RWops all data and saves them internal. The SDL_RWops can be readonly but must support
+    The constructor reads from the RWops all data and saves them internal. The SDL_IOStream can be readonly but must support
     seeking. Immediately after the Wsafile-Object is constructed both RWops can be closed. All data is saved in the class.
     All four animations are concatinated.
-    \param  rwop0   SDL_RWops for the first wsa-File. (can be readonly)
-    \param  rwop1   SDL_RWops for the second wsa-File. (can be readonly)
-    \param  rwop2   SDL_RWops for the third wsa-File. (can be readonly)
-    \param  rwop3   SDL_RWops for the forth wsa-File. (can be readonly)
+    \param  rwop0   SDL_IOStream for the first wsa-File. (can be readonly)
+    \param  rwop1   SDL_IOStream for the second wsa-File. (can be readonly)
+    \param  rwop2   SDL_IOStream for the third wsa-File. (can be readonly)
+    \param  rwop3   SDL_IOStream for the forth wsa-File. (can be readonly)
 */
-Wsafile::Wsafile(SDL_RWops* rwop0, SDL_RWops* rwop1, SDL_RWops* rwop2, SDL_RWops* rwop3)
+Wsafile::Wsafile(SDL_IOStream* rwop0, SDL_IOStream* rwop1, SDL_IOStream* rwop2, SDL_IOStream* rwop3)
 {
     readdata(4,rwop0,rwop1,rwop2,rwop3);
 }
 
 /// Constructor
 /**
-    The constructor reads from the RWops all data and saves them internal. The SDL_RWops can be readonly but must support
+    The constructor reads from the RWops all data and saves them internal. The SDL_IOStream can be readonly but must support
     seeking. Immediately after the Wsafile-Object is constructed both RWops can be closed. All data is saved in the class.
     All animations are concatinated.
     \param  num     Number of Files
-    \param  ...     SDL_RWops for each wsa-File. (can be readonly)
+    \param  ...     SDL_IOStream for each wsa-File. (can be readonly)
 */
 Wsafile::Wsafile(int num,...) {
     va_list args;
@@ -115,7 +116,7 @@ sdl2::surface_ptr Wsafile::getPicture(Uint32 frameNumber) const {
     }
 
     // create new picture surface
-    auto pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0,sizeX,sizeY,8,0,0,0,0) };
+    auto pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0,sizeX,sizeY,8,0,0,0,0) };
     if(pic== nullptr) {
         THROW(std::runtime_error, "Wsafile::getPicture(): Cannot create surface!");
     }
@@ -147,7 +148,7 @@ sdl2::surface_ptr Wsafile::getAnimationAsPictureRow(int numFramesX) const {
     int numFramesY = (numFrames + numFramesX -1) / numFramesX;
 
     // create new picture surface
-    auto pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0,sizeX*numFramesX,sizeY*numFramesY,8,0,0,0,0) };
+    auto pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0,sizeX*numFramesX,sizeY*numFramesY,8,0,0,0,0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "Wsafile::getAnimationAsPictureRow(): Cannot create surface!");
     }
@@ -213,7 +214,7 @@ void Wsafile::decodeFrames(const unsigned char* pFiledata, Uint32* index, int nu
     for(int i = 0; i < numberOfFrames; ++i) {
         auto dec80 = std::make_unique<unsigned char[]>(x * y * 2);
 
-        decode80(pFiledata + SDL_SwapLE32(index[i]), dec80.get(), 0);
+        decode80(pFiledata + SDL_Swap32LE(index[i]), dec80.get(), 0);
 
         decode40(dec80.get(), pDecodedFrames + i * x*y);
 
@@ -231,7 +232,7 @@ void Wsafile::decodeFrames(const unsigned char* pFiledata, Uint32* index, int nu
     should be freed with free when no longer needed.
 
 */
-std::unique_ptr<unsigned char[]> Wsafile::readfile(SDL_RWops* rwop, int* filesize) const {
+std::unique_ptr<unsigned char[]> Wsafile::readfile(SDL_IOStream* rwop, int* filesize) const {
     if(filesize == nullptr) {
         THROW(std::runtime_error, "Wsafile::readfile(): filesize == nullptr!");
     }
@@ -240,7 +241,7 @@ std::unique_ptr<unsigned char[]> Wsafile::readfile(SDL_RWops* rwop, int* filesiz
         THROW(std::runtime_error, "Wsafile::readfile(): rwop == nullptr!");
     }
 
-    Sint64 endOffset = SDL_RWsize(rwop);
+    Sint64 endOffset = SDL_GetIOSize(rwop);
     if(endOffset < 0) {
         THROW(std::runtime_error, "Wsafile::readfile(): Cannot determine size of this *.wsa-File!");
     }
@@ -252,7 +253,7 @@ std::unique_ptr<unsigned char[]> Wsafile::readfile(SDL_RWops* rwop, int* filesiz
 
     auto pFiledata = std::make_unique<unsigned char[]>(wsaFilesize);
 
-    if(SDL_RWread(rwop, pFiledata.get(), wsaFilesize, 1) != 1) {
+    if(sdl3::readIO(rwop, pFiledata.get(), wsaFilesize, 1) != 1) {
         THROW(std::runtime_error, "Wsafile::readfile(): Reading this *.wsa-File failed!");
     }
 
@@ -263,10 +264,10 @@ std::unique_ptr<unsigned char[]> Wsafile::readfile(SDL_RWops* rwop, int* filesiz
 
 /// Helper method for reading and concatinating various WSA-Files.
 /**
-    This methods reads from the RWops all data and concatinates all the frames to one animation. The SDL_RWops
+    This methods reads from the RWops all data and concatinates all the frames to one animation. The SDL_IOStream
     can be readonly but must support seeking.
-    \param  NumFiles    Number of SDL_RWops
-    \param  ...         SDL_RWops for each wsa-File. (can be readonly)
+    \param  NumFiles    Number of SDL_IOStream
+    \param  ...         SDL_IOStream for each wsa-File. (can be readonly)
 */
 void Wsafile::readdata(int numFiles, ...) {
     va_list args;
@@ -277,10 +278,10 @@ void Wsafile::readdata(int numFiles, ...) {
 
 /// Helper method for reading and concatinating various WSA-Files.
 /**
-    This methods reads from the RWops all data and concatinates all the frames to one animation. The SDL_RWops
+    This methods reads from the RWops all data and concatinates all the frames to one animation. The SDL_IOStream
     can be readonly but must support seeking.
-    \param  numFiles    Number of SDL_RWops
-    \param  args        SDL_RWops for each wsa-File should be in this va_list. (can be readonly)
+    \param  numFiles    Number of SDL_IOStream
+    \param  args        SDL_IOStream for each wsa-File should be in this va_list. (can be readonly)
 */
 void Wsafile::readdata(int numFiles, va_list args) {
     std::vector<std::unique_ptr<unsigned char[]>> pFiledata(numFiles);
@@ -293,16 +294,16 @@ void Wsafile::readdata(int numFiles, va_list args) {
 
     for(int i = 0; i < numFiles; i++) {
         int wsaFilesize;
-        const auto rwop = va_arg(args,SDL_RWops*);
+        const auto rwop = va_arg(args,SDL_IOStream*);
         pFiledata[i] = readfile(rwop,&wsaFilesize);
-        numberOfFrames[i] = SDL_SwapLE16(*(reinterpret_cast<Uint16*>(pFiledata[i].get())) );
+        numberOfFrames[i] = SDL_Swap16LE(*(reinterpret_cast<Uint16*>(pFiledata[i].get())) );
 
         if(i == 0) {
-            sizeX = SDL_SwapLE16(*(reinterpret_cast<Uint16*>(pFiledata[0].get()+ 2)) );
-            sizeY = SDL_SwapLE16(*(reinterpret_cast<Uint16*>(pFiledata[0].get() + 4)) );
+            sizeX = SDL_Swap16LE(*(reinterpret_cast<Uint16*>(pFiledata[0].get()+ 2)) );
+            sizeY = SDL_Swap16LE(*(reinterpret_cast<Uint16*>(pFiledata[0].get() + 4)) );
         } else {
-            if( (sizeX != (SDL_SwapLE16(*(reinterpret_cast<Uint16*>(pFiledata[i].get()+ 2)) )))
-                || (sizeY != (SDL_SwapLE16(*(reinterpret_cast<Uint16*>(pFiledata[i].get()+ 4)) )))) {
+            if( (sizeX != (SDL_Swap16LE(*(reinterpret_cast<Uint16*>(pFiledata[i].get()+ 2)) )))
+                || (sizeY != (SDL_Swap16LE(*(reinterpret_cast<Uint16*>(pFiledata[i].get()+ 4)) )))) {
                 THROW(std::runtime_error, "Wsafile::readdata(): The wsa-files have different image dimensions. Cannot concatenate them!");
             }
         }

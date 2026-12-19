@@ -15,23 +15,24 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/IndexedTextFile.h>
 
 #include <misc/string_util.h>
 #include <misc/exceptions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 #include <stdio.h>
 #include <string>
 #include <algorithm>
 
-IndexedTextFile::IndexedTextFile(SDL_RWops* rwop, bool bDecode) {
+IndexedTextFile::IndexedTextFile(SDL_IOStream* rwop, bool bDecode) {
 
     if(rwop == nullptr) {
         THROW(std::invalid_argument, "IndexedTextFile:IndexedTextFile(): rwop == nullptr!");
     }
 
-    Sint64 endOffset = SDL_RWsize(rwop);
+    Sint64 endOffset = SDL_GetIOSize(rwop);
     if(endOffset < 0) {
         THROW(std::runtime_error, "IndexedTextFile:IndexedTextFile(): Cannot determine size of this file!");
     }
@@ -44,15 +45,15 @@ IndexedTextFile::IndexedTextFile(SDL_RWops* rwop, bool bDecode) {
 
     std::vector<unsigned char> filedata(indexedTextFilesize);
 
-    if(SDL_RWread(rwop, filedata.data(), indexedTextFilesize, 1) != 1) {
+    if(sdl3::readIO(rwop, filedata.data(), indexedTextFilesize, 1) != 1) {
         THROW(std::runtime_error, "IndexedTextFile:IndexedTextFile(): Reading this indexed textfile failed!");
     }
 
-    int numIndexedStrings = (SDL_SwapLE16(((Uint16*) filedata.data())[0]))/2 - 1;
+    int numIndexedStrings = (SDL_Swap16LE(((Uint16*) filedata.data())[0]))/2 - 1;
 
     Uint16* pIndex = (Uint16*) filedata.data();
     for(int i=0; i <= numIndexedStrings; i++) {
-        pIndex[i] = SDL_SwapLE16(pIndex[i]);
+        pIndex[i] = SDL_Swap16LE(pIndex[i]);
     }
 
     for(int i=0; i < numIndexedStrings; i++) {

@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/Window.h>
 #include <GUI/GUIStyle.h>
 #include <misc/draw_util.h>
@@ -109,19 +110,19 @@ void Window::handleInput(SDL_Event& event) {
     }
 
     switch(event.type) {
-        case SDL_KEYDOWN: {
+        case SDL_EVENT_KEY_DOWN: {
             handleKeyPress(event.key);
         } break;
 
-        case SDL_TEXTINPUT: {
+        case SDL_EVENT_TEXT_INPUT: {
             handleTextInput(event.text);
         } break;
 
-        case SDL_MOUSEMOTION: {
+        case SDL_EVENT_MOUSE_MOTION: {
             handleMouseMovement(event.motion.x,event.motion.y);
         } break;
 
-        case SDL_MOUSEBUTTONDOWN: {
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: {
             switch(event.button.button) {
                 case SDL_BUTTON_LEFT: {
                     handleMouseLeft(event.button.x,event.button.y,true);
@@ -133,13 +134,13 @@ void Window::handleInput(SDL_Event& event) {
             }
         } break;
 
-        case SDL_MOUSEWHEEL: {
-            if(event.wheel.y != 0) {
-                handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.y > 0));
+        case SDL_EVENT_MOUSE_WHEEL: {
+            if(event.wheel.integer_y != 0) {
+                handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.integer_y > 0));
             }
         } break;
 
-        case SDL_MOUSEBUTTONUP: {
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
             switch(event.button.button) {
                 case SDL_BUTTON_LEFT: {
                     handleMouseLeft(event.button.x,event.button.y,false);
@@ -245,7 +246,7 @@ void Window::draw(Point position) {
             if(pBackground) {
                 // Draw background
                 SDL_Rect dest = calcDrawingRect(pBackground.get(), getPosition().x + getSize().x/2, getPosition().y + getSize().y/2, HAlign::Center, VAlign::Center);
-                SDL_RenderCopy(renderer, pBackground.get(), nullptr, &dest);
+                sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
             }
         }
 

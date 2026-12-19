@@ -50,7 +50,7 @@ inline void setRenderDrawColor(SDL_Renderer* renderer, Uint32 color) {
 
 inline void renderDrawLine(SDL_Renderer* renderer, int x1, int y1, int x2, int y2, Uint32 color) {
     setRenderDrawColor(renderer, color);
-    SDL_RenderDrawLine(renderer, x1, y1, x2, y2);
+    SDL_RenderLine(renderer, x1, y1, x2, y2);
 }
 
 inline void renderDrawHLine(SDL_Renderer* renderer, int x1, int y, int x2, Uint32 color) {
@@ -63,7 +63,7 @@ inline void renderDrawVLine(SDL_Renderer* renderer, int x, int y1, int y2, Uint3
 
 inline void renderDrawRect(SDL_Renderer* renderer, SDL_Rect* rect, Uint32 color) {
     setRenderDrawColor(renderer, color);
-    SDL_RenderDrawRect(renderer, rect);
+    sdl3::renderRect(renderer, rect);
 }
 
 inline void renderDrawRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y2, Uint32 color) {
@@ -73,7 +73,7 @@ inline void renderDrawRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y
 
 inline void renderFillRect(SDL_Renderer* renderer, SDL_Rect* rect, Uint32 color) {
     setRenderDrawColor(renderer, color);
-    SDL_RenderFillRect(renderer, rect);
+    sdl3::renderFillRect(renderer, rect);
 }
 
 inline void renderFillRect(SDL_Renderer* renderer, int x1, int y1, int x2, int y2, Uint32 color) {
@@ -86,7 +86,7 @@ sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer);
 /**
     (Re)creates the global screenTexture so that it has the physical size of the area the logical
     screen is shown in (e.g. 3840x2160 for a 1920x1080 logical screen on 4K). The game draws into it with
-    SDL_RenderSetScale(screenTextureScale), so classic graphics look as before and HD graphics
+    SDL_SetRenderScale(screenTextureScale), so classic graphics look as before and HD graphics
     get the full display resolution. Must be called while the window is the render target.
 */
 void updateScreenTexture();

@@ -145,10 +145,10 @@ bool LoadSaveWindow::handleKeyPress(SDL_KeyboardEvent& key) {
     }
 
     if(isEnabled() && (pWindowWidget != nullptr)) {
-        if(key.keysym.sym == SDLK_RETURN) {
+        if(key.key == SDLK_RETURN) {
             onOK();
             return true;
-        } else if(key.keysym.sym == SDLK_DELETE) {
+        } else if(key.key == SDLK_DELETE) {
             int index = fileList.getSelectedIndex();
             if(index >= 0) {
                 QstBox* pQstBox = QstBox::create(   fmt::sprintf(_("Do you really want to delete '%s' ?"), fileList.getEntry(index).c_str()),

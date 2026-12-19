@@ -58,8 +58,8 @@ inline int getHeight(SDL_Surface *pSurface) {
     \return the width of pTexture
 */
 inline int getWidth(SDL_Texture *pTexture) {
-    int w;
-    SDL_QueryTexture(pTexture, nullptr, nullptr, &w, nullptr);
+    int w = 0;
+    sdl3::queryTexture(pTexture, nullptr, nullptr, &w, nullptr);
     return w;
 }
 
@@ -69,8 +69,8 @@ inline int getWidth(SDL_Texture *pTexture) {
     \return the height of pTexture
 */
 inline int getHeight(SDL_Texture *pTexture) {
-    int h;
-    SDL_QueryTexture(pTexture, nullptr, nullptr, nullptr, &h);
+    int h = 0;
+    sdl3::queryTexture(pTexture, nullptr, nullptr, nullptr, &h);
     return h;
 }
 
@@ -95,12 +95,12 @@ inline SDL_Rect calcSpriteSourceRect(SDL_Surface *pSurface, int col, int numCols
     \param  numCols     the number of sprites per row in pTexture
     \param  row         the zero-based row index of the sprite (default is 0)
     \param  numRows     the number of sprites per column in pTexture (default is 1)
-    \return the rectangle for drawing the specified sprite from pTexture when passed to SDL_RenderCopy
+    \return the rectangle for drawing the specified sprite from pTexture when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcSpriteSourceRect(SDL_Texture *pTexture, int col, int numCols, int row = 0, int numRows = 1) {
-    int w;
-    int h;
-    SDL_QueryTexture(pTexture, nullptr, nullptr, &w, &h);
+    int w = 0;
+    int h = 0;
+    sdl3::queryTexture(pTexture, nullptr, nullptr, &w, &h);
     SDL_Rect rect = { col * (w/numCols), row * (h/numRows), w/numCols, h/numRows };
     return rect;
 }
@@ -145,11 +145,11 @@ inline SDL_Rect calcSpriteDrawingRect(SDL_Surface* pSurface, int x, int y, int n
     \param  numRows     the number of sprites in each row (default is 1)
     \param  halign      the horizontal alignment of pTexture (default is HAlign::Left)
     \param  valign      the vertical alignment of pTexture (default is VAlign::Top)
-    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderCopy
+    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcSpriteDrawingRect(SDL_Texture* pTexture, int x, int y, int numCols, int numRows = 1, HAlign halign = HAlign::Left, VAlign valign = VAlign::Top) {
     SDL_Rect rect = { x, y, 0, 0 };
-    SDL_QueryTexture(pTexture, nullptr, nullptr, &rect.w, &rect.h);
+    sdl3::queryTexture(pTexture, nullptr, nullptr, &rect.w, &rect.h);
 
     rect.w /= numCols;
     rect.h /= numRows;
@@ -191,7 +191,7 @@ inline SDL_Rect calcDrawingRect(SDL_Surface* pSurface, int x, int y, HAlign hali
     \param  y           the y-coordinate
     \param  halign      the horizontal alignment of pTexture (default is HAlign::Left)
     \param  valign      the vertical alignment of pTexture (default is VAlign::Top)
-    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderCopy
+    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcDrawingRect(SDL_Texture* pTexture, int x, int y, HAlign halign = HAlign::Left, VAlign valign = VAlign::Top) {
     return calcSpriteDrawingRect(pTexture, x, y, 1, 1, halign, valign);
@@ -203,9 +203,9 @@ inline SDL_Rect calcDrawingRect(SDL_Texture* pTexture, int x, int y, HAlign hali
 */
 inline SDL_Rect getRendererSize() {
     SDL_Rect rect = {0, 0, 0, 0};
-    SDL_RenderGetLogicalSize(renderer, &rect.w, &rect.h);
+    sdl3::getLogicalSize(renderer, &rect.w, &rect.h);
     if(rect.w == 0 || rect.h == 0) {
-        SDL_GetRendererOutputSize(renderer, &rect.w, &rect.h);
+        SDL_GetCurrentRenderOutputSize(renderer, &rect.w, &rect.h);
     }
     return rect;
 }
@@ -291,7 +291,7 @@ inline SDL_Rect calcAlignedDrawingRect(SDL_Surface* pSurface, SDL_Surface* pBase
     \param  rect        the rect to center around
     \param  halign      the horizontal alignment of pTexture (default is HAlign::Center)
     \param  valign      the vertical alignment of pTexture (default is VAlign::Center)
-    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderCopy
+    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcAlignedDrawingRect(SDL_Texture* pTexture, const SDL_Rect& rect, HAlign halign = HAlign::Center, VAlign valign = VAlign::Center) {
     int x = 0;
@@ -319,7 +319,7 @@ inline SDL_Rect calcAlignedDrawingRect(SDL_Texture* pTexture, const SDL_Rect& re
     \param  pTexture    the texture to calculate the rect for
     \param  halign      the horizontal alignment of pTexture (default is HAlign::Center)
     \param  valign      the vertical alignment of pTexture (default is VAlign::Center)
-    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderCopy
+    \return the rectangle for drawing pTexture at the specified position when passed to SDL_RenderTexture
 */
 inline SDL_Rect calcAlignedDrawingRect(SDL_Texture* pTexture, HAlign halign = HAlign::Center, VAlign valign = VAlign::Center) {
     return calcAlignedDrawingRect(pTexture, getRendererSize(), halign, valign);

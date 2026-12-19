@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/dune/NewsTicker.h>
 
 #include <globals.h>
@@ -76,7 +77,7 @@ void NewsTicker::draw(Point position) {
     }
 
     SDL_Rect dest = calcDrawingRect(pBackground, position.x, position.y);
-    SDL_RenderCopy(renderer, pBackground, nullptr, &dest);
+    sdl3::renderTexture(renderer, pBackground, nullptr, &dest);
 
     // draw message
     if(!messages.empty()) {
@@ -113,7 +114,7 @@ void NewsTicker::draw(Point position) {
 
             textLocation.w = cut.w = getWidth(pCurrentMessageTexture.get());
             textLocation.h = cut.h = getHeight(pCurrentMessageTexture.get()) - cut.y;
-            SDL_RenderCopy(renderer, pCurrentMessageTexture.get(), &cut, &textLocation);
+            sdl3::renderTexture(renderer, pCurrentMessageTexture.get(), &cut, &textLocation);
         }
     };
 }

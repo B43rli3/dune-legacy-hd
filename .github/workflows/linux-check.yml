@@ -22,14 +22,34 @@ jobs:
   linux:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libcurl4-openssl-dev
+          sudo apt-get install -y ninja-build libcurl4-openssl-dev libfreetype-dev libharfbuzz-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libasound2-dev libpulse-dev
+
+      # Ubuntu 24.04 has no SDL3 packages: build SDL3, SDL3_ttf and SDL3_mixer from their release tags
+      # (a few minutes, no cache and no artifacts, so the check stays free)
+      - name: Build SDL3
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          git clone -q --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL
+          git clone -q --depth 1 --branch release-3.2.2 https://github.com/libsdl-org/SDL_ttf
+          git clone -q --depth 1 --branch release-3.2.6 https://github.com/libsdl-org/SDL_mixer
+          cmake -S SDL -B b-sdl -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_X11_XTEST=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF
+          cmake --build b-sdl && sudo cmake --install b-sdl
+          cmake -S SDL_ttf -B b-ttf -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDLTTF_VENDORED=OFF -DSDLTTF_SAMPLES=OFF
+          cmake --build b-ttf && sudo cmake --install b-ttf
+          cmake -S SDL_mixer -B b-mix -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDLMIXER_VENDORED=OFF -DSDLMIXER_EXAMPLES=OFF -DSDLMIXER_TESTS=OFF \
+            -DSDLMIXER_FLAC=OFF -DSDLMIXER_GME=OFF -DSDLMIXER_MOD=OFF -DSDLMIXER_MIDI_FLUIDSYNTH=OFF -DSDLMIXER_OPUS=OFF -DSDLMIXER_WAVPACK=OFF \
+            -DSDLMIXER_VORBIS_VORBISFILE=OFF -DSDLMIXER_VORBIS_STB=ON -DSDLMIXER_MP3_MINIMP3=ON -DSDLMIXER_MP3_MPG123=OFF -DSDLMIXER_OGG=OFF
+          cmake --build b-mix && sudo cmake --install b-mix
+          sudo ldconfig
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_HD_TOOLS=ON

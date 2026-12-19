@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/Icnfile.h>
 #include <FileClasses/Palette.h>
 
@@ -22,7 +23,7 @@
 
 #include <Definitions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -33,12 +34,12 @@ extern Palette palette;
 
 /// Constructor
 /**
-    The constructor reads from icnRWop and mapRWop all data and saves them internally. The SDL_RWops can be readonly but
+    The constructor reads from icnRWop and mapRWop all data and saves them internally. The SDL_IOStream can be readonly but
     must support seeking.
-    \param  icnRWop SDL_RWops to the icn-File. (can be readonly)
-    \param  mapRWop SDL_RWops to the map-File. (can be readonly)
+    \param  icnRWop SDL_IOStream to the icn-File. (can be readonly)
+    \param  mapRWop SDL_IOStream to the map-File. (can be readonly)
 */
-Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
+Icnfile::Icnfile(SDL_IOStream* icnRWop, SDL_IOStream* mapRWop)
 {
     if(icnRWop == nullptr) {
         THROW(std::invalid_argument, "Icnfile::Icnfile(): icnRWop == nullptr!");
@@ -48,7 +49,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
 
     std::unique_ptr<uint8_t[]> pMapFiledata;
 
-    Sint64 icnEndOffset = SDL_RWsize(icnRWop);
+    Sint64 icnEndOffset = SDL_GetIOSize(icnRWop);
     if(icnEndOffset <= 0) {
         THROW(std::runtime_error, "Icnfile::Icnfile(): Cannot determine size of this *.icn-File!");
     }
@@ -56,11 +57,11 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
     size_t icnFilesize = static_cast<size_t>(icnEndOffset);
     pIcnFiledata = std::make_unique<uint8_t[]>(icnFilesize);
 
-    if(SDL_RWread(icnRWop, &pIcnFiledata[0], icnFilesize, 1) != 1) {
+    if(sdl3::readIO(icnRWop, &pIcnFiledata[0], icnFilesize, 1) != 1) {
         THROW(std::runtime_error, "Icnfile::Icnfile(): Reading this *.icn-File failed!");
     }
 
-    Sint64 mapEndOffset = SDL_RWsize(mapRWop);
+    Sint64 mapEndOffset = SDL_GetIOSize(mapRWop);
     if(mapEndOffset <= 0) {
         THROW(std::runtime_error, "Icnfile::Icnfile(): Cannot determine size of this *.map-File!");
     }
@@ -68,7 +69,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
     size_t mapFilesize = static_cast<size_t>(mapEndOffset);
     pMapFiledata = std::make_unique<uint8_t[]>(mapFilesize);
 
-    if(SDL_RWread(mapRWop, &pMapFiledata[0], mapFilesize, 1) != 1) {
+    if(sdl3::readIO(mapRWop, &pMapFiledata[0], mapFilesize, 1) != 1) {
         THROW(std::runtime_error, "Icnfile::Icnfile(): Reading this *.map-File failed!");
     }
 
@@ -77,16 +78,16 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
         THROW(std::runtime_error, "Icnfile::Icnfile(): This *.map-File is too short!");
     }
 
-    Uint16 numTilesets = SDL_SwapLE16( *reinterpret_cast<Uint16 *>(pMapFiledata.get()));
+    Uint16 numTilesets = SDL_Swap16LE( *reinterpret_cast<Uint16 *>(pMapFiledata.get()));
 
     if(mapFilesize < static_cast<size_t>(numTilesets * 2)) {
         THROW(std::runtime_error, "Icnfile::Icnfile(): This *.map-File is too short!");
     }
 
     // calculate size for all entries
-    Uint16 index = SDL_SwapLE16( reinterpret_cast<Uint16*>(pMapFiledata.get())[0]);
+    Uint16 index = SDL_Swap16LE( reinterpret_cast<Uint16*>(pMapFiledata.get())[0]);
     for(int i = 1; i < numTilesets; i++) {
-        Uint16 tmp = SDL_SwapLE16( reinterpret_cast<Uint16*>(pMapFiledata.get())[i]);
+        Uint16 tmp = SDL_Swap16LE( reinterpret_cast<Uint16*>(pMapFiledata.get())[i]);
         MapfileEntry newMapfileEntry;
         newMapfileEntry.numTiles = tmp - index;
         tilesets.push_back(newMapfileEntry);
@@ -97,7 +98,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
     tilesets.push_back(newMapfileEntry);
 
     for(int i = 0; i < numTilesets; i++) {
-        index = SDL_SwapLE16( reinterpret_cast<Uint16*>(pMapFiledata.get())[i]);
+        index = SDL_Swap16LE( reinterpret_cast<Uint16*>(pMapFiledata.get())[i]);
 
         if(static_cast<unsigned int>(mapFilesize) < (index+tilesets[i].numTiles)*2 ) {
             THROW(std::runtime_error, "Icnfile::Icnfile(): This *.map-File is too short!");
@@ -105,7 +106,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
 
         // now we can read in
         for(unsigned int j = 0; j < tilesets[i].numTiles; j++) {
-            tilesets[i].tileIndices.push_back(SDL_SwapLE16( reinterpret_cast<Uint16*>(pMapFiledata.get())[index+j]));
+            tilesets[i].tileIndices.push_back(SDL_Swap16LE( reinterpret_cast<Uint16*>(pMapFiledata.get())[index+j]));
         }
     }
 
@@ -127,7 +128,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
         THROW(std::runtime_error, "Icnfile::Icnfile(): Invalid ICN-File: No SSET-Section found!\n");
     }
 
-    SSET_Length = SDL_SwapBE32( *reinterpret_cast<const Uint32*>(SSET + 4)) - 8;
+    SSET_Length = SDL_Swap32BE( *reinterpret_cast<const Uint32*>(SSET + 4)) - 8;
     SSET += 16;
 
     if(pIcnFiledata.get() + icnFilesize < SSET + SSET_Length) {
@@ -144,7 +145,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
         THROW(std::runtime_error, "Icnfile::Icnfile(): Invalid ICN-File: No RPAL-Section found!\n");
     }
 
-    RPAL_Length = SDL_SwapBE32( *(reinterpret_cast<const Uint32*>(RPAL + 4)));
+    RPAL_Length = SDL_Swap32BE( *(reinterpret_cast<const Uint32*>(RPAL + 4)));
     RPAL += 8;
 
     if(pIcnFiledata.get() + icnFilesize < RPAL + RPAL_Length) {
@@ -161,7 +162,7 @@ Icnfile::Icnfile(SDL_RWops* icnRWop, SDL_RWops* mapRWop)
         THROW(std::runtime_error, "Icnfile::Icnfile(): Invalid ICN-File: No RTBL-Section found!\n");
     }
 
-    RTBL_Length = SDL_SwapBE32( *(reinterpret_cast<const Uint32*>(RTBL + 4)));
+    RTBL_Length = SDL_Swap32BE( *(reinterpret_cast<const Uint32*>(RTBL + 4)));
     RTBL += 8;
 
     if(pIcnFiledata.get() + icnFilesize < RTBL + RTBL_Length) {
@@ -201,7 +202,7 @@ sdl2::surface_ptr Icnfile::getPicture(Uint32 indexOfFile) const {
     const uint8_t * const RESTRICT filestart = SSET + (indexOfFile * ((SIZE_X * SIZE_Y)/2));
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0,SIZE_X,SIZE_Y,8,0,0,0,0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0,SIZE_X,SIZE_Y,8,0,0,0,0) };
     if(pic== nullptr) {
         THROW(std::runtime_error, "Icnfile::getPicture(): Cannot create surface!");
     }
@@ -314,7 +315,7 @@ sdl2::surface_ptr Icnfile::getPictureArray(Uint32 mapfileIndex, int tilesX, int 
     }
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0,SIZE_X*tilesX*tilesN,SIZE_Y*tilesY,8,0,0,0,0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0,SIZE_X*tilesX*tilesN,SIZE_Y*tilesY,8,0,0,0,0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "Icnfile::getPictureArray(): Cannot create surface!");
     }
@@ -375,7 +376,7 @@ sdl2::surface_ptr Icnfile::getPictureRow(Uint32 startIndex, Uint32 endIndex, Uin
     Uint32 numRows = (numTiles+numCols-1) / numCols;
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0,SIZE_X*numCols,SIZE_Y*numRows,8,0,0,0,0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0,SIZE_X*numCols,SIZE_Y*numRows,8,0,0,0,0) };
     if(pic== nullptr) {
         THROW(std::runtime_error, "Icnfile::getPictureRow(): Cannot create surface!");
     }
@@ -425,7 +426,7 @@ sdl2::surface_ptr Icnfile::getPictureRow(Uint32 startIndex, Uint32 endIndex, Uin
 sdl2::surface_ptr Icnfile::getPictureRow2(unsigned int numTiles, ...) const {
 
     // create new picture surface
-    sdl2::surface_ptr pic{ SDL_CreateRGBSurface(0,SIZE_X*numTiles,SIZE_Y,8,0,0,0,0) };
+    sdl2::surface_ptr pic{ sdl3::createRGBSurface(0,SIZE_X*numTiles,SIZE_Y,8,0,0,0,0) };
     if(pic == nullptr) {
         THROW(std::runtime_error, "Icnfile::getPictureRow2(): Cannot create surface!");
     }

@@ -5,6 +5,7 @@ autom4te.cache
 bin/
 build/
 build-*/
+build[0-9]*/
 dist/
 install/
 external/

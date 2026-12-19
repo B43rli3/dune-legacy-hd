@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/HDTerrain.h>
 
 #include <FileClasses/FileManager.h>
@@ -35,10 +36,10 @@ namespace {
     std::vector<uint8_t> readFile(const std::string& filename) {
         sdl2::RWops_ptr rw = pFileManager->openFile(filename);
         std::vector<uint8_t> data;
-        const Sint64 size = SDL_RWsize(rw.get());
+        const Sint64 size = SDL_GetIOSize(rw.get());
         if(size > 0) {
             data.resize(static_cast<size_t>(size));
-            if(SDL_RWread(rw.get(), data.data(), data.size(), 1) != 1) {
+            if(sdl3::readIO(rw.get(), data.data(), data.size(), 1) != 1) {
                 data.clear();
             }
         }
@@ -95,7 +96,7 @@ namespace {
         }
         SDL_UpdateTexture(tex.get(), nullptr, img.pixels.data(), img.width * 4);
 #if SDL_VERSION_ATLEAST(2, 0, 12)
-        SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
+        SDL_SetTextureScaleMode(tex.get(), SDL_SCALEMODE_LINEAR);
 #endif
         return tex;
     }
@@ -263,12 +264,12 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
                     if(layer.hasMasks) {
                         layer.maskTex[v][i] = createTexture(renderer, layer.maskImg[v][i]);
                         layer.maskImg[v][i] = HDImage{};
-                        variantsOk = variantsOk && (SDL_SetTextureBlendMode(layer.maskTex[v][i].get(), writeAlphaMode) == 0);
+                        variantsOk = variantsOk && SDL_SetTextureBlendMode(layer.maskTex[v][i].get(), writeAlphaMode);
                     }
                     if(layer.hasShade) {
                         layer.shadeTex[v][i] = createTexture(renderer, layer.shadeImg[v][i]);
                         layer.shadeImg[v][i] = HDImage{};
-                        variantsOk = variantsOk && (SDL_SetTextureBlendMode(layer.shadeTex[v][i].get(), writeAlphaMode) == 0);
+                        variantsOk = variantsOk && SDL_SetTextureBlendMode(layer.shadeTex[v][i].get(), writeAlphaMode);
                     }
                 }
                 if(layer.hasCorners) {
@@ -278,7 +279,7 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
                 if(layer.hasCornerShade) {
                     layer.cornerShadeTex[i] = createTexture(renderer, layer.cornerShadeImg[i]);
                     layer.cornerShadeImg[i] = HDImage{};
-                    if(SDL_SetTextureBlendMode(layer.cornerShadeTex[i].get(), maxAlphaMode) != 0) {
+                    if(!SDL_SetTextureBlendMode(layer.cornerShadeTex[i].get(), maxAlphaMode)) {
                         // optional: without a max blend the inner corners just get no extra shadow
                         SDL_Log("Warning: The renderer does not support max blending, HD terrain corner shadows are off (%s)", SDL_GetError());
                         layer.hasCornerShade = false;
@@ -286,8 +287,8 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
                 }
 
                 const bool ok = variantsOk
-                                && (SDL_SetTextureBlendMode(layer.colorTex[i].get(), (&layer == &layers[Layer_Sand]) ? SDL_BLENDMODE_NONE : dstAlphaBlendMode) == 0)
-                                && (!layer.hasCorners || SDL_SetTextureBlendMode(layer.cornerTex[i].get(), multiplyAlphaMode) == 0);
+                                && SDL_SetTextureBlendMode(layer.colorTex[i].get(), (&layer == &layers[Layer_Sand]) ? SDL_BLENDMODE_NONE : dstAlphaBlendMode)
+                                && (!layer.hasCorners || SDL_SetTextureBlendMode(layer.cornerTex[i].get(), multiplyAlphaMode));
                 if(!ok) {
                     SDL_Log("Warning: The renderer does not support the blend modes HD terrain needs (%s), using the classic terrain", SDL_GetError());
                     unsupported = true;
@@ -313,7 +314,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
 
     float scaleX = 1.0f;
     float scaleY = 1.0f;
-    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    SDL_GetRenderScale(renderer, &scaleX, &scaleY);
     const float physicalTile = tilePixels * std::max(1.0f, std::max(scaleX, scaleY));
 
     const Coord& loc = tile.getLocation();
@@ -361,7 +362,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         const SDL_Rect colorSrc = { tx * ts, ty * ts, ts, ts };
 
         if(l == Layer_Sand || !layer.hasMasks) {
-            SDL_RenderCopy(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
+            sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
             continue;
         }
 
@@ -391,14 +392,14 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
             for(int c = 0; c < 4; c++) {
                 if(cornerNeeded[c]) {
                     const SDL_Rect cornerSrc = { cellX[c] * ts, cellY[c] * ts, ts, ts };
-                    SDL_RenderCopy(renderer, layer.cornerTex[lod].get(), &cornerSrc, &dest);
+                    sdl3::renderTexture(renderer, layer.cornerTex[lod].get(), &cornerSrc, &dest);
                 }
             }
         };
 
         if(layer.hasShade) {
             // drop shadow: below *= 1 - max(shade * corner, cornerShade) (black drawn with the shadow as alpha)
-            SDL_RenderCopy(renderer, layer.shadeTex[variant][lod].get(), &maskSrc, &dest);
+            sdl3::renderTexture(renderer, layer.shadeTex[variant][lod].get(), &maskSrc, &dest);
             multiplyCorners();
             if(layer.hasCornerShade) {
                 static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
@@ -406,20 +407,20 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
                 for(int c = 0; c < 4; c++) {
                     if(cornerNeeded[c]) {
                         const SDL_Rect cornerSrc = { cellX[c] * ts, cellY[c] * ts, ts, ts };
-                        SDL_RenderCopy(renderer, layer.cornerShadeTex[lod].get(), &cornerSrc, &dest);
+                        sdl3::renderTexture(renderer, layer.cornerShadeTex[lod].get(), &cornerSrc, &dest);
                     }
                 }
             }
             SDL_SetTextureColorMod(layer.colorTex[lod].get(), 0, 0, 0);
-            SDL_RenderCopy(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
+            sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
             SDL_SetTextureColorMod(layer.colorTex[lod].get(), 255, 255, 255);
         }
 
         // below * (1 - mask * corner) + color * mask * corner
-        SDL_RenderCopy(renderer, layer.maskTex[variant][lod].get(), &maskSrc, &dest);
+        sdl3::renderTexture(renderer, layer.maskTex[variant][lod].get(), &maskSrc, &dest);
         multiplyCorners();
 
-        SDL_RenderCopy(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
+        sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
         pAlphaRestore = &layer;
         alphaRestoreLod = lod;
     }
@@ -429,7 +430,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
     if(pAlphaRestore != nullptr) {
         const int ts = pAlphaRestore->lodTileSize[alphaRestoreLod];
         const SDL_Rect fullSrc = { 3 * ts, 3 * ts, ts, ts };
-        SDL_RenderCopy(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
+        sdl3::renderTexture(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
     }
 
     return true;

@@ -107,21 +107,21 @@ public:
     void writeUint16(Uint16 x) override
     {
         ensureBufferSize(currentPos + sizeof(Uint16));
-        *((Uint16*) (packet->data + currentPos)) = SDL_SwapLE16(x);
+        *((Uint16*) (packet->data + currentPos)) = SDL_Swap16LE(x);
         currentPos += sizeof(Uint16);
     }
 
     void writeUint32(Uint32 x) override
     {
         ensureBufferSize(currentPos + sizeof(Uint32));
-        *((Uint32*) (packet->data + currentPos)) = SDL_SwapLE32(x);
+        *((Uint32*) (packet->data + currentPos)) = SDL_Swap32LE(x);
         currentPos += sizeof(Uint32);
     }
 
     void writeUint64(Uint64 x) override
     {
         ensureBufferSize(currentPos + sizeof(Uint64));
-        *((Uint64*) (packet->data + currentPos)) = SDL_SwapLE64(x);
+        *((Uint64*) (packet->data + currentPos)) = SDL_Swap64LE(x);
         currentPos += sizeof(Uint64);
     }
 

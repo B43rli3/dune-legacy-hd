@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/FontManager.h>
 
 #include <globals.h>
@@ -49,11 +50,11 @@ sdl2::surface_ptr FontManager::createSurfaceWithText(const std::string& text, Ui
 
     int width = pFont->getTextWidth(text);
     int height = pFont->getTextHeight();
-    sdl2::surface_ptr pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    sdl2::surface_ptr pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
 
     SDL_SetSurfaceBlendMode(pic.get(), SDL_BLENDMODE_NONE);
-    SDL_FillRect(pic.get(), nullptr, COLOR_INVALID);
-    SDL_SetColorKey(pic.get(), SDL_TRUE, COLOR_INVALID);
+    SDL_FillSurfaceRect(pic.get(), nullptr, COLOR_INVALID);
+    SDL_SetSurfaceColorKey(pic.get(), true, COLOR_INVALID);
 
     pFont->drawTextOnSurface(pic.get(),text,color);
 
@@ -85,14 +86,14 @@ sdl2::surface_ptr FontManager::createSurfaceWithMultilineText(const std::string&
     int height = lineHeight * textLines.size() + (lineHeight * (textLines.size()-1))/2;
 
     // create new picture surface
-    auto pic = sdl2::surface_ptr{ SDL_CreateRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
+    auto pic = sdl2::surface_ptr{ sdl3::createRGBSurface(0, width, height, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
     if(pic == nullptr) {
         return nullptr;
     }
 
     SDL_SetSurfaceBlendMode(pic.get(), SDL_BLENDMODE_NONE);
-    SDL_FillRect(pic.get(), nullptr, COLOR_INVALID);
-    SDL_SetColorKey(pic.get(), SDL_TRUE, COLOR_INVALID);
+    SDL_FillSurfaceRect(pic.get(), nullptr, COLOR_INVALID);
+    SDL_SetSurfaceColorKey(pic.get(), true, COLOR_INVALID);
 
     int currentLineNum = 0;
     for(const std::string& textLine : textLines) {

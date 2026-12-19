@@ -49,13 +49,15 @@ void CutScene::run()
         const int nextFrameTime = draw();
 
         while(SDL_PollEvent(&event)) {
+        // SDL3 reports the mouse in window coordinates, the game works in logical coordinates
+        SDL_ConvertEventToRenderCoordinates(renderer, &event);
 
             //check the events
             switch (event.type)
             {
-                case (SDL_KEYDOWN): // Look for a keypress
+                case (SDL_EVENT_KEY_DOWN): // Look for a keypress
                 {
-                    if((event.key.keysym.sym == SDLK_SPACE) || (event.key.keysym.sym == SDLK_ESCAPE)) {
+                    if((event.key.key == SDLK_SPACE) || (event.key.key == SDLK_ESCAPE)) {
                         // Fixes some flickering
                         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                         SDL_RenderClear(renderer);

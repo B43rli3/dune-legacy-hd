@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <CutScenes/TextEvent.h>
 #include <FileClasses/FontManager.h>
 #include <globals.h>
@@ -51,5 +52,5 @@ void TextEvent::draw(int currentFrameNumber) const
     }
 
     SDL_SetTextureAlphaMod(pTexture.get(), alpha);
-    SDL_RenderCopy(renderer, pTexture.get(), nullptr, &dest);
+    sdl3::renderTexture(renderer, pTexture.get(), nullptr, &dest);
 }

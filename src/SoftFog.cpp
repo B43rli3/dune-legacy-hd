@@ -7,6 +7,7 @@
  *  (at your option) any later version.
  */
 
+#include <misc/SDL3Compat.h>
 #include <SoftFog.h>
 
 #include <globals.h>
@@ -70,7 +71,7 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
             return;
         }
         SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(pTexture, SDL_ScaleModeLinear);
+        SDL_SetTextureScaleMode(pTexture, SDL_SCALEMODE_LINEAR);
         textureW = w;
         textureH = h;
     }
@@ -140,7 +141,7 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
 
     void* pixels = nullptr;
     int pitch = 0;
-    if(SDL_LockTexture(pTexture, nullptr, &pixels, &pitch) != 0) {
+    if(!SDL_LockTexture(pTexture, nullptr, &pixels, &pitch)) {
         return;
     }
     for(int y = 0; y < h; y++) {
@@ -156,5 +157,5 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     const int zoomedTileSize = world2zoomedWorld(TILESIZE);
     SDL_Rect dest = { screenborder->world2screenX(tx1*TILESIZE), screenborder->world2screenY(ty1*TILESIZE),
                       tilesX*zoomedTileSize, tilesY*zoomedTileSize };
-    SDL_RenderCopy(renderer, pTexture, nullptr, &dest);
+    sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
 }

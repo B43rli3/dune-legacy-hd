@@ -18,6 +18,7 @@
 #ifndef ANIMATIONLABEL_H
 #define ANIMATIONLABEL_H
 
+#include <misc/SDL3Compat.h>
 #include <GUI/Widget.h>
 #include <FileClasses/Animation.h>
 
@@ -63,7 +64,7 @@ public:
 
         if(isVisible()) {
             SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);
-            SDL_RenderCopy(renderer, tex, nullptr, &dest);
+            sdl3::renderTexture(renderer, tex, nullptr, &dest);
         }
     };
 

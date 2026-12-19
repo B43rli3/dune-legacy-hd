@@ -15,22 +15,23 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/MentatTextFile.h>
 
 #include <misc/string_util.h>
 #include <misc/exceptions.h>
 
-#include <SDL_endian.h>
+#include <SDL3/SDL_endian.h>
 #include <stdio.h>
 #include <string>
 #include <algorithm>
 
-MentatTextFile::MentatTextFile(SDL_RWops* rwop) {
+MentatTextFile::MentatTextFile(SDL_IOStream* rwop) {
     if(rwop == nullptr) {
         THROW(std::invalid_argument, "MentatTextFile:MentatTextFile(): rwop == nullptr!");
     }
 
-    Sint64 endOffset = SDL_RWsize(rwop);
+    Sint64 endOffset = SDL_GetIOSize(rwop);
     if(endOffset < 0) {
         THROW(std::runtime_error, "MentatTextFile:MentatTextFile(): Cannot determine size of this file!");
     }
@@ -43,7 +44,7 @@ MentatTextFile::MentatTextFile(SDL_RWops* rwop) {
 
     std::vector<unsigned char> filedata(mentatTextFilesize);
 
-    if(SDL_RWread(rwop, filedata.data(), mentatTextFilesize, 1) != 1) {
+    if(sdl3::readIO(rwop, filedata.data(), mentatTextFilesize, 1) != 1) {
         THROW(std::runtime_error, "MentatTextFile:MentatTextFile(): Reading this mentat textfile failed!");
     }
 
@@ -51,7 +52,7 @@ MentatTextFile::MentatTextFile(SDL_RWops* rwop) {
         THROW(std::runtime_error, "MentatTextFile:MentatTextFile(): Invalid mentat textfile! Must start with 'FORM'");
     }
 
-    Uint32 formSectionSize = SDL_SwapBE32(*((Uint32*) (filedata.data()+4)));
+    Uint32 formSectionSize = SDL_Swap32BE(*((Uint32*) (filedata.data()+4)));
 
     if(formSectionSize + 8 != mentatTextFilesize) {
         THROW(std::runtime_error, "MentatTextFile:MentatTextFile(): Invalid mentat textfile!");
@@ -62,7 +63,7 @@ MentatTextFile::MentatTextFile(SDL_RWops* rwop) {
         THROW(std::runtime_error, "MentatTextFile:MentatTextFile(): Invalid mentat textfile!");
     }
 
-    Uint32 mentnameSectionSize = SDL_SwapBE32(*((Uint32*) (filedata.data()+16)));
+    Uint32 mentnameSectionSize = SDL_Swap32BE(*((Uint32*) (filedata.data()+16)));
 
     unsigned char* pMentNameSection = filedata.data() + 20;
 
@@ -71,7 +72,7 @@ MentatTextFile::MentatTextFile(SDL_RWops* rwop) {
     while(pCurrentPos < pMentNameSectionEnd) {
         unsigned int entryLength = *pCurrentPos;
 
-        Uint32 entryContentOffset = SDL_SwapBE32(*((Uint32*) (pCurrentPos+1)));
+        Uint32 entryContentOffset = SDL_Swap32BE(*((Uint32*) (pCurrentPos+1)));
 
         unsigned int numMenuEntry = *((char*) pCurrentPos + 5) - '0';
         unsigned int menuLevel = *((char*) pCurrentPos + 6) - '0';

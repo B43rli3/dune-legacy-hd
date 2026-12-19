@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/dune/BuilderList.h>
 
 #include <globals.h>
@@ -125,7 +126,7 @@ bool BuilderList::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
             } else {
                 if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) {
                     soundPlayer->playSound(Sound_ButtonClick);
-                    pBuilder->handleProduceItemClick(getItemIDFromIndex(mouseLeftButton), SDL_GetModState() & KMOD_SHIFT);
+                    pBuilder->handleProduceItemClick(getItemIDFromIndex(mouseLeftButton), SDL_GetModState() & SDL_KMOD_SHIFT);
                 }
             }
         }
@@ -161,7 +162,7 @@ bool BuilderList::handleMouseRight(Sint32 x, Sint32 y, bool pressed) {
             } else {
                 if(getItemIDFromIndex(mouseRightButton) != ItemID_Invalid) {
                     soundPlayer->playSound(Sound_ButtonClick);
-                    pBuilder->handleCancelItemClick(getItemIDFromIndex(mouseRightButton), SDL_GetModState() & KMOD_SHIFT);
+                    pBuilder->handleCancelItemClick(getItemIDFromIndex(mouseRightButton), SDL_GetModState() & SDL_KMOD_SHIFT);
                 }
             }
         }
@@ -235,24 +236,24 @@ void BuilderList::draw(Point position) {
 
                 if(pTexture != nullptr) {
                     SDL_Rect tmpDest = dest;
-                    SDL_RenderCopy(renderer, pTexture, nullptr, &tmpDest);
+                    sdl3::renderTexture(renderer, pTexture, nullptr, &tmpDest);
                 }
 
                 if(isStructure(buildItem.itemID)) {
                     SDL_Texture* pLattice = pGFXManager->getUIGraphic(UI_StructureSizeLattice);
                     SDL_Rect destLattice = calcDrawingRect(pLattice, dest.x + 2, dest.y + 2);
-                    SDL_RenderCopy(renderer, pLattice, nullptr, &destLattice);
+                    sdl3::renderTexture(renderer, pLattice, nullptr, &destLattice);
 
                     SDL_Texture* pConcrete = pGFXManager->getUIGraphic(UI_StructureSizeConcrete);
                     SDL_Rect srcConcrete = { 0, 0, 1 + getStructureSize(buildItem.itemID).x*6, 1 + getStructureSize(buildItem.itemID).y*6 };
                     SDL_Rect destConcrete = { dest.x + 2, dest.y + 2, srcConcrete.w, srcConcrete.h };
-                    SDL_RenderCopy(renderer, pConcrete, &srcConcrete, &destConcrete);
+                    sdl3::renderTexture(renderer, pConcrete, &srcConcrete, &destConcrete);
                 }
 
                 // draw price
                 sdl2::texture_ptr pPriceTexture = pFontManager->createTextureWithText(fmt::sprintf("%d", buildItem.price), COLOR_WHITE, 12);
                 SDL_Rect drawLocation = calcDrawingRect(pPriceTexture.get(), dest.x + 2, dest.y + BUILDERBTN_HEIGHT - getHeight(pPriceTexture.get()) + 3);
-                SDL_RenderCopy(renderer, pPriceTexture.get(), nullptr, &drawLocation);
+                sdl3::renderTexture(renderer, pPriceTexture.get(), nullptr, &drawLocation);
 
                 if(pStarport != nullptr) {
                     bool bSoldOut = (pStarport->getOwner()->getChoam().getNumAvailable(buildItem.itemID) == 0);
@@ -264,7 +265,7 @@ void BuilderList::draw(Point position) {
 
                     if(bSoldOut) {
                         SDL_Rect drawLocationSoldOut = calcDrawingRect(pSoldOutTextTexture.get(), dest.x + BUILDERBTN_WIDTH/2, dest.y + BUILDERBTN_HEIGHT/2, HAlign::Center, VAlign::Center);
-                        SDL_RenderCopy(renderer, pSoldOutTextTexture.get(), nullptr, &drawLocationSoldOut);
+                        sdl3::renderTexture(renderer, pSoldOutTextTexture.get(), nullptr, &drawLocationSoldOut);
                     }
 
                 } else if(currentGame->getGameInitSettings().getGameOptions().onlyOnePalace && buildItem.itemID == Structure_Palace && pBuilder->getOwner()->getNumItems(Structure_Palace) > 0) {
@@ -273,7 +274,7 @@ void BuilderList::draw(Point position) {
                     renderFillRect(renderer, &progressBar, COLOR_HALF_TRANSPARENT);
 
                     SDL_Rect drawLocationAlreadyBuilt = calcDrawingRect(pAlreadyBuiltTextTexture.get(), dest.x + BUILDERBTN_WIDTH/2, dest.y + BUILDERBTN_HEIGHT/2, HAlign::Center, VAlign::Center);
-                    SDL_RenderCopy(renderer, pAlreadyBuiltTextTexture.get(), nullptr, &drawLocationAlreadyBuilt);
+                    sdl3::renderTexture(renderer, pAlreadyBuiltTextTexture.get(), nullptr, &drawLocationAlreadyBuilt);
                 } else if(buildItem.itemID == pBuilder->getCurrentProducedItem()) {
                     FixPoint progress = pBuilder->getProductionProgress();
                     FixPoint price = buildItem.price;
@@ -284,13 +285,13 @@ void BuilderList::draw(Point position) {
 
                     if(pBuilder->isWaitingToPlace()) {
                         SDL_Rect drawLocationWaitingToPlace = calcDrawingRect(pPlaceItTextTexture.get(), dest.x + BUILDERBTN_WIDTH/2, dest.y + BUILDERBTN_HEIGHT/2, HAlign::Center, VAlign::Center);
-                        SDL_RenderCopy(renderer, pPlaceItTextTexture.get(), nullptr, &drawLocationWaitingToPlace);
+                        sdl3::renderTexture(renderer, pPlaceItTextTexture.get(), nullptr, &drawLocationWaitingToPlace);
                     } else if(pBuilder->isOnHold()) {
                         SDL_Rect drawLocationOnHold = calcDrawingRect(pOnHoldTextTexture.get(), dest.x + BUILDERBTN_WIDTH/2, dest.y + BUILDERBTN_HEIGHT/2, HAlign::Center, VAlign::Center);
-                        SDL_RenderCopy(renderer, pOnHoldTextTexture.get(), nullptr, &drawLocationOnHold);
+                        sdl3::renderTexture(renderer, pOnHoldTextTexture.get(), nullptr, &drawLocationOnHold);
                     } else if(pBuilder->isUnitLimitReached(buildItem.itemID)) {
                         SDL_Rect drawLocationUnitLimitReached = calcDrawingRect(pUnitLimitReachedTextTexture.get(), dest.x + BUILDERBTN_WIDTH/2, dest.y + BUILDERBTN_HEIGHT/2, HAlign::Center, VAlign::Center);
-                        SDL_RenderCopy(renderer, pUnitLimitReachedTextTexture.get(), nullptr, &drawLocationUnitLimitReached);
+                        sdl3::renderTexture(renderer, pUnitLimitReachedTextTexture.get(), nullptr, &drawLocationUnitLimitReached);
                     }
                 }
 
@@ -298,7 +299,7 @@ void BuilderList::draw(Point position) {
                     // draw number of this in build list
                     sdl2::texture_ptr pNumberTexture = pFontManager->createTextureWithText(fmt::sprintf("%d", buildItem.num), COLOR_RED, 12);
                     SDL_Rect drawLocationNumber = calcDrawingRect(pNumberTexture.get(), dest.x + BUILDERBTN_WIDTH - 3, dest.y + BUILDERBTN_HEIGHT + 2, HAlign::Right, VAlign::Bottom);
-                    SDL_RenderCopy(renderer, pNumberTexture.get(), nullptr, &drawLocationNumber);
+                    sdl3::renderTexture(renderer, pNumberTexture.get(), nullptr, &drawLocationNumber);
                 }
             }
 
@@ -308,11 +309,11 @@ void BuilderList::draw(Point position) {
 
     SDL_Texture* pBuilderListUpperCap = pGFXManager->getUIGraphic(UI_BuilderListUpperCap);
     SDL_Rect builderListUpperCapDest = calcDrawingRect(pBuilderListUpperCap, blackRectDest.x - 3, blackRectDest.y - 13 + 4);
-    SDL_RenderCopy(renderer, pBuilderListUpperCap, nullptr, &builderListUpperCapDest);
+    sdl3::renderTexture(renderer, pBuilderListUpperCap, nullptr, &builderListUpperCapDest);
 
     SDL_Texture* pBuilderListLowerCap = pGFXManager->getUIGraphic(UI_BuilderListLowerCap);
     SDL_Rect builderListLowerCapDest = calcDrawingRect(pBuilderListLowerCap, blackRectDest.x - 3, blackRectDest.y + blackRectDest.h - 3 - 4);
-    SDL_RenderCopy(renderer, pBuilderListLowerCap, nullptr, &builderListLowerCapDest);
+    sdl3::renderTexture(renderer, pBuilderListLowerCap, nullptr, &builderListLowerCapDest);
 
     renderDrawVLine(renderer, builderListUpperCapDest.x + builderListUpperCapDest.w - 8, builderListUpperCapDest.y + builderListUpperCapDest.h, builderListLowerCapDest.y, COLOR_RGB(125,80,0));
 
@@ -348,7 +349,7 @@ void BuilderList::drawOverlay(Point position) {
         }
 
         SDL_Rect dest = calcDrawingRect(pLastTooltip.get(), position.x + getButtonPosition(btn).x - 6, position.y + lastMousePos.y, HAlign::Right, VAlign::Center);
-        SDL_RenderCopy(renderer, pLastTooltip.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pLastTooltip.get(), nullptr, &dest);
     }
 }
 

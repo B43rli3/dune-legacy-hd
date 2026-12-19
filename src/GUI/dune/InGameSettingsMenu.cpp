@@ -116,15 +116,15 @@ void InGameSettingsMenu::init() {
 }
 
 bool InGameSettingsMenu::handleKeyPress(SDL_KeyboardEvent& key) {
-    switch( key.keysym.sym ) {
+    switch( key.key ) {
         case SDLK_RETURN:
-            if(SDL_GetModState() & KMOD_ALT) {
+            if(SDL_GetModState() & SDL_KMOD_ALT) {
                 toogleFullscreen();
             }
             break;
 
         case SDLK_TAB:
-            if(SDL_GetModState() & KMOD_ALT) {
+            if(SDL_GetModState() & SDL_KMOD_ALT) {
                 SDL_MinimizeWindow(window);
             }
             break;

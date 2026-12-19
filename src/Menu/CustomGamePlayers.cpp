@@ -90,7 +90,7 @@ CustomGamePlayers::CustomGamePlayers(const GameInitSettings& newGameInitSettings
     rightVBox.addWidget(&minimap);
 
     if(gameInitSettings.getGameType() == GameType::CustomGame || gameInitSettings.getGameType() == GameType::CustomMultiplayer) {
-        auto RWops = sdl2::RWops_ptr{ SDL_RWFromConstMem(gameInitSettings.getFiledata().c_str(), gameInitSettings.getFiledata().size()) };
+        auto RWops = sdl2::RWops_ptr{ SDL_IOFromConstMem(gameInitSettings.getFiledata().c_str(), gameInitSettings.getFiledata().size()) };
 
         INIFile inimap(RWops.get());
         extractMapInfo(&inimap);
@@ -117,7 +117,7 @@ CustomGamePlayers::CustomGamePlayers(const GameInitSettings& newGameInitSettings
             houseInfoListSetup.push_back(GameInitSettings::HouseInfo(memStream));
         }
 
-        auto RWops = sdl2::RWops_ptr{ SDL_RWFromConstMem(tmpGameInitSettings.getFiledata().c_str(), tmpGameInitSettings.getFiledata().size()) };
+        auto RWops = sdl2::RWops_ptr{ SDL_IOFromConstMem(tmpGameInitSettings.getFiledata().c_str(), tmpGameInitSettings.getFiledata().size()) };
 
         INIFile inimap(RWops.get());
         extractMapInfo(&inimap);

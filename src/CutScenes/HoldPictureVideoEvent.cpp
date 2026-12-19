@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <CutScenes/HoldPictureVideoEvent.h>
 #include <misc/Scaler.h>
 #include <misc/draw_util.h>
@@ -39,7 +40,7 @@ int HoldPictureVideoEvent::draw()
 {
     if(pTexture != nullptr) {
         SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
-        SDL_RenderCopy(renderer, pTexture.get(), nullptr, &dest);
+        sdl3::renderTexture(renderer, pTexture.get(), nullptr, &dest);
     }
 
     currentFrame++;

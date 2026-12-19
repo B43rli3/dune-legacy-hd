@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/HDSprite.h>
 
 #include <FileClasses/lodepng.h>
@@ -196,7 +197,7 @@ static sdl2::texture_ptr createTextureFromImage(SDL_Renderer* renderer, const HD
     SDL_UpdateTexture(tex.get(), nullptr, img.pixels.data(), img.width * 4);
     SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
 #if SDL_VERSION_ATLEAST(2, 0, 12)
-    SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
+    SDL_SetTextureScaleMode(tex.get(), SDL_SCALEMODE_LINEAR);
 #endif
     return tex;
 }
@@ -229,7 +230,7 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     // pick the level by the size in physical pixels
     float scaleX = 1.0f;
     float scaleY = 1.0f;
-    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    SDL_GetRenderScale(renderer, &scaleX, &scaleY);
     const float physicalSize = size * std::max(1.0f, std::max(scaleX, scaleY));
 
     // smallest level that is still at least as big as the frame on screen
@@ -244,17 +245,17 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
 
-    SDL_RenderCopyF(renderer, colorTex[lod].get(), &src, &dest);
+    sdl3::renderTexture(renderer, colorTex[lod].get(), &src, &dest);
 
     if(hasPaint && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
         SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
-        SDL_RenderCopyF(renderer, paintTex[lod].get(), &src, &dest);
+        sdl3::renderTexture(renderer, paintTex[lod].get(), &src, &dest);
     }
 
     if(hasAccent && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
         const SDL_Color& ac = HDSpriteUtil::accentColors[house];
         SDL_SetTextureColorMod(accentTex[lod].get(), ac.r, ac.g, ac.b);
-        SDL_RenderCopyF(renderer, accentTex[lod].get(), &src, &dest);
+        sdl3::renderTexture(renderer, accentTex[lod].get(), &src, &dest);
     }
 }

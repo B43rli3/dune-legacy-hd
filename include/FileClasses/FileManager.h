@@ -27,7 +27,7 @@
 
 /// A class for loading all the PAK-Files.
 /**
-    This class manages all the PAK-Files and provides access to the contained files through SDL_RWops.
+    This class manages all the PAK-Files and provides access to the contained files through SDL_IOStream.
 */
 class FileManager final {
 public:
@@ -53,7 +53,7 @@ public:
         search paths (see getSearchPath()). If no file exists with the given name the content of all
         pak files is considered. In case the file cannot be found an io_error is thrown.
         \param  filename    the filename to look for
-        \return a rwop to read the content of the specified file. Use SDL_RWclose() to close the file after usage.
+        \return a rwop to read the content of the specified file. Use SDL_CloseIO() to close the file after usage.
 
     */
     sdl2::RWops_ptr openFile(const std::string& filename);

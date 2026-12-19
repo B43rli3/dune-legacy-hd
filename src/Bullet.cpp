@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <Bullet.h>
 
 #include <globals.h>
@@ -339,7 +340,7 @@ void Bullet::blitToScreen() const
         // contains solid black (0,0,0,255) for pixels to take from screen
         // and transparent (0,0,0,0) for pixels that should not be copied over
         SDL_SetTextureBlendMode(shimmerMaskTex, SDL_BLENDMODE_NONE);
-        SDL_RenderCopy(renderer, shimmerMaskTex, nullptr, nullptr);
+        sdl3::renderTexture(renderer, shimmerMaskTex, nullptr, nullptr);
         SDL_SetTextureBlendMode(shimmerMaskTex, SDL_BLENDMODE_BLEND);
 
         // now copy r,g,b colors from screen but don't change alpha values in mask
@@ -349,7 +350,7 @@ void Bullet::blitToScreen() const
         source.x += shimmerOffset[shimmerOffsetIndex%8]*2;
         // screenTexture may be rendered at a higher resolution (4K/Retina)
         source = scaleToScreenTexture(source);
-        SDL_RenderCopy(renderer, screenTexture, &source, nullptr);
+        sdl3::renderTexture(renderer, screenTexture, &source, nullptr);
         SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
 
         // switch back to old rendering target (from texture 'shimmerTex')
@@ -357,10 +358,10 @@ void Bullet::blitToScreen() const
 
         // now blend shimmerTex to screen (= make use of alpha values in mask)
         SDL_SetTextureBlendMode(shimmerTex, SDL_BLENDMODE_BLEND);
-        SDL_RenderCopy(renderer, shimmerTex, nullptr, &dest);
+        sdl3::renderTexture(renderer, shimmerTex, nullptr, &dest);
     } else {
         SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel], (numFrames > 1) ? drawnAngle: 0, numFrames);
-        SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+        sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
     }
 }
 

@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <CutScenes/WSAVideoEvent.h>
 
 #include <misc/Scaler.h>
@@ -39,7 +40,7 @@ int WSAVideoEvent::draw()
 
     SDL_Rect dest = calcAlignedDrawingRect(pStreamingTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
 
-    SDL_RenderCopy(renderer, pStreamingTexture.get(), nullptr, &dest);
+    sdl3::renderTexture(renderer, pStreamingTexture.get(), nullptr, &dest);
 
     currentFrame++;
 

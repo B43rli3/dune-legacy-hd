@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <ctype.h>
 
-#include <SDL_filesystem.h>
+#include <SDL3/SDL_filesystem.h>
 
 #ifdef _WIN32
 #include <io.h>
@@ -317,7 +317,7 @@ bool getCaseInsensitiveFilename(std::string& filepath) {
 
 bool existsFile(const std::string& path) {
     // try opening the file
-    auto RWopsFile = sdl2::RWops_ptr{ SDL_RWFromFile(path.c_str(),"r") };
+    auto RWopsFile = sdl2::RWops_ptr{ SDL_IOFromFile(path.c_str(),"r") };
 
     if(!RWopsFile) {
         return false;
@@ -327,20 +327,20 @@ bool existsFile(const std::string& path) {
 }
 
 std::string readCompleteFile(const std::string& filename) {
-    auto RWopsFile = sdl2::RWops_ptr{ SDL_RWFromFile(filename.c_str(),"r") };
+    auto RWopsFile = sdl2::RWops_ptr{ SDL_IOFromFile(filename.c_str(),"r") };
 
     if(!RWopsFile) {
         return "";
     }
 
-    const Sint64 filesize = SDL_RWsize(RWopsFile.get());
+    const Sint64 filesize = SDL_GetIOSize(RWopsFile.get());
     if(filesize < 0) {
         return "";
     }
 
     std::unique_ptr<char[]> filedata = std::make_unique<char[]>((size_t) filesize);
 
-    if(SDL_RWread(RWopsFile.get(), filedata.get(), (size_t) filesize, 1) != 1) {
+    if(sdl3::readIO(RWopsFile.get(), filedata.get(), (size_t) filesize, 1) != 1) {
         return "";
     }
 
@@ -350,7 +350,7 @@ std::string readCompleteFile(const std::string& filename) {
 }
 
 bool writeCompleteFile(const std::string& filename, const std::string& content) {
-    auto RWopsFile = sdl2::RWops_ptr{ SDL_RWFromFile(filename.c_str(),"wb") };
+    auto RWopsFile = sdl2::RWops_ptr{ SDL_IOFromFile(filename.c_str(),"wb") };
 
     if(!RWopsFile) {
         SDL_Log("writeCompleteFile: Failed to open file '%s' for writing: %s", filename.c_str(), SDL_GetError());
@@ -362,7 +362,7 @@ bool writeCompleteFile(const std::string& filename, const std::string& content) 
         return true;
     }
 
-    size_t bytesWritten = SDL_RWwrite(RWopsFile.get(), content.c_str(), 1, content.size());
+    size_t bytesWritten = sdl3::writeIO(RWopsFile.get(), content.c_str(), 1, content.size());
     if(bytesWritten != content.size()) {
         SDL_Log("writeCompleteFile: Failed to write complete file '%s': %s", filename.c_str(), SDL_GetError());
         return false;
@@ -603,12 +603,11 @@ std::string getDuneLegacyDataDir() {
 #endif
 
         if((dataDir.empty()) || (dataDir == ".") || (dataDir == "./") || (dataDir == ".\\")) {
-            char* basePath = SDL_GetBasePath();
+            const char* basePath = SDL_GetBasePath();   // owned by SDL3, not freed
             if(basePath == nullptr) {
                 THROW(sdl_error, "SDL_GetBasePath() failed: %s!", SDL_GetError());
             }
             dataDir = std::string(basePath);
-            SDL_free(basePath);
             
 #ifdef __APPLE__
             // On macOS app bundles, SDL_GetBasePath() returns Contents/MacOS/

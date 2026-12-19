@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <FileClasses/POFile.h>
 
 #include <misc/string_util.h>
@@ -50,7 +51,7 @@ static std::string extractString(const std::string& str, const std::string& file
     return unescapeString(str.substr(firstQuote+1, lastQuote-firstQuote-1));
 }
 
-std::map<std::string, std::string> loadPOFile(SDL_RWops* rwop, const std::string& filename) {
+std::map<std::string, std::string> loadPOFile(SDL_IOStream* rwop, const std::string& filename) {
 
     std::map<std::string, std::string> mapping;
 
@@ -76,7 +77,7 @@ std::map<std::string, std::string> loadPOFile(SDL_RWops* rwop, const std::string
         unsigned char tmp;
 
         while(1) {
-            size_t readbytes = SDL_RWread(rwop,&tmp,1,1);
+            size_t readbytes = sdl3::readIO(rwop,&tmp,1,1);
             if(readbytes == 0) {
                 bFinished = true;
                 break;

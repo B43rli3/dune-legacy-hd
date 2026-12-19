@@ -15,6 +15,7 @@
  *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <misc/SDL3Compat.h>
 #include <GUI/dune/ChatManager.h>
 
 #include <FileClasses/FontManager.h>
@@ -61,23 +62,23 @@ void ChatManager::draw(Point position)
             timeDest.w = getWidth(chatMessage.pTimeTexture.get());
             timeDest.h = getHeight(chatMessage.pTimeTexture.get());
             SDL_Rect tmpDest1 = timeDest;
-            SDL_RenderCopy(renderer, chatMessage.pTimeTexture.get(), nullptr, &tmpDest1);
+            sdl3::renderTexture(renderer, chatMessage.pTimeTexture.get(), nullptr, &tmpDest1);
 
             usernameOrPictureDest.w = getWidth(chatMessage.pUsernameOrPictureTexture.get());
             usernameOrPictureDest.h = getHeight(chatMessage.pUsernameOrPictureTexture.get());
             usernameOrPictureDest.x = position.x + LEFT_BORDER_WIDTH + maxUsernameSizeY - getWidth(chatMessage.pUsernameOrPictureTexture.get());
             SDL_Rect tmpDest2 = usernameOrPictureDest;
-            SDL_RenderCopy(renderer, chatMessage.pUsernameOrPictureTexture.get(), nullptr, &tmpDest2);
+            sdl3::renderTexture(renderer, chatMessage.pUsernameOrPictureTexture.get(), nullptr, &tmpDest2);
 
             messageDest.w = getWidth(chatMessage.pMessageTexture.get());
             messageDest.h = getHeight(chatMessage.pMessageTexture.get());
             SDL_Rect tmpDest3 = messageDest;
-            SDL_RenderCopy(renderer, chatMessage.pMessageTexture.get(), nullptr, &tmpDest3);
+            sdl3::renderTexture(renderer, chatMessage.pMessageTexture.get(), nullptr, &tmpDest3);
 
 
         } else if(chatMessage.messageType == MSGTYPE_INFO) {
             SDL_Rect infoDest = calcDrawingRect(chatMessage.pMessageTexture.get(), position.x + LEFT_BORDER_WIDTH - 20, messageDest.y);
-            SDL_RenderCopy(renderer, chatMessage.pMessageTexture.get(), nullptr, &infoDest);
+            sdl3::renderTexture(renderer, chatMessage.pMessageTexture.get(), nullptr, &infoDest);
 
             messageDest.h = getHeight(chatMessage.pMessageTexture.get());
         } else {
@@ -89,8 +90,8 @@ void ChatManager::draw(Point position)
             pictureDest.y = pictureDest.y + (maxHeight - pictureDest.h)/2;
             infoDest.y = infoDest.y + (maxHeight - infoDest.h)/2;
 
-            SDL_RenderCopy(renderer, chatMessage.pUsernameOrPictureTexture.get(), nullptr, &pictureDest);
-            SDL_RenderCopy(renderer, chatMessage.pMessageTexture.get(), nullptr, &infoDest);
+            sdl3::renderTexture(renderer, chatMessage.pUsernameOrPictureTexture.get(), nullptr, &pictureDest);
+            sdl3::renderTexture(renderer, chatMessage.pMessageTexture.get(), nullptr, &infoDest);
 
             messageDest.h = maxHeight + 10;
         }
