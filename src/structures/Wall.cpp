@@ -21,6 +21,7 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
 #include <House.h>
 
 Wall::Wall(House* newOwner) : StructureBase(newOwner) {
@@ -66,6 +67,11 @@ void Wall::save(OutputStream& stream) const {
 
     // save current wall tile
     stream.writeSint32(curAnimFrame);
+}
+
+int Wall::getHDFrame([[maybe_unused]] const HDSpriteInfo& info, int classicFrame) const {
+    // a new wall blinks with the classic construction site (frame 0), in HD it always shows its shape
+    return HDSpriteUtil::wallFrame((classicFrame >= Wall_Standalone) ? classicFrame : firstAnimFrame);
 }
 
 void Wall::destroy() {

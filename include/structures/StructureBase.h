@@ -46,6 +46,7 @@ struct StructureSmoke {
 };
 
 class HDSprite;
+struct HDSpriteInfo;
 
 class StructureBase : public ObjectBase
 {
@@ -79,7 +80,7 @@ public:
 
     /// HD graphic of this structure, or nullptr if it is drawn with the classic graphic.
     /// HD structures have a transparent background: the ground is drawn underneath them.
-    const HDSprite* getHDStructureSprite() const;
+    virtual const HDSprite* getHDStructureSprite() const;
 
     /// HD frame of the construction site (0 or 1) while the structure is being set up, otherwise -1
     int getConstructionSiteFrame() const;
@@ -167,6 +168,12 @@ protected:
 
     // drawing information
     const HDSprite* getHDConstructionSite() const;
+
+    /// HD frame for a classic frame, only called with frames that are not a construction site
+    virtual int getHDFrame(const HDSpriteInfo& info, int classicFrame) const;
+
+    /// draws a part on top of the finished HD structure, e.g. the gun of a turret; the position is the middle of the structure
+    virtual void drawHDTop([[maybe_unused]] int screenX, [[maybe_unused]] int screenY, [[maybe_unused]] int tilePixels) const { }
 
     int     justPlacedTimer;          ///< When the structure is justed placed, we draw some special graphic
     std::list<StructureSmoke> smoke;  ///< A vector containing all the smoke for this structure

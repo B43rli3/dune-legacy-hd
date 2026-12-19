@@ -74,6 +74,8 @@ struct HDSpriteInfo {
     float muzzleForward = 0.0f;     ///< distance pivot - end of the barrel in map tiles, 0 = no weapon
     float muzzleHeight = 0.0f;      ///< how far the barrel is drawn above the pivot in map tiles
     float muzzleSpread = 0.0f;      ///< twin barrels: distance of each barrel from the middle in map tiles
+    float cannonForward = 0.0f;     ///< rocket turret: the cannon between the rockets, like muzzleForward; 0 = none
+    float cannonHeight = 0.0f;
     std::vector<int> classicFrames; ///< structures: HD frame for classic frame 2, 3, ...; empty = the same order
     std::string mask;               ///< mask file name, empty = no house color
     std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
@@ -108,12 +110,19 @@ namespace HDSpriteUtil {
     /// HD frame of a structure for a classic frame (2 = first frame after the construction site)
     int structureFrame(const HDSpriteInfo& info, int classicFrame);
 
+    /// HD frame (0..11) of a wall for a classic frame: the order of Wall::Wall_Standalone to Wall_Full. The classic
+    /// frames with broken ends (from 14) show the same shape without the damage
+    int wallFrame(int classicFrame);
+
     /**
         End of the barrel relative to the pivot, for the direction that is drawn for this angle.
         \param barrel  -1 = left barrel, 1 = right barrel, 0 = middle
         \return offset in map tiles, y points down
     */
     SDL_FPoint muzzleOffset(const HDSpriteInfo& info, float angle8, int barrel);
+
+    /// the same for the cannon of the rocket turret
+    SDL_FPoint cannonOffset(const HDSpriteInfo& info, float angle8);
 
     /// largest frame size worth keeping for this sprite: the same pixel density for every unit
     /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)
