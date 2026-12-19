@@ -472,6 +472,42 @@ void UnitBase::deviate(House* newOwner) {
 
 }
 
+SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
+    const int centerX = screenborder->world2screenX(realX);
+    const int centerY = screenborder->world2screenY(realY);
+    const int boxW = getWidth(selectionBox);
+    const int boxH = getHeight(selectionBox);
+
+    // HD units can be larger than the classic box: grow it to the visible size of the HD body
+    // (about 3/4 of the frame, the rest is shadow and padding) by moving the four corners apart
+    int w = boxW;
+    int h = boxH;
+    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+        const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
+        w = std::max(w, hdSize);
+        h = std::max(h, hdSize);
+    }
+
+    const SDL_Rect dest = { centerX - w/2, centerY - h/2, w, h };
+    if(w == boxW && h == boxH) {
+        SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+        return dest;
+    }
+
+    const int halfW = boxW/2;
+    const int halfH = boxH/2;
+    const SDL_Rect corners[4][2] = {
+        { { 0,     0,     halfW,        halfH },        { dest.x,                       dest.y,                       halfW,        halfH } },
+        { { halfW, 0,     boxW - halfW, halfH },        { dest.x + w - (boxW - halfW),  dest.y,                       boxW - halfW, halfH } },
+        { { 0,     halfH, halfW,        boxH - halfH }, { dest.x,                       dest.y + h - (boxH - halfH),  halfW,        boxH - halfH } },
+        { { halfW, halfH, boxW - halfW, boxH - halfH }, { dest.x + w - (boxW - halfW),  dest.y + h - (boxH - halfH),  boxW - halfW, boxH - halfH } },
+    };
+    for(const auto& corner : corners) {
+        SDL_RenderCopy(renderer, selectionBox, &corner[0], &corner[1]);
+    }
+    return dest;
+}
+
 void UnitBase::drawSelectionBox() {
 
     SDL_Texture* selectionBox = nullptr;
@@ -483,13 +519,10 @@ void UnitBase::drawSelectionBox() {
         default:    selectionBox = pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel2);   break;
     }
 
-    SDL_Rect dest = calcDrawingRect(selectionBox, screenborder->world2screenX(realX), screenborder->world2screenY(realY), HAlign::Center, VAlign::Center);
-    SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+    const SDL_Rect box = drawSelectionBoxGraphic(selectionBox);
 
-    int x = screenborder->world2screenX(realX) - getWidth(selectionBox)/2;
-    int y = screenborder->world2screenY(realY) - getHeight(selectionBox)/2;
     for(int i=1;i<=currentZoomlevel+1;i++) {
-        renderDrawHLine(renderer, x+1, y-i, x+1 + (lround((getHealth()/getMaxHealth())*(getWidth(selectionBox)-3))), getHealthColor());
+        renderDrawHLine(renderer, box.x+1, box.y-i, box.x+1 + (lround((getHealth()/getMaxHealth())*(box.w-3))), getHealthColor());
     }
 }
 
@@ -503,8 +536,7 @@ void UnitBase::drawOtherPlayerSelectionBox() {
         default:    selectionBox = pGFXManager->getUIGraphic(UI_OtherPlayerSelectionBox_Zoomlevel2);   break;
     }
 
-    SDL_Rect dest = calcDrawingRect(selectionBox, screenborder->world2screenX(realX), screenborder->world2screenY(realY), HAlign::Center, VAlign::Center);
-    SDL_RenderCopy(renderer, selectionBox, nullptr, &dest);
+    drawSelectionBoxGraphic(selectionBox);
 }
 
 

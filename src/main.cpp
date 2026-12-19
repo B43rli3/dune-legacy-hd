@@ -39,6 +39,7 @@
 #include <Menu/OptionsMenu.h>
 
 #include <misc/fnkdat.h>
+#include <misc/draw_util.h>
 #include <misc/FileSystem.h>
 #include <misc/Scaler.h>
 #include <misc/string_util.h>
@@ -118,13 +119,19 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
 
-int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) {
-    if(physicalWidth >= 1280*3 && physicalHeight >= 720*3) {
+float getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) {
+    // "UI Scale" in the config: physical pixels per logical pixel; bigger = larger map tiles, buttons and menus
+    if(settings.video.uiScale >= 1.0f) {
+        return settings.video.uiScale;
+    }
+
+    // high-density laptop panels (MacBook Retina 3024x1964 / 3456x2234) count like 4K: UI about 1150x740
+    if((physicalWidth >= 1280*3 && physicalHeight >= 720*3) || (physicalWidth >= 3000 && physicalHeight >= 1800)) {
         return 3;
     } else if(physicalWidth >= 640*2 && physicalHeight >= 480*2) {
         return 2;
@@ -133,9 +140,25 @@ int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) 
     }
 }
 
+/**
+    Display modes are in pixels, but with SDL_WINDOW_ALLOW_HIGHDPI a window size is in points
+    (macOS Retina: 3456x2234 pixels = 1728x1117 points). Keep the window inside the display.
+*/
+static void clampWindowSizeToDisplay(int displayIndex, int& w, int& h) {
+    SDL_Rect bounds;
+    if(SDL_GetDisplayBounds(displayIndex, &bounds) == 0 && bounds.w > 0 && bounds.h > 0) {
+        if(w > bounds.w || h > bounds.h) {
+            const float f = std::min(static_cast<float>(bounds.w) / w, static_cast<float>(bounds.h) / h);
+            w = std::max(1, static_cast<int>(w * f));
+            h = std::max(1, static_cast<int>(h * f));
+        }
+    }
+}
+
 void setVideoMode(int displayIndex)
 {
-    int videoFlags = 0;
+    // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
+    int videoFlags = SDL_WINDOW_ALLOW_HIGHDPI;
 
     if(settings.video.fullscreen) {
         videoFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -148,26 +171,26 @@ void setVideoMode(int displayIndex)
         SDL_Log("Warning: Falling back to a display resolution of 640x480!");
         settings.video.physicalWidth = 640;
         settings.video.physicalHeight = 480;
-        int factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
+        float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
         // Prevent division by zero and ensure minimum dimensions
-        if(factor <= 0) {
-            factor = 1;
+        if(factor < 1.0f) {
+            factor = 1.0f;
         }
-        settings.video.width = settings.video.physicalWidth / factor;
-        settings.video.height = settings.video.physicalHeight / factor;
+        settings.video.width = static_cast<int>(std::floor(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::floor(settings.video.physicalHeight / factor));
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
         if(settings.video.height < 480) settings.video.height = 480;
     } else {
         settings.video.physicalWidth = closestDisplayMode.w;
         settings.video.physicalHeight = closestDisplayMode.h;
-        int factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
+        float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
         // Prevent division by zero and ensure minimum dimensions
-        if(factor <= 0) {
-            factor = 1;
+        if(factor < 1.0f) {
+            factor = 1.0f;
         }
-        settings.video.width = settings.video.physicalWidth / factor;
-        settings.video.height = settings.video.physicalHeight / factor;
+        settings.video.width = static_cast<int>(std::floor(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::floor(settings.video.physicalHeight / factor));
         
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
@@ -184,9 +207,13 @@ void setVideoMode(int displayIndex)
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");  // Use nearest-neighbor scaling for pixel-perfect look
     SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");       // Enable render batching for performance
 
+    int windowW = settings.video.physicalWidth;
+    int windowH = settings.video.physicalHeight;
+    clampWindowSizeToDisplay(displayIndex, windowW, windowH);
+
     window = SDL_CreateWindow("Dune Legacy",
                               SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex),
-                              settings.video.physicalWidth, settings.video.physicalHeight,
+                              windowW, windowH,
                               videoFlags);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -210,19 +237,13 @@ void setVideoMode(int displayIndex)
         SDL_Log("VSync disabled");
     }
     SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
-    screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, settings.video.width, settings.video.height);
-
-    // Check if texture creation failed
-    if (!screenTexture) {
-        fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
-        exit(EXIT_FAILURE);
-    }
+    // the in-game screen is rendered at the full physical resolution (4K, Retina), see updateScreenTexture()
+    updateScreenTexture();
 
     // Enable hardware acceleration
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetTextureScaleMode(screenTexture, SDL_ScaleModeNearest);
-
     SDL_ShowCursor(SDL_ENABLE);
+
 }
 
 void toogleFullscreen()
@@ -238,7 +259,10 @@ void toogleFullscreen()
         SDL_Log("Switching to windowed mode.");
         SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) ^ SDL_WINDOW_FULLSCREEN_DESKTOP));
 
-        SDL_SetWindowSize(window, settings.video.physicalWidth, settings.video.physicalHeight);
+        int windowW = settings.video.physicalWidth;
+        int windowH = settings.video.physicalHeight;
+        clampWindowSizeToDisplay(std::max(0, SDL_GetWindowDisplayIndex(window)), windowW, windowH);
+        SDL_SetWindowSize(window, windowW, windowH);
         SDL_RenderSetLogicalSize(renderer, settings.video.width, settings.video.height);
     } else {
         // switch to fullscreen mode
@@ -549,9 +573,11 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "Fullscreen = true\n"
                                 "FrameLimit = true           # Enable VSync for smooth, tear-free rendering.\n"
                                 "Preferred Zoom Level = 1    # 0 = no zooming, 1 = 2x, 2 = 3x\n"
+                                "UI Scale = 0                # 0 = automatic; else physical pixels per UI pixel (e.g. 2, 2.5, 3): bigger = larger map, buttons and menus\n"
                                 "Scaler = ScaleHD            # Scaler to use: ScaleHD = apply manual drawn mask to upscale, Scale2x = smooth edges, ScaleNN = nearest neighbour, \n"
                                 "RotateUnitGraphics = false  # Freely rotate unit graphics, e.g. carryall graphics\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
+                                "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"
                                 "[Audio]\n"
                                 "# There are three different possibilities to play music\n"
@@ -680,6 +706,8 @@ std::string getUserLanguage() {
     The first house section found in the map is played by the local human player, all others by qBotDefend.
     All houses share one team so nobody wins or loses during the test.
 */
+static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
+
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
     std::ifstream in(mapFile, std::ios::binary);
     if(!in) {
@@ -715,6 +743,7 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
         currentGame->testScreenshotFile = screenshotFile;
         currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
     }
+    currentGame->testSelectAll = testSelectAllUnits;
     currentGame->runMainLoop();
     delete currentGame;
     currentGame = nullptr;
@@ -744,7 +773,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0)) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -869,9 +898,11 @@ int main(int argc, char *argv[]) {
             settings.video.fullscreen = myINIFile.getBoolValue("Video","Fullscreen",false);
             settings.video.frameLimit = myINIFile.getBoolValue("Video","FrameLimit",true);
             settings.video.preferredZoomLevel = myINIFile.getIntValue("Video","Preferred Zoom Level", 0);
+            settings.video.uiScale = myINIFile.getFloatValue("Video","UI Scale", 0.0f);
             settings.video.scaler = myINIFile.getStringValue("Video","Scaler","ScaleHD");
             settings.video.rotateUnitGraphics = myINIFile.getBoolValue("Video","RotateUnitGraphics",false);
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
+            settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");
             settings.audio.playMusic = myINIFile.getBoolValue("Audio","Play Music", true);
             settings.audio.musicVolume = myINIFile.getIntValue("Audio","Music Volume", 64);
@@ -951,6 +982,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter == "--test-select") {
+                    testSelectAllUnits = true;
                 }
             }
 
@@ -961,7 +994,6 @@ int main(int argc, char *argv[]) {
                 SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
                 SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
                 SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
-                SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "1");
                 SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
                 // VSync disabled by default - controlled via renderer flags in setVideoMode()
                 SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");
@@ -969,6 +1001,10 @@ int main(int argc, char *argv[]) {
                 SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");      // Enable render batching
                 SDL_SetHint(SDL_HINT_RENDER_LINE_METHOD, "3");   // Best line rendering quality
 
+#if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_AWARENESS)
+                // without this Windows scales the window itself and the game never sees the 4K pixels
+                SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
                 if(SDL_Init(SDL_INIT_TIMER | SDL_INIT_VIDEO) < 0) {
                     THROW(sdl_error, "Couldn't initialize SDL: %s!", SDL_GetError());
                 }
@@ -995,11 +1031,11 @@ int main(int argc, char *argv[]) {
                 SDL_DisplayMode displayMode;
                 SDL_GetDesktopDisplayMode(currentDisplayIndex, &displayMode);
 
-                int factor = getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h);
+                const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h));
                 settings.video.physicalWidth = displayMode.w;
                 settings.video.physicalHeight = displayMode.h;
-                settings.video.width = displayMode.w / factor;
-                settings.video.height = displayMode.h / factor;
+                settings.video.width = static_cast<int>(std::floor(displayMode.w / factor));
+                settings.video.height = static_cast<int>(std::floor(displayMode.h / factor));
                 settings.video.preferredZoomLevel = 1;
 
                 myINIFile.setIntValue("Video","Width",settings.video.width);

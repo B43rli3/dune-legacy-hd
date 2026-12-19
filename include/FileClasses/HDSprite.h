@@ -88,7 +88,7 @@ namespace HDSpriteUtil {
 
     /// largest frame size worth keeping for this sprite: the same pixel density for every unit
     /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)
-    int maxFrameForScreen(const struct HDSpriteInfo& info);
+    int maxFrameForScreen(const HDSpriteInfo& info, float displayScale = 1.0f);
 }
 
 class HDSprite {
@@ -127,8 +127,8 @@ private:
     bool hasPaint = false;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
-    std::array<HDImage, NUM_LODS> colorImg;
-    std::array<HDImage, NUM_LODS> paintImg;
+    mutable std::array<HDImage, NUM_LODS> colorImg;   ///< freed once the textures exist
+    mutable std::array<HDImage, NUM_LODS> paintImg;
     mutable bool texturesCreated = false;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;

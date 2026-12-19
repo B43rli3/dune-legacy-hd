@@ -62,7 +62,7 @@ std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
             mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
         }
 
-        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info));
+        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info, screenTextureScale));
         SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {

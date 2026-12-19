@@ -180,11 +180,13 @@ void Sandworm::blitToScreen() {
             SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_ADD);
             SDL_Rect source = dest;
             source.x += shimmerOffset[(shimmerOffsetIndex+i)%8]*2;
+            // screenTexture may be rendered at a higher resolution (4K/Retina)
+            source = scaleToScreenTexture(source);
             SDL_RenderCopy(renderer, screenTexture, &source, nullptr);
             SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
 
             // switch back to old rendering target (from texture 'shimmerTex')
-            SDL_SetRenderTarget(renderer, oldRenderTarget);
+            setRenderTarget(oldRenderTarget);
 
             // now blend shimmerTex to screen (= make use of alpha values in mask)
             SDL_SetTextureBlendMode(shimmerTex, SDL_BLENDMODE_BLEND);

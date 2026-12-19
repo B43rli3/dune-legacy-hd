@@ -1936,6 +1936,12 @@ void Game::runMainLoop() {
     SDL_Log("Starting game...");
     initializeGameLoop();
 
+    // "Grab Mouse": keep the mouse inside the window while playing, so edge scrolling works at every
+    // border (in windowed mode on macOS the mouse would otherwise run into the Dock); not in the menus
+    if(settings.video.grabMouse && window != nullptr) {
+        SDL_SetWindowGrab(window, SDL_TRUE);
+    }
+
     int frameStart = SDL_GetTicks();
     int frameTime = 0;
 
@@ -2174,6 +2180,10 @@ void Game::runMainLoop() {
         }
 
     } while (!bQuitGame && !finishedLevel);
+
+    if(window != nullptr) {
+        SDL_SetWindowGrab(window, SDL_FALSE);
+    }
 }
 
 void Game::initializeGameLoop() {
@@ -2217,10 +2227,21 @@ void Game::initializeGameLoop() {
 void Game::renderFrame() {
     const Uint64 renderStart = SDL_GetPerformanceCounter();
     
-    SDL_SetRenderTarget(renderer, screenTexture);
+    updateScreenTexture();   // follows fullscreen toggles / display changes
+    setRenderTarget(screenTexture);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     
+    if(testSelectAll) {
+        testSelectAll = false;
+        for(UnitBase* pUnit : unitList) {
+            if(pUnit->getOwner() == pLocalHouse) {
+                selectedList.insert(pUnit->getObjectID());
+                pUnit->setSelected(true);
+            }
+        }
+    }
+
     drawScreen();
 
     if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {

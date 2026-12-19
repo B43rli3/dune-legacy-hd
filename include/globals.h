@@ -62,6 +62,7 @@ class Bullet;
 // SDL stuff
 EXTERN SDL_Window*          window;                     ///< the window
 EXTERN SDL_Renderer*        renderer;                   ///< the renderer
+EXTERN float                screenTextureScale;         ///< physical pixels per logical pixel of screenTexture (1 = classic)
 EXTERN SDL_Texture*         screenTexture;              ///< the texture
 EXTERN Palette              palette;                    ///< the palette for the screen
 EXTERN int                  drawnMouseX;                ///< the current mouse position (x coordinate)

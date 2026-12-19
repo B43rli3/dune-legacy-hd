@@ -468,6 +468,12 @@ if(WIN32)
         DIRECTORY ${DATA_DIR}/maps
         DESTINATION .
     )
+
+    # Install HD sprite packs (data/hd/units/<ObjPic>/...)
+    install(
+        DIRECTORY ${DATA_DIR}/hd
+        DESTINATION .
+    )
     
     # Install Dune2-Versions.txt
     install(

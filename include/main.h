@@ -29,7 +29,7 @@
     \param  physicalHeight  the physical height of the display
     \return the factor between logical and physical resolution, e.g. 1 for physical resolution below 1280x960
 */
-int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight);
+float getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight);
 
 /**
     This functions sets the video mode according to the settings

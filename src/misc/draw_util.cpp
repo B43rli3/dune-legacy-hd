@@ -20,6 +20,11 @@
 
 #include <globals.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
 
 Uint32 getPixel(SDL_Surface *surface, int x, int y) {
     int bpp = surface->format->BytesPerPixel;
@@ -176,6 +181,82 @@ void drawRect(SDL_Surface *surface, int x1, int y1, int x2, int y2, Uint32 color
     }
 }
 
+void updateScreenTexture() {
+    if(renderer == nullptr || SDL_GetRenderTarget(renderer) != nullptr) {
+        return;
+    }
+
+    const int logicalW = settings.video.width;
+    const int logicalH = settings.video.height;
+    int outputW = logicalW;
+    int outputH = logicalH;
+    if(SDL_GetRendererOutputSize(renderer, &outputW, &outputH) != 0 || outputW <= 0 || outputH <= 0) {
+        outputW = logicalW;
+        outputH = logicalH;
+    }
+
+    // same letterboxing as SDL_RenderSetLogicalSize: the smaller ratio wins
+    float scale = std::min(static_cast<float>(outputW) / logicalW, static_cast<float>(outputH) / logicalH);
+    scale = std::max(1.0f, scale);
+
+    // snap to a whole number when it is that close (e.g. 2234 / 745 = 2.9987): uniform pixels, no 1 px seams
+    const float roundedScale = std::round(scale);
+    if(std::fabs(scale - roundedScale) < 0.01f * scale) {
+        scale = roundedScale;
+    }
+
+    SDL_RendererInfo info;
+    if(SDL_GetRendererInfo(renderer, &info) == 0 && info.max_texture_width > 0 && info.max_texture_height > 0) {
+        scale = std::min(scale, std::min(static_cast<float>(info.max_texture_width) / logicalW,
+                                         static_cast<float>(info.max_texture_height) / logicalH));
+        scale = std::max(1.0f, scale);
+    }
+
+    const int texW = static_cast<int>(std::lround(logicalW * scale));
+    const int texH = static_cast<int>(std::lround(logicalH * scale));
+
+    if(screenTexture != nullptr) {
+        int w = 0;
+        int h = 0;
+        SDL_QueryTexture(screenTexture, nullptr, nullptr, &w, &h);
+        if(w == texW && h == texH) {
+            return;
+        }
+        SDL_DestroyTexture(screenTexture);
+        screenTexture = nullptr;
+    }
+
+    screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, texW, texH);
+    if(screenTexture == nullptr && (texW != logicalW || texH != logicalH)) {
+        SDL_Log("Warning: Cannot create a %dx%d screen texture (%s), falling back to %dx%d", texW, texH, SDL_GetError(), logicalW, logicalH);
+        scale = 1.0f;
+        screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, logicalW, logicalH);
+    }
+    if(screenTexture == nullptr) {
+        fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
+        exit(EXIT_FAILURE);
+    }
+    SDL_SetTextureScaleMode(screenTexture, SDL_ScaleModeNearest);
+    screenTextureScale = (texW == logicalW && texH == logicalH) ? 1.0f : scale;
+    SDL_Log("Screen: logical %dx%d, rendered at %dx%d (scale %.2f)", logicalW, logicalH, texW, texH, screenTextureScale);
+}
+
+void setRenderTarget(SDL_Texture* target) {
+    SDL_SetRenderTarget(renderer, target);
+    if(target != nullptr && target == screenTexture && screenTextureScale != 1.0f) {
+        SDL_RenderSetScale(renderer, screenTextureScale, screenTextureScale);
+    }
+}
+
+SDL_Rect scaleToScreenTexture(const SDL_Rect& rect) {
+    if(screenTextureScale == 1.0f) {
+        return rect;
+    }
+    const float s = screenTextureScale;
+    return { static_cast<int>(std::lround(rect.x * s)), static_cast<int>(std::lround(rect.y * s)),
+             static_cast<int>(std::lround(rect.w * s)), static_cast<int>(std::lround(rect.h * s)) };
+}
+
 namespace {
     struct HouseRamp {
         int start;
@@ -237,9 +318,39 @@ void applyHouseRampToSurface(SDL_Surface* pSurface, int houseRampStart) {
 
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer) {
     assert(renderer == ::renderer);
-    const SDL_Rect rendererSize = getRendererSize();
+    // Read the whole target in physical pixels (screenTexture on 4K/Retina, or a HiDPI window).
+    // Render scale and logical size are switched off while reading: with them, SDL (and sdl2-compat
+    // on macOS) interpret the rect in scaled coordinates and read past the end of the buffer.
+    SDL_Rect rendererSize = { 0, 0, 0, 0 };
+    SDL_Texture* pTarget = SDL_GetRenderTarget(renderer);
+    if(pTarget != nullptr) {
+        SDL_QueryTexture(pTarget, nullptr, nullptr, &rendererSize.w, &rendererSize.h);
+    } else {
+        SDL_GetRendererOutputSize(renderer, &rendererSize.w, &rendererSize.h);
+    }
+
+    float oldScaleX = 1.0f;
+    float oldScaleY = 1.0f;
+    int oldLogicalW = 0;
+    int oldLogicalH = 0;
+    SDL_RenderGetScale(renderer, &oldScaleX, &oldScaleY);
+    SDL_RenderGetLogicalSize(renderer, &oldLogicalW, &oldLogicalH);
+    if(pTarget == nullptr && oldLogicalW > 0) {
+        SDL_RenderSetLogicalSize(renderer, 0, 0);
+    }
+    SDL_RenderSetScale(renderer, 1.0f, 1.0f);
+    SDL_RenderSetViewport(renderer, nullptr);
+
     sdl2::surface_ptr pScreen{ SDL_CreateRGBSurface(0, rendererSize.w, rendererSize.h, SCREEN_BPP, RMASK, GMASK, BMASK, AMASK) };
-    if((pScreen == nullptr) || (SDL_RenderReadPixels(renderer, nullptr, SCREEN_FORMAT, pScreen->pixels, pScreen->pitch) != 0)) {
+    const bool bOK = (pScreen != nullptr) && (SDL_RenderReadPixels(renderer, &rendererSize, SCREEN_FORMAT, pScreen->pixels, pScreen->pitch) == 0);
+
+    if(pTarget == nullptr && oldLogicalW > 0) {
+        SDL_RenderSetLogicalSize(renderer, oldLogicalW, oldLogicalH);
+    } else {
+        SDL_RenderSetScale(renderer, oldScaleX, oldScaleY);
+    }
+
+    if(!bOK) {
         SDL_Log("Warning: renderReadSurface() failed: %s", SDL_GetError());
         return nullptr;
     }

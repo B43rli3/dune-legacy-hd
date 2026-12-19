@@ -64,7 +64,8 @@ void Deviator::blitToScreen()
     int y1 = screenborder->world2screenY(realY);
 
     // HD: own turret pack "Deviator_Gun" if there is one, else the launcher turret it shares classically
-    const HDSprite* pHDTurret = pGFXManager->getHDSprite("Deviator_Gun");
+    static const std::string hdTurretName = "Deviator_Gun";
+    const HDSprite* pHDTurret = pGFXManager->getHDSprite(hdTurretName);
     if(pHDTurret == nullptr) {
         pHDTurret = pGFXManager->getHDSprite(gunGraphicID);
     }
