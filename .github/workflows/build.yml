@@ -1,18 +1,29 @@
 name: Build Dune Legacy
 
 # Saves GitHub Actions minutes on the private repo (macOS runners count 10x, Windows 2x):
-# pull requests build only on Linux; Windows and macOS run for release branches
-# or by hand (Actions > Build Dune Legacy > Run workflow). Mac builds are tested locally.
+# pull requests (also stacked ones) build only on Linux, without packages; Windows and macOS
+# run for release branches or by hand (Actions > Build Dune Legacy > Run workflow, choose the
+# platform). Mac builds are tested locally.
 on:
   push:
     branches: [ release-* ]
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Platform to build'
+        type: choice
+        options: [ all, linux, windows, macos ]
+        default: all
+
+# a newer push to the same branch/PR cancels the running build
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","windows"]'), inputs.platform))
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,10 +51,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DuneLegacy-Windows-Installer
+          retention-days: 14
           path: build/*.zip
 
   build-macos:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","macos"]'), inputs.platform))
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,9 +81,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DuneLegacy-macOS-DMG
+          retention-days: 14
           path: build/*.dmg
 
   build-linux:
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","linux"]'), inputs.platform)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -92,15 +106,18 @@ jobs:
         run: ./build/bin/hdsprite_preview data/hd/units/Tank_Base data/hd/units/Tank_Gun build/hd_preview.png
       
       - name: Create Linux Packages
+        if: github.event_name != 'pull_request'
         run: |
           cd build
           cmake --install . --prefix install --config Release
           cpack -G "DEB;RPM;TGZ" -C Release
       
       - name: Upload Packages
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: DuneLegacy-Linux-Packages
+          retention-days: 3
           path: |
             build/*.deb
             build/*.rpm
