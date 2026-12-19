@@ -6,7 +6,8 @@ Input:  <sheets>/<unit>_<layer>_color.png and <unit>_<layer>_mask.png,
         one row of N direction frames (dir 0 = east, counter-clockwise).
         With --frames K the sheet has K such rows, one per animation frame.
         Optional <unit>_<layer>_accent.png: markings in the house's accent color.
-Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png, accent.png
+        Optional <unit>_<layer>_glow.png: glowing parts in their own color on black.
+Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png, accent.png, emissive.png
         frames re-arranged into a near-square grid so the atlas stays small.
 
 Example (battle tank):
@@ -15,6 +16,9 @@ Example (battle tank):
 Example (animated harvester sand plume, 4 frames):
   python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
       --layer sand=Harvester_Sand --frames 4 --out data/hd/units
+Example (refinery, second frame only while a harvester is in the dock):
+  python3 tools/hd/pack_unit.py raffinerie/sheets_160 raffinerie \
+      --layer base=Refinery --frames 2 --classic-frames 0,0,0,0,0,0,1,1 --out data/hd/units
 """
 import argparse, math, os
 from PIL import Image
@@ -32,9 +36,13 @@ ap.add_argument("--tiles-per-256px", type=float, default=1.6,
                      "WorldScale = frame / 256 * this, so 320 px frames become 2.0 tiles at the same density")
 ap.add_argument("--world-scale", type=float, default=None,
                 help="override WorldScale (frame width in map tiles) directly")
+ap.add_argument("--classic-frames", default="",
+                help="structures: HD frame for classic frame 2, 3, 4, ..., e.g. 0,0,1,1 (see docs/HD_SPRITES.md)")
 a = ap.parse_args()
 if a.frames < 1:
     ap.error("--frames must be at least 1")
+if a.classic_frames and not all(v.isdigit() and int(v) < a.frames for v in a.classic_frames.split(",")):
+    ap.error("--classic-frames must be a list of frame numbers below --frames")
 
 def to_grid(strip, frame, dirs, cols):
     # cell = animation frame * dirs + direction, as HDSprite::draw expects
@@ -82,15 +90,29 @@ for spec in a.layer:
         to_grid(Image.merge("RGBA", (acc, acc, acc, acc)), frame, dirs, cols).getchannel("R").save(os.path.join(dst, "accent.png"), optimize=True)
     elif os.path.exists(os.path.join(dst, "accent.png")):
         os.remove(os.path.join(dst, "accent.png"))
-    with open(os.path.join(dst, "sprite.ini"), "w") as f:
+    gpath = os.path.join(a.sheets, f"{a.unit}_{layer}_glow.png")
+    epath = os.path.join(dst, "emissive.png")
+    has_glow = False
+    if os.path.exists(gpath):
+        glow = Image.open(gpath).convert("RGBA")
+        # drawn with additive blending: black adds nothing, so a black sheet can be left out
+        black = Image.new("RGBA", glow.size, (0, 0, 0, 255))
+        has_glow = max(hi for _, hi in Image.alpha_composite(black, glow).getextrema()[:3]) > 0
+    if has_glow:
+        to_grid(glow, frame, dirs, cols).save(epath, optimize=True)
+    elif os.path.exists(epath):
+        os.remove(epath)
+    with open(os.path.join(dst, "sprite.ini"), "w", newline="\n") as f:
         f.write("[Sprite]\n"
                 f"Directions={dirs}\n"
                 + (f"Frames={a.frames}\n" if a.frames > 1 else "") +
+                (f"ClassicFrames={a.classic_frames}\n" if a.classic_frames else "") +
                 f"FrameSize={frame}\n"
                 f"Columns={cols}\n"
                 "AnchorX=0.5\nAnchorY=0.5\n"
                 f"WorldScale={(a.world_scale if a.world_scale else round(frame / 256 * a.tiles_per_256px, 4))}\n"
                 # no empty values: INIFile logs "Mask=" as a syntax error
                 + ("Mask=mask.png\n" if has_mask else "")
-                + ("Accent=accent.png\n" if has_accent else ""))
-    print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}")
+                + ("Accent=accent.png\n" if has_accent else "")
+                + ("Emissive=emissive.png\n" if has_glow else ""))
+    print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}, emissive={has_glow}")
