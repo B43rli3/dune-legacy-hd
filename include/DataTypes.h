@@ -185,6 +185,7 @@ public:
         bool        hdGraphics = true;  ///< master switch Classic/HD (F8 in game); false = original graphics everywhere
         bool        hdUnits;            ///< use HD unit sprites from data/hd/units where available
         bool        hdTerrain = true;   ///< use HD terrain from data/hd/terrain where available
+        bool        hdEffects = true;   ///< particles, light and smoke on explosions and rockets
     } video;
 
     class AudioClass {

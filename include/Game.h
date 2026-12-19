@@ -33,6 +33,7 @@
 #include <players/HumanPlayer.h>
 #include <misc/SDL2pp.h>
 #include <CursorManager.h>
+#include <ParticleSystem.h>
 
 #include <DataTypes.h>
 
@@ -118,6 +119,11 @@ public:
     void drawStructures();
 
     /**
+        Automated visual test (--test-effects, --test-muzzle), see testEffects.
+    */
+    void startTestEffects();
+
+    /**
         This method draws a complete frame.
     */
     void drawScreen();
@@ -162,6 +168,9 @@ public:
         \return the explosion list
     */
     RobustList<Explosion*>& getExplosionList() { return explosionList; };
+
+    /// HD effects, see ParticleSystem.h
+    ParticleSystem& getParticleSystem() { return particleSystem; }
 
     /**
         Returns the house with the id houseID
@@ -801,6 +810,9 @@ public:
     bool        testSelectAll = false;
     /// --test-reveal: show the whole map (debug view, no shroud)
     bool        testReveal = false;
+    /// 1 = --test-effects: show all explosions and a few rockets again and again; 2 = --test-muzzle: own units fire in 16 directions
+    int         testEffects = 0;
+    Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:
 
     SDL_Rect    powerIndicatorPos = {14, 146, 4, 0};    ///< position of the power indicator in the right game bar
@@ -854,6 +866,7 @@ private:
     bool    bSelectionChanged = false;                  ///< Has the selected list changed (and must be retransmitted to other plays in multiplayer games)
     std::set<Uint32> selectedList;                      ///< A set of all selected units/structures
     std::set<Uint32> selectedByOtherPlayerList;         ///< This is only used in multiplayer games where two players control one house
+    ParticleSystem      particleSystem;                 ///< HD effects; only drawn, never saved
     RobustList<Explosion*> explosionList;               ///< A list containing all the explosions that must be drawn
 
     std::string localPlayerName;                            ///< the name of the local player

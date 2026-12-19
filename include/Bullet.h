@@ -51,6 +51,13 @@ public:
     void update();
     void destroy();
 
+    /**
+        HD look: the bullet is drawn as if it left the barrel instead of the center of the unit.
+        The drawn path joins the real one after a few tiles, the simulation is not changed.
+        \param dx, dy   end of the barrel relative to the start of the bullet in world coordinates
+    */
+    void setMuzzleOffset(float dx, float dy) { muzzleOffsetX = dx; muzzleOffsetY = dy; }
+
     inline int getBulletID() const { return bulletID; }
     inline FixPoint getRealX() const { return realX; }
     inline FixPoint getRealY() const { return realY; }
@@ -86,6 +93,9 @@ private:
     ObjectPointer target;                ///< The target to hit
 
     // drawing information
+    float getMuzzleOffsetFactor(float x, float y) const;
+    float muzzleOffsetX = 0.0f;          ///< see setMuzzleOffset(), not saved
+    float muzzleOffsetY = 0.0f;
     zoomable_texture graphic{};          ///< The graphic of the bullet
     int              numFrames = 0;      ///< Number of frames of the bullet
 };

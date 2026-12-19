@@ -126,6 +126,14 @@ int directionForAngle(float angle8, int directions) {
     return ((dir % directions) + directions) % directions;
 }
 
+SDL_FPoint muzzleOffset(const HDSpriteInfo& info, float angle8, int barrel) {
+    constexpr float CAMERA_TILT = 0.9f;     // the sprites are rendered slightly from the front: depth looks shorter
+    const float a = static_cast<float>(directionForAngle(angle8, info.directions)) * 6.2831853f / static_cast<float>(info.directions);
+    const float side = info.muzzleSpread * static_cast<float>(barrel);
+    return { info.muzzleForward * std::cos(a) + side * std::sin(a),
+             (side * std::cos(a) - info.muzzleForward * std::sin(a)) * CAMERA_TILT - info.muzzleHeight };
+}
+
 } // namespace HDSpriteUtil
 
 

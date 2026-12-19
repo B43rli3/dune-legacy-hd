@@ -60,7 +60,7 @@ void SiegeTank::blitToScreen() {
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
-    if(blitHDTank(x1, y1, false)) {
+    if(blitHDHullAndTurret(x1, y1)) {
         return;
     }
 

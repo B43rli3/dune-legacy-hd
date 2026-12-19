@@ -95,6 +95,7 @@ target_sources(dunelegacy
         CrashHandler.cpp
         CursorManager.cpp
         Explosion.cpp
+        ParticleSystem.cpp
         Game.cpp
         GameInitSettings.cpp
         GameInterface.cpp

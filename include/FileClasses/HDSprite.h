@@ -65,6 +65,9 @@ struct HDSpriteInfo {
     float anchorY = 0.5f;
     float worldScale = 1.6f;        ///< frame width in map tiles
     int   frames = 1;               ///< animation frames per direction; cell = frame * directions + direction
+    float muzzleForward = 0.0f;     ///< distance pivot - end of the barrel in map tiles, 0 = no weapon
+    float muzzleHeight = 0.0f;      ///< how far the barrel is drawn above the pivot in map tiles
+    float muzzleSpread = 0.0f;      ///< twin barrels: distance of each barrel from the middle in map tiles
     std::string mask;               ///< mask file name, empty = no house color
     std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
 };
@@ -89,6 +92,13 @@ namespace HDSpriteUtil {
 
     /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
     int directionForAngle(float angle8, int directions);
+
+    /**
+        End of the barrel relative to the pivot, for the direction that is drawn for this angle.
+        \param barrel  -1 = left barrel, 1 = right barrel, 0 = middle
+        \return offset in map tiles, y points down
+    */
+    SDL_FPoint muzzleOffset(const HDSpriteInfo& info, float angle8, int barrel);
 
     /// largest frame size worth keeping for this sprite: the same pixel density for every unit
     /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)

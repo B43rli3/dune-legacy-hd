@@ -55,12 +55,16 @@ void Launcher::init() {
 
 Launcher::~Launcher() = default;
 
+const HDSprite* Launcher::getHDTurretSprite() const {
+    return pGFXManager->getHDSprite(gunGraphicID);
+}
+
 void Launcher::blitToScreen() {
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
     // classic turret always points like the hull
-    if(blitHDHullAndTurret(x1, y1, gunGraphicID, angle.toFloat())) {
+    if(blitHDHullAndTurret(x1, y1)) {
         return;
     }
 

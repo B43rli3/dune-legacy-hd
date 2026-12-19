@@ -32,6 +32,7 @@
 #include <misc/exceptions.h>
 
 #include <algorithm>
+#include <cmath>
 
 
 Bullet::Bullet(Uint32 shooterID, Coord* newRealLocation, Coord* newRealDestination, Uint32 bulletID, int damage, bool air, const ObjectBase* pTarget)
@@ -302,8 +303,20 @@ void Bullet::save(OutputStream& stream) const
 }
 
 
+float Bullet::getMuzzleOffsetFactor(float x, float y) const
+{
+    // 1 at the barrel, 0 where the drawn path has joined the real one
+    const float total = std::hypot(static_cast<float>(destination.x - source.x), static_cast<float>(destination.y - source.y));
+    const float travelled = std::hypot(x - static_cast<float>(source.x), y - static_cast<float>(source.y));
+    return 1.0f - std::min(1.0f, travelled / std::max(1.0f, std::min(total, 3.0f * TILESIZE)));
+}
+
 void Bullet::blitToScreen() const
 {
+    const float offset = getMuzzleOffsetFactor(realX.toFloat(), realY.toFloat());
+    const float drawnX = realX.toFloat() + offset * muzzleOffsetX;
+    const float drawnY = realY.toFloat() + offset * muzzleOffsetY;
+
     int imageW = getWidth(graphic[currentZoomlevel])/numFrames;
     int imageH = getHeight(graphic[currentZoomlevel]);
 
@@ -311,7 +324,7 @@ void Bullet::blitToScreen() const
         return;
     }
 
-    SDL_Rect dest = calcSpriteDrawingRect(graphic[currentZoomlevel], screenborder->world2screenX(realX), screenborder->world2screenY(realY), numFrames, 1, HAlign::Center, VAlign::Center);
+    SDL_Rect dest = calcSpriteDrawingRect(graphic[currentZoomlevel], screenborder->world2screenX(drawnX), screenborder->world2screenY(drawnY), numFrames, 1, HAlign::Center, VAlign::Center);
 
     if(bulletID == Bullet_Sonic) {
         static const int shimmerOffset[]  = { 1, 3, 2, 5, 4, 3, 2, 1 };
@@ -444,6 +457,19 @@ void Bullet::update()
 
 
     FixPoint oldDistanceToDestination = distanceFrom(realX, realY, destination.x, destination.y);
+
+    if((bulletID == Bullet_Rocket) || (bulletID == Bullet_DRocket) || (bulletID == Bullet_TurretRocket)
+       || (bulletID == Bullet_SmallRocket) || (bulletID == Bullet_LargeRocket)) {
+        const float trailScale = (bulletID == Bullet_LargeRocket) ? 2.0f : ((bulletID == Bullet_SmallRocket) ? 0.7f : 1.0f);
+        const float nextX = (realX + xSpeed).toFloat();
+        const float nextY = (realY + ySpeed).toFloat();
+        const float offset = getMuzzleOffsetFactor(realX.toFloat(), realY.toFloat());
+        const float nextOffset = getMuzzleOffsetFactor(nextX, nextY);
+        const float x = realX.toFloat() + offset * muzzleOffsetX;
+        const float y = realY.toFloat() + offset * muzzleOffsetY;
+        currentGame->getParticleSystem().addRocketTrail(x, y, nextX + nextOffset * muzzleOffsetX - x, nextY + nextOffset * muzzleOffsetY - y,
+                                                        trailScale, currentGame->getGameCycleCount());
+    }
 
     realX += xSpeed;  //keep the bullet moving by its current speeds
     realY += ySpeed;

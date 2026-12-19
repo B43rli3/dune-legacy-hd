@@ -277,8 +277,25 @@ protected:
     /// draws the selection box graphic centered on the unit, grown to the size of an HD unit; returns where it was drawn
     SDL_Rect drawSelectionBoxGraphic(SDL_Texture* selectionBox) const;
 
-    bool blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8);
-    bool blitHDHullAndTurret(int screenX, int screenY, const class HDSprite* pTurret, float turretAngle8);
+    bool blitHDHullAndTurret(int screenX, int screenY);
+
+    /// HD sprite of the turret, nullptr = no turret or no pack
+    virtual const class HDSprite* getHDTurretSprite() const { return nullptr; }
+
+    /// angle of the turret in the simulation (8 = 360 degrees); most turrets point like the hull
+    virtual float getHDTurretAngle() const { return angle.toFloat(); }
+
+    /// the HD sprite that carries the weapon (turret, else the body), nullptr = classic graphics
+    const class HDSprite* getHDWeaponSprite() const;
+
+    /// drawn angle of the weapon: for a while after a shot a turret points exactly where it fired, not only in 8 directions
+    float getHDWeaponAngle() const;
+
+    /// HD look only: starts the muzzle flash and lets the new bullet leave the barrel
+    void showHDShot(class Bullet* pBullet, const Coord& from, const Coord& to, int barrel);
+
+    /// draws the muzzle flash of the last shot for a few game cycles
+    void drawHDMuzzleFlash() const;
 
 
     void updateVisibleUnits();
@@ -360,6 +377,13 @@ protected:
     Sint32   carryallRequestCooldown = 0;     ///< Cooldown timer to prevent spam requests
 
     Sint32  findTargetTimer;         ///< When to look for the next target?
+    // last shot, only for drawing (not saved)
+    bool    hdShotFired = false;
+    Uint32  hdShotCycle = 0;
+    float   hdShotAngle = 0.0f;
+    int     hdShotBarrel = 0;
+    int     hdShotBulletID = 0;
+
     Sint32  primaryWeaponTimer;      ///< When can the primary weapon shot again?
     Sint32  secondaryWeaponTimer;    ///< When can the secondary weapon shot again?
 

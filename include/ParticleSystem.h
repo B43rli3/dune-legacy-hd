@@ -1,0 +1,136 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef PARTICLESYSTEM_H
+#define PARTICLESYSTEM_H
+
+#include <DataTypes.h>
+#include <misc/SDL2pp.h>
+
+#include <SDL.h>
+
+#include <cstddef>
+#include <vector>
+
+/**
+    Sparks, smoke, light and dust on top of the classic explosions and rockets (HD effects).
+
+    Pure decoration: the simulation never reads anything from here, particles are not saved and the random numbers
+    come from an own generator, so multiplayer, replays and savegames are unaffected.
+
+    The state of a particle follows from its age, there is no update step. Ages are measured in game cycles, so the
+    particles stop when the game is paused. A fixed budget limits the work per frame: new particles replace the oldest.
+*/
+class ParticleSystem {
+public:
+    static constexpr int MAX_PARTICLES = 4000;
+
+    ParticleSystem();
+    ~ParticleSystem();
+
+    ParticleSystem(const ParticleSystem&) = delete;
+    ParticleSystem& operator=(const ParticleSystem&) = delete;
+
+    /// the only place that decides whether HD effects are shown
+    static bool isEnabled();
+
+    /**
+        Adds the particles of an explosion.
+        \param explosionID  type of the explosion (Explosion_...)
+        \param position     center in world coordinates
+        \param cycle        current game cycle
+    */
+    void addExplosion(Uint32 explosionID, const Coord& position, Uint32 cycle);
+
+    /**
+        Adds the trail of a rocket for one game cycle.
+        \param x, y     position of the rocket before this cycle in world coordinates
+        \param dx, dy   movement in this cycle
+        \param scale    size, 1 = normal rocket
+        \param cycle    current game cycle
+    */
+    void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle);
+
+    /// smoke at the barrel after a shot of this bullet type
+    void addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle);
+
+    /**
+        Shows the muzzle flash in the next draw() only. Call it in every frame with the current position of the barrel.
+        \param x, y        end of the barrel in world coordinates
+        \param direction   direction of the barrel in radians, counter-clockwise
+        \param shotCycle   game cycle of the shot, the flash is over after a few cycles
+    */
+    void showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle);
+
+    /// visual test: muzzle flashes stay for a second
+    void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
+
+    /// draws all living particles; smoke and dust first, glowing particles on top
+    void draw(Uint32 cycle);
+
+private:
+    enum class Kind : Uint8 { None, Smoke, Fire, Spark, Light, Flash };
+
+    struct Particle {
+        Kind   kind = Kind::None;
+        Uint8  cell = 0;                ///< cell in the texture atlas
+        Uint8  r = 255, g = 255, b = 255;
+        float  alpha = 1.0f;
+        float  x = 0.0f, y = 0.0f;      ///< start position (world coordinates)
+        float  vx = 0.0f, vy = 0.0f;    ///< start speed (world units per game cycle)
+        float  drag = 0.0f;             ///< how fast the start speed is lost, 0 = never
+        float  rise = 0.0f;             ///< constant upward speed (world units per game cycle)
+        float  size0 = 1.0f;            ///< diameter at birth (world units)
+        float  size1 = 1.0f;            ///< diameter at the end of its life
+        float  rotation = 0.0f;         ///< radians
+        Uint32 birth = 0;               ///< game cycle, may be in the future
+        Uint32 life = 1;                ///< game cycles
+    };
+
+    void add(const Particle& particle);
+    float random(float from, float to);
+    static float muzzleScale(int bulletID);
+
+    void addLight(float x, float y, float size, float alpha, Uint32 birth, Uint32 life);
+    void addFire(float x, float y, float size, Uint32 birth, Uint32 life);
+    void addSparks(float x, float y, int count, float speed, Uint32 cycle);
+    void addPuff(float x, float y, float size0, float size1, SDL_Color color, float alpha, float rise, Uint32 birth, Uint32 life);
+    void addDust(float x, float y, float scale, int count, Uint32 cycle);
+
+    bool createTexture();
+    void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
+    void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
+
+    std::vector<Particle>   flashes;        ///< muzzle flashes of the current frame
+    bool                    muzzleFlashesHeld = false;
+    std::vector<Particle>   particles;      ///< ring buffer
+    size_t                  nextParticle = 0;
+    Uint32                  randomState = 0x9E3779B9u;
+
+    sdl2::texture_ptr       texture;
+    bool                    textureFailed = false;
+    std::vector<SDL_Vertex> smokeQuads;
+    std::vector<SDL_Vertex> glowQuads;
+    std::vector<int>        indices;
+
+    // statistics for the log
+    size_t                  maxAlive = 0;
+    Uint32                  framesDrawn = 0;
+    double                  drawMs = 0.0;
+};
+
+#endif // PARTICLESYSTEM_H

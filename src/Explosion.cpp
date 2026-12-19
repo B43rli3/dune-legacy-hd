@@ -41,6 +41,8 @@ Explosion::Explosion(Uint32 explosionID, const Coord& position, int house)
 
     frameTimer = CYCLES_PER_FRAME;
     currentFrame = 0;
+
+    currentGame->getParticleSystem().addExplosion(explosionID, position, currentGame->getGameCycleCount());
 }
 
 Explosion::Explosion(InputStream& stream)

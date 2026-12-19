@@ -1,0 +1,488 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <ParticleSystem.h>
+
+#include <globals.h>
+
+#include <Map.h>
+#include <ScreenBorder.h>
+#include <data.h>
+#include <sand.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+    constexpr int CELL_SIZE = 64;           ///< pixels per cell of the texture atlas
+    constexpr int NUM_CELLS = 4;            ///< cell 0 = soft dot, the others = smoke puffs
+    constexpr int NUM_SMOKE_CELLS = NUM_CELLS - 1;
+
+    /// smooth random field, repeats every 8 units
+    float valueNoise(float x, float y, Uint32 seed) {
+        const auto corner = [seed](int ix, int iy) {
+            Uint32 h = seed + static_cast<Uint32>(ix & 7) * 374761393u + static_cast<Uint32>(iy & 7) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFFu) / 65535.0f;
+        };
+        const int ix = static_cast<int>(std::floor(x));
+        const int iy = static_cast<int>(std::floor(y));
+        const float fx = x - ix;
+        const float fy = y - iy;
+        const float sx = fx*fx*(3.0f - 2.0f*fx);
+        const float sy = fy*fy*(3.0f - 2.0f*fy);
+        const float top = corner(ix, iy) + (corner(ix + 1, iy) - corner(ix, iy)) * sx;
+        const float bottom = corner(ix, iy + 1) + (corner(ix + 1, iy + 1) - corner(ix, iy + 1)) * sx;
+        return top + (bottom - top) * sy;
+    }
+
+    Uint8 toByte(float value) {
+        return static_cast<Uint8>(std::lround(std::min(1.0f, std::max(0.0f, value)) * 255.0f));
+    }
+}
+
+ParticleSystem::ParticleSystem() {
+    particles.resize(MAX_PARTICLES);
+}
+
+ParticleSystem::~ParticleSystem() {
+    if(framesDrawn > 0) {
+        SDL_Log("HD effects: at most %d particles at once, %.3f ms CPU time per frame", static_cast<int>(maxAlive), drawMs / framesDrawn);
+    }
+}
+
+bool ParticleSystem::isEnabled() {
+    return settings.video.hdGraphics && settings.video.hdEffects;     // F8 switches hdGraphics
+}
+
+float ParticleSystem::random(float from, float to) {
+    // xorshift; never use the generator of the game here, it must stay in sync between the players
+    randomState ^= randomState << 13;
+    randomState ^= randomState >> 17;
+    randomState ^= randomState << 5;
+    return from + (to - from) * (static_cast<float>(randomState >> 8) / 16777216.0f);
+}
+
+void ParticleSystem::add(const Particle& particle) {
+    particles[nextParticle] = particle;
+    nextParticle = (nextParticle + 1) % particles.size();
+}
+
+void ParticleSystem::addLight(float x, float y, float size, float alpha, Uint32 birth, Uint32 life) {
+    Particle p;
+    p.kind = Kind::Light;
+    p.r = 255;
+    p.g = 165;
+    p.b = 80;
+    p.alpha = alpha;
+    p.x = x;
+    p.y = y;
+    p.size0 = size;
+    p.size1 = size * 0.8f;
+    p.birth = birth;
+    p.life = life;
+    add(p);
+}
+
+void ParticleSystem::addFire(float x, float y, float size, Uint32 birth, Uint32 life) {
+    Particle p;
+    p.kind = Kind::Fire;
+    p.cell = static_cast<Uint8>(1 + static_cast<int>(random(0.0f, NUM_SMOKE_CELLS - 0.01f)));
+    p.r = 255;
+    p.g = 205;
+    p.b = 120;
+    p.alpha = 0.65f;
+    p.x = x;
+    p.y = y;
+    p.vx = random(-0.6f, 0.6f);
+    p.vy = random(-0.6f, 0.6f);
+    p.drag = 0.06f;
+    p.rise = 0.25f;
+    p.size0 = size * 0.5f;
+    p.size1 = size;
+    p.rotation = random(0.0f, 6.28f);
+    p.birth = birth;
+    p.life = life;
+    add(p);
+}
+
+void ParticleSystem::addSparks(float x, float y, int count, float speed, Uint32 cycle) {
+    for(int i = 0; i < count; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float v = speed * random(0.35f, 1.0f);
+        Particle p;
+        p.kind = Kind::Spark;
+        p.r = 255;
+        p.g = 200;
+        p.b = 110;
+        p.x = x;
+        p.y = y;
+        p.vx = v * std::cos(direction);
+        p.vy = v * std::sin(direction);
+        p.drag = 0.07f;
+        p.size0 = random(3.0f, 5.0f);
+        p.size1 = 1.5f;
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(random(18.0f, 42.0f));
+        add(p);
+    }
+}
+
+void ParticleSystem::addPuff(float x, float y, float size0, float size1, SDL_Color color, float alpha, float rise, Uint32 birth, Uint32 life) {
+    Particle p;
+    p.kind = Kind::Smoke;
+    p.cell = static_cast<Uint8>(1 + static_cast<int>(random(0.0f, NUM_SMOKE_CELLS - 0.01f)));
+    p.r = color.r;
+    p.g = color.g;
+    p.b = color.b;
+    p.alpha = alpha;
+    p.x = x;
+    p.y = y;
+    p.vx = random(-0.15f, 0.15f);
+    p.rise = rise;
+    p.size0 = size0;
+    p.size1 = size1;
+    p.rotation = random(0.0f, 6.28f);
+    p.birth = birth;
+    p.life = life;
+    add(p);
+}
+
+void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cycle) {
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    SDL_Color color = { 125, 115, 105, 255 };       // rock and everything else
+    if((currentGameMap != nullptr) && currentGameMap->tileExists(tileX, tileY)) {
+        const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+        if(pTile->isSpice()) {
+            color = { 190, 110, 55, 255 };
+        } else if(pTile->isSand() || pTile->isDunes()) {
+            color = { 214, 178, 122, 255 };
+        }
+    }
+
+    for(int i = 0; i < count; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        addPuff(x + random(-4.0f, 4.0f), y + random(-4.0f, 4.0f), 10.0f * scale, random(26.0f, 40.0f) * scale, color, 0.45f, 0.12f,
+                cycle, static_cast<Uint32>(random(28.0f, 55.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(0.5f, 1.6f) * scale;
+        p.vx = v * std::cos(direction);
+        p.vy = v * std::sin(direction);
+        p.drag = 0.06f;
+    }
+}
+
+void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+
+    const float x = static_cast<float>(position.x);
+    const float y = static_cast<float>(position.y);
+
+    float scale = 0.0f;
+    switch(explosionID) {
+        case Explosion_ShellSmall:
+        case Explosion_ShellMedium:
+        case Explosion_ShellLarge: {
+            const float s = (explosionID == Explosion_ShellSmall) ? 0.5f : ((explosionID == Explosion_ShellMedium) ? 0.75f : 1.0f);
+            addLight(x, y, 70.0f * s, 0.5f, cycle, 8);
+            addSparks(x, y, static_cast<int>(4 + 5*s), 3.0f + 2.0f*s, cycle);
+            addDust(x, y, 0.6f * s + 0.3f, static_cast<int>(2 + 3*s), cycle);
+        } return;
+
+        case Explosion_Gas: {
+            // the gas cloud has the color of the house, the classic graphic shows it best
+        } return;
+
+        case Explosion_SpiceBloom: {
+            addDust(x, y, 2.5f, 24, cycle);
+            for(int i = 0; i < 16; i++) {
+                addPuff(x + random(-40.0f, 40.0f), y + random(-40.0f, 40.0f), 30.0f, random(80.0f, 130.0f), SDL_Color{ 196, 112, 52, 255 },
+                        0.45f, 0.35f, cycle + static_cast<Uint32>(random(0.0f, 20.0f)), static_cast<Uint32>(random(50.0f, 110.0f)));
+            }
+        } return;
+
+        case Explosion_Flames: {
+            // a wreck keeps burning as long as the classic animation runs (21 frames of 6 cycles)
+            for(int i = 0; i < 24; i++) {
+                const auto delay = static_cast<Uint32>(i * 5);
+                addFire(x + random(-12.0f, 12.0f), y + random(-10.0f, 10.0f), random(18.0f, 30.0f), cycle + delay, static_cast<Uint32>(random(14.0f, 26.0f)));
+                addPuff(x + random(-10.0f, 10.0f), y - 8.0f, 14.0f, random(40.0f, 62.0f), SDL_Color{ 48, 44, 42, 255 }, 0.45f, 0.65f,
+                        cycle + delay + 4, static_cast<Uint32>(random(55.0f, 100.0f)));
+                if(i % 3 == 0) {
+                    addLight(x, y, random(80.0f, 120.0f), 0.28f, cycle + delay, 20);
+                }
+            }
+        } return;
+
+        case Explosion_Small:       scale = 0.6f;   break;
+        case Explosion_SmallUnit:   scale = 0.8f;   break;
+        case Explosion_Medium1:
+        case Explosion_Medium2:     scale = 1.0f;   break;
+        case Explosion_Large1:
+        case Explosion_Large2:      scale = 1.5f;   break;
+        default:                                    return;
+    }
+
+    addLight(x, y, 230.0f * scale, 0.55f, cycle, static_cast<Uint32>(16 + 10*scale));
+
+    const int numFire = static_cast<int>(4 + 6*scale);
+    for(int i = 0; i < numFire; i++) {
+        addFire(x + random(-14.0f, 14.0f) * scale, y + random(-14.0f, 14.0f) * scale, random(34.0f, 58.0f) * scale,
+                cycle + static_cast<Uint32>(random(0.0f, 7.0f)), static_cast<Uint32>(random(16.0f, 32.0f)));
+    }
+
+    addSparks(x, y, static_cast<int>(8 + 14*scale), 4.0f + 3.0f*scale, cycle);
+    addDust(x, y, 0.9f * scale, static_cast<int>(3 + 3*scale), cycle);
+
+    const int numSmoke = static_cast<int>(4 + 6*scale);
+    for(int i = 0; i < numSmoke; i++) {
+        const auto gray = static_cast<Uint8>(random(40.0f, 72.0f));
+        addPuff(x + random(-16.0f, 16.0f) * scale, y + random(-16.0f, 16.0f) * scale, 24.0f * scale, random(58.0f, 92.0f) * scale,
+                SDL_Color{ gray, gray, gray, 255 }, 0.5f, random(0.2f, 0.5f),
+                cycle + static_cast<Uint32>(random(6.0f, 20.0f)), static_cast<Uint32>(random(60.0f, 120.0f)));
+    }
+}
+
+void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+
+    constexpr int PUFFS_PER_CYCLE = 2;
+    for(int i = 0; i < PUFFS_PER_CYCLE; i++) {
+        const float f = static_cast<float>(i) / PUFFS_PER_CYCLE;
+        const auto gray = static_cast<Uint8>(random(222.0f, 245.0f));
+        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, SDL_Color{ gray, gray, gray, 255 }, 0.75f, 0.08f,
+                cycle, static_cast<Uint32>(random(32.0f, 55.0f)));
+        addLight(x + f*dx, y + f*dy, 20.0f * scale, 0.7f, cycle, 5);
+    }
+    addLight(x + dx, y + dy, 50.0f * scale, 0.22f, cycle, 3);
+}
+
+float ParticleSystem::muzzleScale(int bulletID) {
+    switch(bulletID) {
+        case Bullet_ShellSmall:     return 0.55f;
+        case Bullet_ShellMedium:    return 1.0f;
+        case Bullet_ShellLarge:     return 1.3f;
+        case Bullet_Rocket:
+        case Bullet_DRocket:        return 0.8f;
+        case Bullet_SmallRocket:    return 0.5f;
+        default:                    return 0.0f;    // e.g. the sonic wave: no fire
+    }
+}
+
+void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle) {
+    const float scale = muzzleScale(bulletID);
+    if(!isEnabled() || (scale <= 0.0f)) {
+        return;
+    }
+    for(int i = 0; i < 3; i++) {
+        addPuff(x + random(-3.0f, 3.0f), y + random(-3.0f, 3.0f), 9.0f * scale, random(20.0f, 30.0f) * scale, SDL_Color{ 190, 184, 176, 255 },
+                0.5f, 0.15f, cycle + 3, static_cast<Uint32>(random(20.0f, 36.0f)));
+    }
+}
+
+void ParticleSystem::showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle) {
+    constexpr Uint32 FLASH_CYCLES = 8;
+    const float scale = muzzleScale(bulletID);
+    Uint32 age = cycle - shotCycle;
+    if(muzzleFlashesHeld && (age < MILLI2CYCLES(1000))) {
+        age = 1;
+    }
+    if(!isEnabled() || (scale <= 0.0f) || (age >= FLASH_CYCLES)) {
+        return;
+    }
+
+    Particle p;
+    p.kind = Kind::Flash;
+    p.r = 255;
+    p.birth = cycle - age;
+    p.life = FLASH_CYCLES;
+    p.rotation = -direction;        // the screen's y axis points down
+
+    const float forwardX = std::cos(direction);
+    const float forwardY = -std::sin(direction);
+    const auto addPart = [&](float forward, float size, Uint8 g, Uint8 b, float alpha) {
+        p.x = x + forward * scale * forwardX;
+        p.y = y + forward * scale * forwardY;
+        p.size0 = p.size1 = size * scale;
+        p.g = g;
+        p.b = b;
+        p.alpha = alpha;
+        flashes.push_back(p);
+    };
+    addPart(12.0f, 22.0f, 150, 50, 1.0f);       // flame
+    addPart(8.0f, 15.0f, 225, 150, 1.0f);       // hot core
+    p.kind = Kind::Light;
+    addPart(6.0f, 75.0f, 170, 85, 0.4f);        // light on the surroundings
+}
+
+bool ParticleSystem::createTexture() {
+    const int width = CELL_SIZE * NUM_CELLS;
+    std::vector<Uint8> pixels(static_cast<size_t>(width) * CELL_SIZE * 4, 255);
+
+    for(int cell = 0; cell < NUM_CELLS; cell++) {
+        for(int py = 0; py < CELL_SIZE; py++) {
+            for(int px = 0; px < CELL_SIZE; px++) {
+                const float nx = (px + 0.5f) / (CELL_SIZE/2) - 1.0f;
+                const float ny = (py + 0.5f) / (CELL_SIZE/2) - 1.0f;
+                // keep a transparent border, so neighboring cells never shine through
+                const float falloff = std::max(0.0f, 1.0f - std::sqrt(nx*nx + ny*ny) * 1.06f);
+
+                float a = falloff * falloff;
+                if(cell > 0) {
+                    const Uint32 seed = static_cast<Uint32>(cell) * 7919u;
+                    const float noise = 0.65f * valueNoise(px / 11.0f, py / 11.0f, seed) + 0.35f * valueNoise(px / 5.0f, py / 5.0f, seed + 101u);
+                    a = std::min(1.0f, falloff * 2.0f) * std::min(1.0f, std::max(0.0f, noise * 1.9f - 0.45f + falloff * 0.35f));
+                }
+                pixels[(static_cast<size_t>(py) * width + cell * CELL_SIZE + px) * 4 + 3] = toByte(a);
+            }
+        }
+    }
+
+    texture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, CELL_SIZE) };
+    if((texture == nullptr) || (SDL_UpdateTexture(texture.get(), nullptr, pixels.data(), width * 4) != 0)) {
+        SDL_Log("Warning: HD effects are off, the particle texture cannot be created: %s", SDL_GetError());
+        texture.reset();
+        textureFailed = true;
+        return false;
+    }
+    SDL_SetTextureScaleMode(texture.get(), SDL_ScaleModeLinear);
+    return true;
+}
+
+void ParticleSystem::appendQuad(std::vector<SDL_Vertex>& target, const Particle& p, float age, float originX, float originY, float zoom) const {
+    const float t = age / p.life;                                                       // 0 = birth, 1 = end
+    const float way = (p.drag > 0.0f) ? (1.0f - std::exp(-p.drag * age)) / p.drag : age;
+    const float centerX = originX + (p.x + p.vx * way) * zoom;
+    const float centerY = originY + (p.y + p.vy * way - p.rise * age) * zoom;
+    const float halfSize = 0.5f * zoom * (p.size0 + (p.size1 - p.size0) * std::sqrt(t));
+
+    float alpha = p.alpha;
+    float g = p.g / 255.0f;
+    float b = p.b / 255.0f;
+    float c = std::cos(p.rotation);
+    float s = std::sin(p.rotation);
+    float halfLength = halfSize;
+
+    if(p.kind == Kind::Smoke) {
+        alpha *= std::min(1.0f, t * 8.0f) * (1.0f - t);
+    } else {
+        alpha *= (1.0f - t) * (1.0f - t);
+        if(p.kind == Kind::Flash) {
+            halfLength = halfSize * 2.0f;
+        } else if(p.kind != Kind::Light) {
+            // cools down from yellow to red
+            g *= 1.0f - 0.65f * t;
+            b *= 1.0f - t;
+        }
+        if(p.kind == Kind::Spark) {
+            const float speed = std::sqrt(p.vx*p.vx + p.vy*p.vy);
+            if(speed > 0.0f) {
+                c = p.vx / speed;
+                s = p.vy / speed;
+            }
+            halfLength = halfSize + speed * std::exp(-p.drag * age) * 1.6f * zoom;
+        }
+    }
+
+    if(centerX + halfLength < 0.0f || centerX - halfLength > settings.video.width
+       || centerY + halfLength < 0.0f || centerY - halfLength > settings.video.height) {
+        return;
+    }
+
+    const SDL_Color color = { p.r, toByte(g), toByte(b), toByte(alpha) };
+    const float u0 = static_cast<float>(p.cell) / NUM_CELLS;
+    const float u1 = static_cast<float>(p.cell + 1) / NUM_CELLS;
+
+    static constexpr float cornerX[4] = { -1.0f, 1.0f, 1.0f, -1.0f };
+    static constexpr float cornerY[4] = { -1.0f, -1.0f, 1.0f, 1.0f };
+    for(int i = 0; i < 4; i++) {
+        const float dx = cornerX[i] * halfLength;
+        const float dy = cornerY[i] * halfSize;
+        SDL_Vertex vertex;
+        vertex.position = { centerX + dx*c - dy*s, centerY + dx*s + dy*c };
+        vertex.color = color;
+        vertex.tex_coord = { (cornerX[i] < 0.0f) ? u0 : u1, (cornerY[i] < 0.0f) ? 0.0f : 1.0f };
+        target.push_back(vertex);
+    }
+}
+
+void ParticleSystem::render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode) {
+    if(quads.empty()) {
+        return;
+    }
+    const size_t numIndices = quads.size() / 4 * 6;
+    while(indices.size() < numIndices) {
+        const int first = static_cast<int>(indices.size() / 6 * 4);
+        for(const int offset : { 0, 1, 2, 0, 2, 3 }) {
+            indices.push_back(first + offset);
+        }
+    }
+    SDL_SetTextureBlendMode(texture.get(), blendMode);
+    SDL_RenderGeometry(renderer, texture.get(), quads.data(), static_cast<int>(quads.size()), indices.data(), static_cast<int>(numIndices));
+}
+
+void ParticleSystem::draw(Uint32 cycle) {
+    if(!isEnabled() || textureFailed) {
+        flashes.clear();
+        return;
+    }
+    const Uint64 start = SDL_GetPerformanceCounter();
+
+    smokeQuads.clear();
+    glowQuads.clear();
+
+    const float zoom = static_cast<float>(world2zoomedWorld(TILESIZE)) / TILESIZE;
+    const auto originX = static_cast<float>(screenborder->world2screenX(0));
+    const auto originY = static_cast<float>(screenborder->world2screenY(0));
+
+    size_t alive = 0;
+    for(size_t i = 0; i < particles.size(); i++) {
+        Particle& p = particles[(nextParticle + i) % particles.size()];     // oldest first
+        if(p.kind == Kind::None) {
+            continue;
+        }
+        const auto age = static_cast<Sint32>(cycle - p.birth);
+        if(age >= static_cast<Sint32>(p.life)) {
+            p.kind = Kind::None;
+            continue;
+        }
+        alive++;
+        if(age >= 0) {
+            appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, static_cast<float>(age), originX, originY, zoom);
+        }
+    }
+
+    alive += flashes.size();
+    for(const Particle& p : flashes) {
+        appendQuad(glowQuads, p, static_cast<float>(cycle - p.birth), originX, originY, zoom);
+    }
+    flashes.clear();
+
+    if((alive > 0) && ((texture != nullptr) || createTexture())) {
+        render(smokeQuads, SDL_BLENDMODE_BLEND);
+        render(glowQuads, SDL_BLENDMODE_ADD);
+
+        maxAlive = std::max(maxAlive, alive);
+        framesDrawn++;
+        drawMs += static_cast<double>(SDL_GetPerformanceCounter() - start) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+    }
+}

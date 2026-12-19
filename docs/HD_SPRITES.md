@@ -16,6 +16,11 @@ data/hd/units/Tank_Base/
   mask.png     greyscale atlas, white = painted in the house color (optional)
 ```
 
+Sprites with a weapon (turret packs, Trike, Quad) also need the end of the barrel in `sprite.ini`, in map tiles:
+`MuzzleForward` = distance from the pivot, `MuzzleHeight` = how far the barrel is drawn above the pivot,
+`MuzzleSpread` = distance of each barrel from the middle (twin barrels only). Muzzle flash and shells start there;
+without these keys they start at the pivot. Keep the keys when a pack is replaced, adjust them if the barrel changes.
+
 `WorldScale` is the frame width in map tiles. Anchor 0.5/0.5 = the unit's pivot is the frame center.
 `Frames` (default 1) = animation frames per direction; the atlas holds frame 0 for all directions,
 then frame 1 for all directions, and so on (cell = frame x Directions + direction).
@@ -108,3 +113,11 @@ harvester, MCV). Keep the same pixel density: `pack_unit.py` sets `WorldScale = 
 (`--tiles-per-256px`), so a 320 px frame covers 2.0 tiles. Every frame is drawn centered on the unit's
 pivot; hull and turret packs may have different frame sizes. The classic turret offset tables are not
 used for HD units: bake the turret position into the turret sheet.
+
+## Effects
+
+Particles (sparks, smoke, light, dust), rocket trails and muzzle flashes live in `src/ParticleSystem.cpp`. They are only
+drawn: nothing is saved and the simulation never reads them. Switch off with `HD Effects = false` in `[Video]`.
+
+Visual tests: `--test-effects` shows all explosions and rockets, `--test-muzzle` with `tests/maps/hd_muzzle_test.ini`
+lets every unit with an HD weapon fire in 16 directions and holds the flashes for a second.
