@@ -415,6 +415,9 @@ public:
 
     bool isFoggedByHouse(int houseID) const noexcept;
     bool isFoggedByTeam(int teamID) const noexcept;
+
+    /// true if units on this tile must not be drawn for the local player (unexplored or fogged)
+    bool isHiddenForLocalTeam() const;
     bool isMountain() const noexcept { return (type == Terrain_Mountain); }
     bool isRock() const noexcept { return ((type == Terrain_Rock) || (type == Terrain_Slab) || (type == Terrain_Mountain)); }
 

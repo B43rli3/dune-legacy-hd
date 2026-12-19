@@ -107,9 +107,26 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     }
 
     // blur twice (close to a gaussian), then keep the hard value where it is higher: the gradient only reaches
-    // into the open side, unexplored and fogged tiles stay completely covered
+    // into the open side, unexplored and fogged tiles stay completely covered. The hard mask is grown by one texel
+    // into the open side first, so the linear filtering of the texture cannot lighten the covered tiles' edges.
     for(std::vector<float>* pGrid : { &shroud, &fog }) {
         std::vector<float> hard = *pGrid;
+        for(int y = 0; y < h; y++) {
+            for(int x = 0; x < w; x++) {
+                float v = (*pGrid)[y*w + x];
+                for(int dy = -1; dy <= 1; dy++) {
+                    for(int dx = -1; dx <= 1; dx++) {
+                        const int nx = x + dx;
+                        const int ny = y + dy;
+                        if(nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                            v = std::max(v, (*pGrid)[ny*w + nx]);
+                        }
+                    }
+                }
+                hard[y*w + x] = v;
+            }
+        }
+        *pGrid = hard;
         for(int pass = 0; pass < 2; pass++) {
             boxBlur(*pGrid, tmp, w, h, BLUR_RADIUS, true);
             boxBlur(tmp, *pGrid, w, h, BLUR_RADIUS, false);

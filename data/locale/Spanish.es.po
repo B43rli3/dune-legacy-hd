@@ -3398,7 +3398,7 @@ msgstr "El MCV no se puede desplegar aquí."
 #~ msgstr "Doble buffer"
 
 msgid "HD graphics (F8: classic)"
-msgstr ""
+msgstr "Gráficos HD (F8: clásico)"
 
 msgid "Classic graphics (F8: HD)"
-msgstr ""
+msgstr "Gráficos clásicos (F8: HD)"
