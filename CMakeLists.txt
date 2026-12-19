@@ -125,6 +125,8 @@ if(DUNELEGACY_BUILD_HD_TOOLS)
     )
     target_include_directories(hdsprite_preview PRIVATE ${CMAKE_SOURCE_DIR}/include)
     target_link_libraries(hdsprite_preview PRIVATE SDL2::SDL2)
+    # console tool with a plain main(): keep SDL from renaming it to SDL_main on Windows
+    target_compile_definitions(hdsprite_preview PRIVATE SDL_MAIN_HANDLED)
 endif()
 
 if(DUNELEGACY_BUILD_TESTS)

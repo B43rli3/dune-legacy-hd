@@ -386,6 +386,7 @@ if(WIN32)
             winmm
             imm32
             version
+            dbghelp     # CrashHandler.cpp
     )
 endif()
 

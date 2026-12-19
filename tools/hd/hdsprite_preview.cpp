@@ -154,14 +154,17 @@ int main(int argc, char* argv[]) {
         auto px = [&](int x, int y) { return static_cast<uint8_t*>(surface->pixels) + y * surface->pitch + x * 4; };
         const int yBase = (houses * 2 * tileSizes[0] + 8) + (houses * 2 * tileSizes[1] + 8);
         long diff = 0;
-        for(int dy = -t/3; dy <= t/3; dy++) {
-            for(int dx = -t/3; dx <= t/3; dx++) {
+        for(int dy = -t + 1; dy < t; dy++) {     // whole cell: some units are only painted at the ends
+            for(int dx = -t + 1; dx < t; dx++) {
                 const uint8_t* a = px(t + dx, yBase + t + dy);                // Harkonnen, dir 0
                 const uint8_t* b = px(t + dx, yBase + 3 * t + dy);            // Atreides, dir 0
                 diff += std::abs(a[0] - b[0]) + std::abs(a[2] - b[2]);
             }
         }
-        failures += check(diff > 1000, "house colors are visible (Harkonnen vs Atreides differ)");
+        // packs without a mask (e.g. Harvester_Sand) look the same for every house
+        if(hull->hasMask() || (turret && turret->hasMask())) {
+            failures += check(diff > 1000, "house colors are visible (Harkonnen vs Atreides differ)");
+        }
 
         unsigned error = lodepng_encode32_file(outFile.c_str(), static_cast<unsigned char*>(surface->pixels), surface->w, surface->h);
         if(error != 0) {
