@@ -86,6 +86,17 @@ public:
     */
     void showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle);
 
+    /**
+        Shows a column of smoke in the next draw() only, replaces the classic smoke of damaged things. Call it in every
+        frame; the picture depends only on the arguments, so it is the same after loading a game.
+        \param seed        makes columns different, e.g. an object ID
+        \param x, y        source of the smoke in world coordinates
+        \param scale       1 = a damaged tank
+        \param start       game cycle when it began to smoke
+        \param end         game cycle when the source stops
+    */
+    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle);
+
     /// visual test: muzzle flashes stay for a second
     void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
 
@@ -162,6 +173,7 @@ private:
     size_t                  maxAlive = 0;
     Uint32                  framesDrawn = 0;
     double                  drawMs = 0.0;
+    double                  lightMs = 0.0;
 };
 
 #endif // PARTICLESYSTEM_H

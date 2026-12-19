@@ -66,7 +66,8 @@ ParticleSystem::ParticleSystem() {
 
 ParticleSystem::~ParticleSystem() {
     if(framesDrawn > 0) {
-        SDL_Log("HD effects: at most %d particles at once, %.3f ms CPU time per frame", static_cast<int>(maxAlive), drawMs / framesDrawn);
+        SDL_Log("HD effects: at most %d particles at once, CPU time per frame: %.3f ms particles, %.3f ms light", static_cast<int>(maxAlive),
+                drawMs / framesDrawn, lightMs / framesDrawn);
     }
 }
 
@@ -431,6 +432,51 @@ void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle
     }
 }
 
+void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+    constexpr Uint32 INTERVAL = 6;      // game cycles between two puffs
+    constexpr Uint32 LIFE = 114;
+    const Uint32 phase = (seed * 5) % INTERVAL;
+    const Uint32 newest = (cycle + phase) / INTERVAL;
+    for(Uint32 i = LIFE / INTERVAL + 1; i-- > 0; ) {       // oldest first
+        if(newest < i) {
+            continue;
+        }
+        const Uint32 number = newest - i;
+        if(number * INTERVAL < phase) {
+            continue;
+        }
+        const Uint32 birth = number * INTERVAL - phase;
+        if((birth < start) || (birth >= end) || (cycle - birth >= LIFE)) {
+            continue;
+        }
+        // always the same random numbers for this puff
+        Uint32 hash = (seed * 2654435761u) ^ (number * 2246822519u);
+        hash ^= hash >> 15;
+        hash *= 3266489917u;
+        hash ^= hash >> 13;
+        const auto part = [hash](int shift) { return static_cast<float>((hash >> shift) & 0xFF) / 255.0f; };
+
+        Particle p;
+        p.kind = Kind::Smoke;
+        p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
+        p.r = p.g = p.b = static_cast<Uint8>(24.0f + 30.0f * part(0));
+        p.alpha = 0.85f;
+        p.x = x + (part(8) - 0.5f) * 7.0f * scale;
+        p.y = y + (part(16) - 0.5f) * 5.0f * scale;
+        p.vx = (0.10f + 0.12f * part(4)) * scale;           // a light wind from the west
+        p.rise = (0.42f + 0.14f * part(12)) * scale;
+        p.size0 = 12.0f * scale;
+        p.size1 = (38.0f + 16.0f * part(20)) * scale;
+        p.rotation = 6.28f * part(2);
+        p.birth = birth;
+        p.life = LIFE;
+        flashes.push_back(p);
+    }
+}
+
 void ParticleSystem::showMuzzleFlash(int bulletID, float x, float y, float direction, Uint32 shotCycle, Uint32 cycle) {
     constexpr Uint32 FLASH_CYCLES = 8;
     const float scale = muzzleScale(bulletID);
@@ -602,6 +648,10 @@ void ParticleSystem::beginFrame() {
     HDSprite::recordSurfaces((isEnabled() && lightPass.wantsSurfaces()) ? &surfaces : nullptr);
 }
 
+static double milliseconds(Uint64 from, Uint64 to) {
+    return static_cast<double>(to - from) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+}
+
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
         HDSprite::recordSurfaces(nullptr);
@@ -653,15 +703,24 @@ void ParticleSystem::draw(Uint32 cycle) {
 
     if((alive > 0) && ((texture != nullptr) || createTexture())) {
         render(smokeQuads, SDL_BLENDMODE_BLEND);
+        double lightMsNow = 0.0;
         if(lit) {
+            // the light changes the render target, so SDL has to send the whole world to the graphics card first:
+            // do it here, otherwise that would be counted as light
+            const Uint64 flushStart = SDL_GetPerformanceCounter();
+            SDL_FlushRenderer(renderer);
+            const Uint64 lightStart = SDL_GetPerformanceCounter();
             // may replace screenTexture by another texture of the same size
             lightPass.addSurfaces(surfaces);
             lightPass.render(screenTexture, SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f });
+            const Uint64 lightEnd = SDL_GetPerformanceCounter();
+            lightMs += milliseconds(lightStart, lightEnd);
+            lightMsNow = milliseconds(flushStart, lightEnd);
         }
         render(glowQuads, SDL_BLENDMODE_ADD);
 
         maxAlive = std::max(maxAlive, alive);
         framesDrawn++;
-        drawMs += static_cast<double>(SDL_GetPerformanceCounter() - start) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+        drawMs += milliseconds(start, SDL_GetPerformanceCounter()) - lightMsNow;
     }
 }

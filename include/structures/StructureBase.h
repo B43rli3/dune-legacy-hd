@@ -24,13 +24,14 @@
 
 struct StructureSmoke {
     StructureSmoke(const Coord& pos, Uint32 gameCycle)
-     : realPos(pos), startGameCycle(gameCycle) {
+     : realPos(pos), startGameCycle(gameCycle), firstGameCycle(gameCycle) {
     }
 
     explicit StructureSmoke(InputStream& stream) {
         realPos.x = stream.readSint32();
         realPos.y = stream.readSint32();
         startGameCycle = stream.readUint32();
+        firstGameCycle = startGameCycle;
     }
 
     void save(OutputStream& stream) const {
@@ -41,6 +42,7 @@ struct StructureSmoke {
 
     Coord   realPos;
     Uint32  startGameCycle;
+    Uint32  firstGameCycle;     ///< a new hit restarts the smoke, but the HD smoke must go on (only for drawing, not saved)
 };
 
 class HDSprite;
