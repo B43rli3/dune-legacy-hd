@@ -43,6 +43,8 @@ struct StructureSmoke {
     Uint32  startGameCycle;
 };
 
+class HDSprite;
+
 class StructureBase : public ObjectBase
 {
 public:
@@ -72,6 +74,10 @@ public:
     void setDestination(int newX, int newY) override;
     void setJustPlaced();
     void setFogged(bool bFogged) { fogged = bFogged; }
+
+    /// HD graphic of this structure, or nullptr if it is drawn with the classic graphic.
+    /// HD structures have a transparent background: the ground is drawn underneath them.
+    const HDSprite* getHDStructureSprite() const;
 
     void playConfirmSound() override { }
     void playSelectSound() override { }

@@ -250,13 +250,6 @@ public:
     void blitGround(int xPos, int yPos);
 
     /**
-        This method draws the structures.
-        \param xPos the x position of the left top corner of this tile on the screen
-        \param yPos the y position of the left top corner of this tile on the screen
-    */
-    void blitStructures(int xPos, int yPos) const;
-
-    /**
         This method draws the underground units of this tile.
         \param xPos the x position of the left top corner of this tile on the screen
         \param yPos the y position of the left top corner of this tile on the screen
