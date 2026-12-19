@@ -86,3 +86,10 @@ analysis/
 !.vscode/settings.json
 !.vscode/extensions.json
 dist/
+
+# Original Dune II data is copyrighted and must never be committed, wherever it is copied to.
+# Only our own archives are tracked.
+*.[Pp][Aa][Kk]
+!/data/GFXHD.PAK
+!/data/LEGACY.PAK
+!/data/OPENSD2.PAK
