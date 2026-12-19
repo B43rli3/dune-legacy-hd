@@ -111,6 +111,11 @@ public:
     void processObjects();
 
     /**
+        This method draws all visible structures, ordered so that shadows and overhanging roofs look right.
+    */
+    void drawStructures();
+
+    /**
         This method draws a complete frame.
     */
     void drawScreen();

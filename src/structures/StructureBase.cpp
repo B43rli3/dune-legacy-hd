@@ -140,18 +140,37 @@ void StructureBase::assignToMap(const Coord& pos) {
     }
 }
 
+const HDSprite* StructureBase::getHDStructureSprite() const {
+    // the frame of a wall or turret selects its shape or direction, not an animation step
+    if((graphicID < 0) || (itemID == Structure_Wall) || (itemID == Structure_GunTurret) || (itemID == Structure_RocketTurret)) {
+        return nullptr;
+    }
+    return pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID));
+}
+
 void StructureBase::blitToScreen() {
     int index = fogged ? lastVisibleFrame : curAnimFrame;
-    int indexX = index % numImagesX;
-    int indexY = index / numImagesX;
 
-    SDL_Rect dest = calcSpriteDrawingRect(  graphic[currentZoomlevel],
-                                            screenborder->world2screenX(lround(realX)),
-                                            screenborder->world2screenY(lround(realY)),
-                                            numImagesX, numImagesY);
-    SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel],indexX,numImagesX,indexY,numImagesY);
+    // frames 0 and 1 show the construction site of a structure that was just placed; HD packs start with frame 2
+    const HDSprite* pHDSprite = (index >= 2) ? getHDStructureSprite() : nullptr;
+    if(pHDSprite != nullptr) {
+        const int tilePixels = world2zoomedWorld(TILESIZE);
+        pHDSprite->draw(renderer, 0.0f,
+                        screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2,
+                        screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2,
+                        tilePixels, getOwner()->getHouseID(), index - 2);
+    } else {
+        int indexX = index % numImagesX;
+        int indexY = index / numImagesX;
 
-    SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+        SDL_Rect dest = calcSpriteDrawingRect(  graphic[currentZoomlevel],
+                                                screenborder->world2screenX(lround(realX)),
+                                                screenborder->world2screenY(lround(realY)),
+                                                numImagesX, numImagesY);
+        SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel],indexX,numImagesX,indexY,numImagesY);
+
+        SDL_RenderCopy(renderer, graphic[currentZoomlevel], &source, &dest);
+    }
 
     if(!fogged) {
         SDL_Texture* pSmokeTex = pGFXManager->getZoomedObjPic(ObjPic_Smoke, getOwner()->getHouseID(), currentZoomlevel);

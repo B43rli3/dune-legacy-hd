@@ -1,7 +1,7 @@
-# HD unit sprites
+# HD unit and structure sprites
 
-Dune Legacy can draw units with HD true-color sprites instead of the original 8-bit
-graphics. Packs are optional: every unit without a pack keeps its classic graphic.
+Dune Legacy can draw units and structures with HD true-color sprites instead of the original 8-bit
+graphics. Packs are optional: everything without a pack keeps its classic graphic.
 Switch off with `HD Units = false` in the `[Video]` section of `Dune Legacy.ini`.
 
 ## Pack layout
@@ -19,7 +19,7 @@ data/hd/units/Tank_Base/
 `WorldScale` is the frame width in map tiles. Anchor 0.5/0.5 = the unit's pivot is the frame center.
 `Frames` (default 1) = animation frames per direction; the atlas holds frame 0 for all directions,
 then frame 1 for all directions, and so on (cell = frame x Directions + direction).
-`Directions=1` is for graphics that do not rotate (structures later).
+`Directions=1` is for graphics that do not rotate (structures).
 
 ## Which units use HD packs
 
@@ -33,6 +33,7 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
+| Structures except walls and turrets | their ObjPic | e.g. `ConstructionYard`, see below |
 
 Units with a turret switch to HD only when hull **and** turret packs exist, so a classic
 pixel-art turret never sits on an HD hull. Units not listed (infantry, aircraft, sandworm)
@@ -54,6 +55,19 @@ Animated graphics have one row per animation frame in the input sheet. Pass `--f
 python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
     --layer sand=Harvester_Sand --frames 4 --out data/hd/units
 ```
+
+## Structures
+
+- `Directions=1`, pivot = center of the structure's tiles. At 160 px per tile a 2x2 structure uses a
+  480 px frame (`WorldScale` 3.0), which leaves room for the shadow and an overhanging roof.
+- The background is transparent: the game draws the ground underneath.
+- HD frame 0 is classic frame 2, HD frame 1 is classic frame 3, and so on; the index wraps around `Frames`.
+  Right after placing, the classic construction site (classic frame 0) still flashes for a moment.
+- Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
+  neighbor and its roof covers the building above it.
+- Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
+
+Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
 
 ## How it is drawn
 

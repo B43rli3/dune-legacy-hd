@@ -279,7 +279,9 @@ void Tile::assignUndergroundUnit(Uint32 newObjectID) {
 }
 
 void Tile::blitGround(int xPos, int yPos) {
-    if (hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure())
+    // a classic structure hides the ground completely, an HD structure is transparent around its body
+    const bool bStructure = hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure();
+    if (bStructure && (static_cast<StructureBase*>(getNonInfantryGroundObject())->getHDStructureSprite() == nullptr))
         return;
 
     const auto tileIndex = getTerrainTile();
@@ -303,7 +305,8 @@ void Tile::blitGround(int xPos, int yPos) {
         SDL_RenderCopy(renderer, pDestroyedStructureTex, &source2, &drawLocation);
     }
 
-    if (isFoggedByTeam(pLocalHouse->getTeamID()))
+    // no old tracks and craters under structures
+    if (bStructure || isFoggedByTeam(pLocalHouse->getTeamID()))
         return;
 
     source.y = 0;
@@ -332,35 +335,6 @@ void Tile::blitGround(int xPos, int yPos) {
         }
         else {
             SDL_RenderCopy(renderer, pGFXManager->getZoomedObjPic(ObjPic_SandDamage, currentZoomlevel), &source, &drawLocation);
-        }
-    }
-}
-
-void Tile::blitStructures(int xPos, int yPos) const {
-    if (!hasANonInfantryGroundObject())
-        return;
-
-    ObjectBase* pObject = getNonInfantryGroundObject();
-    if (!pObject->isAStructure())
-        return;
-
-    //if got a structure, draw the structure, and dont draw any terrain because wont be seen
-    StructureBase* pStructure = static_cast<StructureBase*>(pObject);
-
-    for (auto i = pStructure->getX(); i < pStructure->getX() + pStructure->getStructureSizeX(); i++) {
-        for (auto j = pStructure->getY(); j < pStructure->getY() + pStructure->getStructureSizeY(); j++) {
-            if (screenborder->isTileInsideScreen(Coord(i, j))
-                && currentGameMap->tileExists(i, j) && (currentGameMap->getTile(i, j)->isExploredByTeam(pLocalHouse->getTeamID()) || debug))
-            {
-                pStructure->setFogged(isFoggedByTeam(pLocalHouse->getTeamID()));
-
-                if ((i == location.x) && (j == location.y)) {
-                    //only this tile will draw it, so will be drawn only once
-                    pStructure->blitToScreen();
-                }
-
-                return;
-            }
         }
     }
 }

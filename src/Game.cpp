@@ -1248,6 +1248,64 @@ void Game::applyPendingBudgetChanges() {
 }
 
 
+void Game::drawStructures()
+{
+    const int teamID = pLocalHouse->getTeamID();
+
+    std::vector<StructureBase*> visibleStructures;
+    for(StructureBase* pStructure : structureList) {
+        // HD graphics reach beyond the structure's tiles (shadow, overhanging roof)
+        Coord size = pStructure->getStructureSize() * TILESIZE;
+        if(const HDSprite* pHDSprite = pStructure->getHDStructureSprite()) {
+            const int hdSize = static_cast<int>(std::ceil(pHDSprite->getInfo().worldScale * TILESIZE));
+            size.x = std::max(size.x, hdSize);
+            size.y = std::max(size.y, hdSize);
+        }
+        if(!screenborder->isInsideScreen(pStructure->getCenterPoint(), size)) {
+            continue;
+        }
+
+        // the first explored tile decides about the fog, preferably one that is on the screen
+        const Tile* pFirstTile = nullptr;
+        bool bFirstTileOnScreen = false;
+        for(int i = pStructure->getX(); (i < pStructure->getX() + pStructure->getStructureSizeX()) && !bFirstTileOnScreen; i++) {
+            for(int j = pStructure->getY(); (j < pStructure->getY() + pStructure->getStructureSizeY()) && !bFirstTileOnScreen; j++) {
+                if(!currentGameMap->tileExists(i, j)) {
+                    continue;
+                }
+                const Tile* pTile = currentGameMap->getTile(i, j);
+                if(!debug && !pTile->isExploredByTeam(teamID)) {
+                    continue;
+                }
+                bFirstTileOnScreen = screenborder->isTileInsideScreen(Coord(i, j));
+                if((pFirstTile == nullptr) || bFirstTileOnScreen) {
+                    pFirstTile = pTile;
+                }
+            }
+        }
+        if(pFirstTile != nullptr) {
+            pStructure->setFogged(pFirstTile->isFoggedByTeam(teamID));
+            visibleStructures.push_back(pStructure);
+        }
+    }
+
+    // Shadows fall to the right and down, roofs reach up: of two neighbors the left one and the upper one must be
+    // drawn first. Sorting by x+y of the centers does this because no structure is higher than wide or more than
+    // one tile wider than high; on a tie (only possible for structures above each other) the upper one comes first.
+    const auto drawnBefore = [](const StructureBase* a, const StructureBase* b) {
+        const int ay = 2*a->getY() + a->getStructureSizeY();
+        const int by = 2*b->getY() + b->getStructureSizeY();
+        const int aSum = 2*a->getX() + a->getStructureSizeX() + ay;
+        const int bSum = 2*b->getX() + b->getStructureSizeX() + by;
+        return (aSum != bSum) ? (aSum < bSum) : (ay < by);
+    };
+    std::sort(visibleStructures.begin(), visibleStructures.end(), drawnBefore);
+
+    for(StructureBase* pStructure : visibleStructures) {
+        pStructure->blitToScreen();
+    }
+}
+
 void Game::drawScreen()
 {
     Coord TopLeftTile = screenborder->getTopLeftTile();
@@ -1272,11 +1330,7 @@ void Game::drawScreen()
         });
 
     /* draw structures */
-    currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
-            t.blitStructures(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
-        });
+    drawStructures();
 
     /* draw underground units */
     currentGameMap->for_each(x1, y1, x2, y2,
