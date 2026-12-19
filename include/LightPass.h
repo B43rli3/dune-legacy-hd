@@ -31,7 +31,16 @@ enum class LightQuality {
     Off = 0,
     Low = 1,        ///< lights are drawn straight onto the scene: costs only the lit pixels, needs no shader
     Medium = 2,     ///< shader with a light map of 1/4 of the resolution: overlapping lights never clip
-    High = 3        ///< shader with a light map of 1/2 of the resolution
+    High = 3        ///< shader with a light map of 1/2 of the resolution, walls are lit only from the side of the light
+};
+
+/// a picture of the scene that the light has to know: its normals, or only that it covers what is below
+struct LitSurface {
+    SDL_Texture* texture;       ///< normals (RGB, see docs/HD_SPRITES.md) with the opacity in A, or any picture with the right opacity
+    bool         hasNormals;
+    SDL_FRect    source;
+    SDL_FRect    dest;          ///< in pixels of the scene
+    float        alpha;
 };
 
 /**
@@ -39,7 +48,7 @@ enum class LightQuality {
     combines scene and light map; this passes over every pixel and needs SDL's "gpu" renderer (Metal, Direct3D 12,
     Vulkan). Low works with every renderer that can multiply.
 
-    One frame: prepare(), addLight() any number of times, render() once.
+    One frame: prepare(), addLight() and addSurface() any number of times, render() once.
 */
 class LightPass {
 public:
@@ -73,6 +82,12 @@ public:
     */
     void addLight(float x, float y, float radius, float r, float g, float b);
 
+    /// true if addSurface() has an effect
+    bool wantsSurfaces() const { return (normalMap != nullptr); }
+
+    /// the surfaces of the scene in drawing order; everything else is flat ground
+    void addSurfaces(const std::vector<LitSurface>& newSurfaces);
+
     /**
         Lights the scene. Afterwards the scene is the render target, the render scale is the same as before.
         \param scene        a render target of the size given to prepare(); may be exchanged for another texture of the
@@ -88,7 +103,10 @@ private:
     bool createShape();
     bool renderDirect(SDL_Texture* scene, const SDL_FColor& ambient);
     bool renderWithShader(SDL_Texture*& scene, const SDL_FColor& ambient);
-    bool drawQuads(SDL_BlendMode blendMode);
+    bool drawQuads(SDL_Texture* texture, const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
+    bool createRelief(int mapWidth, int mapHeight);
+    void renderDirections();
+    void renderNormals();
     double measure();
 
     static constexpr int LIGHT_STRENGTH = 2;        ///< brightness of a white light
@@ -100,9 +118,13 @@ private:
     LightQuality            quality = LightQuality::Off;
     SDL_Texture*            shape = nullptr;        ///< soft round light, brightness in the color channels
     SDL_Texture*            lightMap = nullptr;
+    SDL_Texture*            directionShape = nullptr;   ///< High: where the light of a lamp comes from
+    SDL_Texture*            directionMap = nullptr;     ///< High: same size as the light map
+    SDL_Texture*            normalMap = nullptr;        ///< High: normals of the whole scene
     SDL_Texture*            spareScene = nullptr;   ///< target of the shader, changes places with the scene
     ShaderEffect            effect;
     std::vector<SDL_Vertex> vertices;
+    std::vector<LitSurface> surfaces;
     std::vector<int>        indices;
 };
 

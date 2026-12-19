@@ -7,7 +7,8 @@ Input:  <sheets>/<unit>_<layer>_color.png and <unit>_<layer>_mask.png,
         With --frames K the sheet has K such rows, one per animation frame.
         Optional <unit>_<layer>_accent.png: markings in the house's accent color.
         Optional <unit>_<layer>_glow.png: glowing parts in their own color on black.
-Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png, accent.png, emissive.png
+        Optional <unit>_<layer>_normal.png: direction of the surfaces for the light pass.
+Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png, accent.png, emissive.png, normal.png
         frames re-arranged into a near-square grid so the atlas stays small.
 
 Example (battle tank):
@@ -102,6 +103,15 @@ for spec in a.layer:
         to_grid(glow, frame, dirs, cols).save(epath, optimize=True)
     elif os.path.exists(epath):
         os.remove(epath)
+    npath = os.path.join(a.sheets, f"{a.unit}_{layer}_normal.png")
+    has_normal = os.path.exists(npath)
+    if has_normal:
+        # the game takes the opacity from color.png; unused cells are flat ground
+        grid = to_grid(Image.open(npath).convert("RGBA"), frame, dirs, cols)
+        flat = Image.new("RGBA", grid.size, (128, 128, 255, 255))
+        Image.alpha_composite(flat, grid).convert("RGB").save(os.path.join(dst, "normal.png"), optimize=True)
+    elif os.path.exists(os.path.join(dst, "normal.png")):
+        os.remove(os.path.join(dst, "normal.png"))
     with open(os.path.join(dst, "sprite.ini"), "w", newline="\n") as f:
         f.write("[Sprite]\n"
                 f"Directions={dirs}\n"
@@ -114,5 +124,6 @@ for spec in a.layer:
                 # no empty values: INIFile logs "Mask=" as a syntax error
                 + ("Mask=mask.png\n" if has_mask else "")
                 + ("Accent=accent.png\n" if has_accent else "")
-                + ("Emissive=emissive.png\n" if has_glow else ""))
-    print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}, emissive={has_glow}")
+                + ("Emissive=emissive.png\n" if has_glow else "")
+                + ("Normal=normal.png\n" if has_normal else ""))
+    print(f"{objpic}: {dirs} directions, {a.frames} frames, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}, emissive={has_glow}, normal={has_normal}")

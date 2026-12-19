@@ -19,6 +19,7 @@
 #define HDSPRITE_H
 
 #include <misc/SDL2pp.h>
+#include <LightPass.h>
 
 #include <SDL3/SDL.h>
 
@@ -39,6 +40,9 @@
       mask.png    - optional greyscale atlas, white = painted in the house color
       emissive.png - optional RGBA atlas of glowing parts (lights, engines, screens), added on top
                     with additive blending, so it also shines on dark parts (sprite.ini Emissive=)
+
+      normal.png   - optional RGB atlas: direction of the surface on the map, R = east, G = north, B = up,
+                    value / 127.5 - 1; used by the light pass (sprite.ini Normal=)
 
     House color is applied at draw time without shaders: the color atlas is drawn first,
     then a "paint" atlas (RGB = luminance * PaintGain, A = mask * alpha) is drawn on top
@@ -74,6 +78,7 @@ struct HDSpriteInfo {
     std::string mask;               ///< mask file name, empty = no house color
     std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
     std::string emissive;           ///< glow atlas file name (RGB = light color, A = strength), empty = none
+    std::string normal;             ///< normal atlas file name, empty = none
 };
 
 namespace HDSpriteUtil {
@@ -127,8 +132,10 @@ public:
         \param maxFrame   largest frame size kept on the GPU (frames are halved until they fit)
         \param accent     accent mask atlas (may be empty): drawn like the mask, in the house's accent color
         \param emissive   glow atlas (may be empty): drawn additively on top
+        \param normal     normal atlas (may be empty), see recordSurfaces()
     */
-    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128, const HDImage& accent = HDImage{}, const HDImage& emissive = HDImage{});
+    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128, const HDImage& accent = HDImage{}, const HDImage& emissive = HDImage{},
+             const HDImage& normal = HDImage{});
 
     /// uploads the textures (done automatically on the first draw); must run on the render thread
     void createTextures(SDL_Renderer* renderer) const;
@@ -148,6 +155,9 @@ public:
     void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0,
               float alpha = 1.0f, float emissiveStrength = 1.0f) const;
 
+    /// from now on every draw() is also added to this list, in pixels of the render target; nullptr = stop
+    static void recordSurfaces(std::vector<LitSurface>* pSurfaces) { pRecordedSurfaces = pSurfaces; }
+
     const HDSpriteInfo& getInfo() const { return info; }
     bool hasMask() const { return hasPaint; }
     bool hasEmissive() const { return hasGlow; }
@@ -157,17 +167,21 @@ private:
     bool hasPaint = false;
     bool hasAccent = false;
     bool hasGlow = false;
+    bool hasNormals = false;
+    static std::vector<LitSurface>* pRecordedSurfaces;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
     mutable std::array<HDImage, NUM_LODS> colorImg;   ///< freed once the textures exist
     mutable std::array<HDImage, NUM_LODS> paintImg;
     mutable std::array<HDImage, NUM_LODS> accentImg;
     mutable std::array<HDImage, NUM_LODS> emissiveImg;
+    mutable std::array<HDImage, NUM_LODS> normalImg;
     mutable bool texturesCreated = false;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> accentTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> emissiveTex;
+    mutable std::array<sdl2::texture_ptr, NUM_LODS> normalTex;
 };
 
 /// Loads HD packs on demand from data/hd/units/<ObjPicName>/ through the FileManager

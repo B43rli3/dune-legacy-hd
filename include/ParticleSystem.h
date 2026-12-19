@@ -89,6 +89,9 @@ public:
     /// visual test: muzzle flashes stay for a second
     void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
 
+    /// call it before the world is drawn: remembers the HD sprites for the light until draw()
+    void beginFrame();
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 
@@ -139,6 +142,7 @@ private:
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
+    std::vector<LitSurface> surfaces;       ///< HD sprites of this frame
     std::vector<Animation>  animations;     ///< oldest first
     bool                    animationsLoaded = false;
     std::vector<Particle>   flashes;        ///< muzzle flashes of the current frame

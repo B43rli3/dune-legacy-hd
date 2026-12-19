@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace {
     constexpr int SIZE = 128;
@@ -108,6 +109,85 @@ namespace {
         return ok;
     }
 
+    /// one picture of the size of the scene in a single color
+    SDL_Texture* createPicture(SDL_Renderer* renderer, Uint8 r, Uint8 g, Uint8 b) {
+        std::vector<Uint8> pixels(static_cast<size_t>(SIZE) * SIZE * 4, 255);
+        for(size_t i = 0; i < pixels.size(); i += 4) {
+            pixels[i] = r;
+            pixels[i + 1] = g;
+            pixels[i + 2] = b;
+        }
+        SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
+        SDL_UpdateTexture(texture, nullptr, pixels.data(), SIZE * 4);
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        return texture;
+    }
+
+    /// level High: a light shines on surfaces that face the four directions, next to flat ground
+    bool testRelief(SDL_Renderer* renderer, const char* driver) {
+        struct Case { const char* name; float normal[3]; bool covered; };
+        constexpr Case cases[] = {
+            { "flat", { 0.0f, 0.0f, 1.0f }, false }, { "east", { 1.0f, 0.0f, 0.0f }, false }, { "west", { -1.0f, 0.0f, 0.0f }, false },
+            { "north", { 0.0f, 1.0f, 0.0f }, false }, { "south", { 0.0f, -1.0f, 0.0f }, false }, { "covered", { 1.0f, 0.0f, 0.0f }, true }
+        };
+        bool ok = true;
+        SDL_Texture* pCover = createPicture(renderer, 10, 20, 30);
+        SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
+        LightPass lightPass;
+        for(const Case& c : cases) {
+            const auto encode = [](float v) { return static_cast<Uint8>(std::lround((v + 1.0f) * 127.5f)); };
+            SDL_Texture* pNormals = createPicture(renderer, encode(c.normal[0]), encode(c.normal[1]), encode(c.normal[2]));
+            SDL_SetRenderTarget(renderer, pScene);
+            SDL_SetRenderDrawColor(renderer, SCENE[0], SCENE[1], SCENE[2], SCENE_ALPHA);
+            SDL_RenderClear(renderer);
+            lightPass.prepare(renderer, SIZE, SIZE, LightQuality::High);
+            lightPass.addLight(LIGHT_X, LIGHT_Y, LIGHT_RADIUS, LIGHT[0], LIGHT[1], LIGHT[2]);
+            const SDL_FRect all = { 0.0f, 0.0f, SIZE, SIZE };
+            std::vector<LitSurface> surfaces = { { pNormals, true, all, all, 1.0f } };
+            if(c.covered) {
+                surfaces.push_back({ pCover, false, all, all, 1.0f });
+            }
+            const bool ready = lightPass.wantsSurfaces();
+            lightPass.addSurfaces(surfaces);
+            SDL_Surface* pPixels = lightPass.render(pScene, SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f }) ? SDL_RenderReadPixels(renderer, nullptr) : nullptr;
+            SDL_DestroyTexture(pNormals);
+            if(!ready || (pPixels == nullptr)) {
+                SDL_Log("%s: relief is not available: %s", driver, SDL_GetError());
+                SDL_DestroySurface(pPixels);
+                ok = false;
+                break;
+            }
+            int maxError = 0;
+            for(int y = 0; y < SIZE; y++) {
+                for(int x = 0; x < SIZE; x++) {
+                    // same formulas as LightPass::createRelief() and shaders/scene_light_relief.frag.hlsl
+                    const float dx = (LIGHT_X - x - 0.5f) / LIGHT_RADIUS;
+                    const float dy = (y + 0.5f - LIGHT_Y) / LIGHT_RADIUS;
+                    if(dx*dx + dy*dy < 0.04f) {
+                        continue;   // below the light its direction changes faster than the maps can show
+                    }
+                    const float length = std::sqrt(dx*dx + dy*dy + 0.35f*0.35f);
+                    const float* n = c.covered ? cases[0].normal : c.normal;
+                    const float facing = std::max(0.0f, 1.0f + 2.5f * ((n[0]*dx + n[1]*dy + (n[2] - 1.0f)*0.35f) / length));
+                    Uint8 color[4] = {};
+                    SDL_ReadSurfacePixel(pPixels, x, y, &color[0], &color[1], &color[2], &color[3]);
+                    for(int i = 0; i < 3; i++) {
+                        const float want = 255.0f * expected(LightQuality::High, SCENE[i] / 255.0f, lightAt(x, y) * LIGHT[i] * facing, 1.0f);
+                        maxError = std::max(maxError, std::abs(static_cast<int>(color[i]) - static_cast<int>(std::lround(want))));
+                    }
+                }
+            }
+            SDL_DestroySurface(pPixels);
+            const bool caseOk = (maxError <= 10);
+            SDL_Log("%s: relief, surface facing %s %s, largest error %d", driver, c.name, caseOk ? "ok" : "FAILED", maxError);
+            ok = caseOk && ok;
+        }
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(pScene);
+        SDL_DestroyTexture(pCover);
+        return ok;
+    }
+
     void bench(SDL_Renderer* renderer, const char* driver) {
         constexpr int W = 3840;
         constexpr int H = 2160;
@@ -121,6 +201,12 @@ namespace {
                     static_cast<double>(SDL_GetTicksNS() - start) / 1e6);
         }
         const SDL_Rect onePixel = { 0, 0, 1, 1 };
+        // a screen full of buildings and units
+        SDL_Texture* pNormals = createPicture(renderer, 200, 100, 220);
+        std::vector<LitSurface> surfaces;
+        for(int i = 0; i < 60; i++) {
+            surfaces.push_back({ pNormals, (i % 2) == 0, { 0.0f, 0.0f, SIZE, SIZE }, { 380.0f * (i % 10), 350.0f * (i / 10), 384.0f, 384.0f }, 1.0f });
+        }
         for(const int scenario : { 0, 1, 2 }) {
             const bool night = (scenario == 2);
             const int numLights = (scenario == 1) ? 20 : 3;     // a big battle or a normal moment
@@ -139,6 +225,7 @@ namespace {
                     for(int light = 0; light < numLights; light++) {
                         lightPass.addLight(200.0f + 180.0f * light, 300.0f + 400.0f * (light % 5), 300.0f, 0.5f, 0.3f, 0.2f);
                     }
+                    lightPass.addSurfaces(surfaces);
                     lightPass.render(pScene, ambient);
                     SDL_FlushRenderer(renderer);
                 }
@@ -149,6 +236,7 @@ namespace {
                 SDL_DestroyTexture(pScene);
             }
         }
+        SDL_DestroyTexture(pNormals);
     }
 
     bool testDriver(const char* driver, bool withBench) {
@@ -166,6 +254,7 @@ namespace {
             SDL_Log("%s: SDL uses '%s' instead", driver, used);
         }
         ok = testLightPass(renderer, driver) && ok;
+        ok = testRelief(renderer, driver) && ok;
         if(withBench && ok) {
             bench(renderer, driver);
         }

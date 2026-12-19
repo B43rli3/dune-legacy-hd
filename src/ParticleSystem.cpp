@@ -597,12 +597,19 @@ void ParticleSystem::addToPicture(const Particle& p, float age, float originX, f
                        0.5f * diameter * LIGHT_RADIUS * pixels, p.r * brightness, p.g * brightness, p.b * brightness);
 }
 
+void ParticleSystem::beginFrame() {
+    surfaces.clear();
+    HDSprite::recordSurfaces((isEnabled() && lightPass.wantsSurfaces()) ? &surfaces : nullptr);
+}
+
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
+        HDSprite::recordSurfaces(nullptr);
         flashes.clear();
         return;
     }
     drawAnimations(cycle);
+    HDSprite::recordSurfaces(nullptr);
     if(textureFailed) {
         flashes.clear();
         return;
@@ -648,6 +655,7 @@ void ParticleSystem::draw(Uint32 cycle) {
         render(smokeQuads, SDL_BLENDMODE_BLEND);
         if(lit) {
             // may replace screenTexture by another texture of the same size
+            lightPass.addSurfaces(surfaces);
             lightPass.render(screenTexture, SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f });
         }
         render(glowQuads, SDL_BLENDMODE_ADD);

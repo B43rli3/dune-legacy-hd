@@ -1399,6 +1399,8 @@ void Game::drawScreen()
     const auto x2 = BottomRightTile.x + 1;
     const auto y2 = BottomRightTile.y + 1;
 
+    particleSystem.beginFrame();
+
     /* draw ground */
     currentGameMap->for_each(x1, y1, x2, y2,
         [](Tile& t) {

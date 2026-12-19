@@ -18,6 +18,7 @@
 #include <LightPass.h>
 
 #include <shaders/scene_light.frag.h>
+#include <shaders/scene_light_relief.frag.h>
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +43,18 @@ namespace {
                                           SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
     }
 
+    /// target = target + texture in all four channels
+    SDL_BlendMode sumMode() {
+        return SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+                                          SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    }
+
+    /// target = target * (1 - opacity) in all four channels
+    SDL_BlendMode eraseMode() {
+        return SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+                                          SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    }
+
     bool isNeutral(const SDL_FColor& ambient) {
         return (ambient.r == 1.0f) && (ambient.g == 1.0f) && (ambient.b == 1.0f);
     }
@@ -61,6 +74,7 @@ LightQuality LightPass::qualityFromName(const std::string& name) {
 
 bool LightPass::prepare(SDL_Renderer* newRenderer, int sceneWidth, int sceneHeight, LightQuality wanted) {
     vertices.clear();
+    surfaces.clear();
     if((renderer == newRenderer) && (width == sceneWidth) && (height == sceneHeight) && (wantedQuality == wanted)) {
         return isActive();
     }
@@ -98,8 +112,13 @@ bool LightPass::create(LightQuality newQuality) {
 
     if(newQuality > LightQuality::Low) {
         const int divisor = (newQuality == LightQuality::High) ? 2 : 4;
-        lightMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                     std::max(1, width / divisor), std::max(1, height / divisor));
+        const int mapWidth = std::max(1, width / divisor);
+        const int mapHeight = std::max(1, height / divisor);
+        lightMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, mapWidth, mapHeight);
+        if((newQuality == LightQuality::High) && (lightMap != nullptr) && createRelief(mapWidth, mapHeight)) {
+            quality = newQuality;
+            return true;
+        }
         if((lightMap != nullptr) && effect.create(renderer, SHADER_CODE(scene_light_frag), { lightMap }, 1)) {
             quality = newQuality;
             return true;
@@ -118,7 +137,7 @@ bool LightPass::create(LightQuality newQuality) {
 
 void LightPass::releaseTextures() {
     effect.destroy();
-    for(SDL_Texture** ppTexture : { &shape, &lightMap, &spareScene }) {
+    for(SDL_Texture** ppTexture : { &shape, &lightMap, &directionShape, &directionMap, &normalMap, &spareScene }) {
         if(*ppTexture != nullptr) {
             SDL_DestroyTexture(*ppTexture);
             *ppTexture = nullptr;
@@ -129,11 +148,59 @@ void LightPass::releaseTextures() {
 void LightPass::destroy() {
     releaseTextures();
     vertices.clear();
+    surfaces.clear();
     quality = LightQuality::Off;
     wantedQuality = LightQuality::Off;
     renderer = nullptr;
     width = 0;
     height = 0;
+}
+
+bool LightPass::createRelief(int mapWidth, int mapHeight) {
+    constexpr int SIZE = 64;
+    constexpr float HEIGHT = 0.35f;     // of the light above the ground, 1 = its radius
+    std::vector<Uint8> pixels(static_cast<size_t>(SIZE) * SIZE * 4, 0);
+    for(int y = 0; y < SIZE; y++) {
+        for(int x = 0; x < SIZE; x++) {
+            const float nx = (x + 0.5f) / (SIZE/2) - 1.0f;
+            const float ny = (y + 0.5f) / (SIZE/2) - 1.0f;
+            const float falloff = std::max(0.0f, 1.0f - std::sqrt(nx*nx + ny*ny) * 1.04f);
+            const float brightness = std::min(1.0f, falloff * falloff);
+            // direction from this point to the light; the y axis of the picture points south
+            const float length = std::sqrt(nx*nx + ny*ny + HEIGHT*HEIGHT);
+            const float east = -nx / length;
+            const float north = ny / length;
+            const float parts[4] = { 1.0f + east, 1.0f - east, 1.0f + north, 1.0f - north };
+            for(int i = 0; i < 4; i++) {
+                pixels[(static_cast<size_t>(y) * SIZE + x) * 4 + i] = static_cast<Uint8>(std::lround(255.0f * brightness * parts[i] * 0.5f));
+            }
+        }
+    }
+    directionShape = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
+    // 16 bits per channel: 8 are too coarse to calculate a direction, and many strong lights may overlap
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA64_FLOAT);
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_TARGET);
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, mapWidth);
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, mapHeight);
+    SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB);   // no conversion of the numbers
+    directionMap = SDL_CreateTextureWithProperties(renderer, properties);
+    SDL_DestroyProperties(properties);
+    normalMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    if((directionShape != nullptr) && (directionMap != nullptr) && (normalMap != nullptr)
+       && SDL_UpdateTexture(directionShape, nullptr, pixels.data(), SIZE * 4)
+       && effect.create(renderer, SHADER_CODE(scene_light_relief_frag), { lightMap, directionMap, normalMap }, 1)) {
+        SDL_SetTextureScaleMode(directionShape, SDL_SCALEMODE_LINEAR);
+        return true;
+    }
+    SDL_Log("Light: walls are lit from all sides: %s", SDL_GetError());
+    for(SDL_Texture** ppTexture : { &directionShape, &directionMap, &normalMap }) {
+        if(*ppTexture != nullptr) {
+            SDL_DestroyTexture(*ppTexture);
+            *ppTexture = nullptr;
+        }
+    }
+    return false;
 }
 
 bool LightPass::createShape() {
@@ -167,16 +234,57 @@ void LightPass::addLight(float x, float y, float radius, float r, float g, float
     vertices.push_back({ { x - radius, y + radius }, color, { 0.0f, 1.0f } });
 }
 
-bool LightPass::drawQuads(SDL_BlendMode blendMode) {
-    const size_t numIndices = vertices.size() / 4 * 6;
+void LightPass::addSurfaces(const std::vector<LitSurface>& newSurfaces) {
+    if(wantsSurfaces()) {
+        surfaces.insert(surfaces.end(), newSurfaces.begin(), newSurfaces.end());
+    }
+}
+
+void LightPass::renderDirections() {
+    std::vector<SDL_Vertex> quads = vertices;
+    for(SDL_Vertex& vertex : quads) {
+        const float brightness = std::max({ vertex.color.r, vertex.color.g, vertex.color.b });
+        vertex.color = { brightness, brightness, brightness, brightness };
+    }
+    SDL_SetRenderTarget(renderer, directionMap);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderScale(renderer, static_cast<float>(directionMap->w) / width, static_cast<float>(directionMap->h) / height);
+    drawQuads(directionShape, quads, sumMode());
+}
+
+void LightPass::renderNormals() {
+    SDL_SetRenderTarget(renderer, normalMap);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+    if(std::none_of(surfaces.begin(), surfaces.end(), [](const LitSurface& s) { return s.hasNormals; })) {
+        return;
+    }
+    for(const LitSurface& surface : surfaces) {
+        SDL_BlendMode oldMode = SDL_BLENDMODE_BLEND;
+        float oldAlpha = 1.0f;
+        SDL_GetTextureBlendMode(surface.texture, &oldMode);
+        SDL_GetTextureAlphaModFloat(surface.texture, &oldAlpha);
+        SDL_SetTextureBlendMode(surface.texture, surface.hasNormals ? SDL_BLENDMODE_BLEND : eraseMode());
+        SDL_SetTextureAlphaModFloat(surface.texture, surface.alpha);
+        SDL_RenderTexture(renderer, surface.texture, &surface.source, &surface.dest);
+        SDL_SetTextureAlphaModFloat(surface.texture, oldAlpha);
+        SDL_SetTextureBlendMode(surface.texture, oldMode);
+    }
+}
+
+bool LightPass::drawQuads(SDL_Texture* texture, const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode) {
+    const size_t numIndices = quads.size() / 4 * 6;
     while(indices.size() < numIndices) {
         const int first = static_cast<int>(indices.size() / 6 * 4);
         for(const int offset : { 0, 1, 2, 0, 2, 3 }) {
             indices.push_back(first + offset);
         }
     }
-    return SDL_SetTextureBlendMode(shape, blendMode)
-           && SDL_RenderGeometry(renderer, shape, vertices.data(), static_cast<int>(vertices.size()), indices.data(), static_cast<int>(numIndices));
+    return SDL_SetTextureBlendMode(texture, blendMode)
+           && SDL_RenderGeometry(renderer, texture, quads.data(), static_cast<int>(quads.size()), indices.data(), static_cast<int>(numIndices));
 }
 
 bool LightPass::render(SDL_Texture*& scene, const SDL_FColor& ambient) {
@@ -218,7 +326,7 @@ bool LightPass::renderDirect(SDL_Texture* scene, const SDL_FColor& ambient) {
             vertex.color.g *= LIGHT_STRENGTH;
             vertex.color.b *= LIGHT_STRENGTH;
         }
-        changed = drawQuads(brightenMode()) || changed;
+        changed = drawQuads(shape, vertices, brightenMode()) || changed;
         vertices.clear();
     }
     return changed;
@@ -240,8 +348,12 @@ bool LightPass::renderWithShader(SDL_Texture*& scene, const SDL_FColor& ambient)
     SDL_RenderClear(renderer);
     if(!vertices.empty()) {
         SDL_SetRenderScale(renderer, static_cast<float>(lightMap->w) / width, static_cast<float>(lightMap->h) / height);
-        drawQuads(SDL_BLENDMODE_ADD);
+        drawQuads(shape, vertices, SDL_BLENDMODE_ADD);
         SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+        if(normalMap != nullptr) {
+            renderDirections();
+            renderNormals();
+        }
     }
 
     const SceneLightUniforms uniforms = { { ambient.r, ambient.g, ambient.b }, static_cast<float>(LIGHT_STRENGTH) };

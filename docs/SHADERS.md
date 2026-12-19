@@ -17,10 +17,16 @@ The compiled shaders are committed as headers in `src/shaders/`. Building the ga
 
 | Level | What happens | Cost |
 | --- | --- | --- |
-| 3 High | shader, light map with 1/2 of the resolution | every pixel of the screen once |
+| 3 High | shader, light map with 1/2 of the resolution, light has a direction (relief) | every pixel of the screen once, every HD sprite once more |
 | 2 Medium | shader, light map with 1/4 of the resolution | nearly the same, less video memory |
 | 1 Low | lights are multiplied straight onto the scene, no shader, works with every renderer except software | only the lit pixels; bright places can clip |
 | 0 Off | caller draws its lights in the classic way | |
+
+Relief (level High, `scene_light_relief.frag.hlsl`): between `ParticleSystem::beginFrame()` and `draw()` every
+`HDSprite::draw()` is recorded. The light pass draws the `normal.png` of these sprites into a map of the whole scene;
+sprites without normals erase what they cover, so they and the ground count as flat. A second small map stores from
+which direction the light comes. Flat surfaces look exactly the same as with Medium, walls that face an explosion become
+brighter and the others stay dark. Frames without lights skip all of this.
 
 In the game `ParticleSystem::draw()` hands the light of explosions, rockets and muzzle flashes to the light pass, after
 the smoke and before sparks and fire, aircraft, fog and user interface. `LightPass::render()` may exchange the global
