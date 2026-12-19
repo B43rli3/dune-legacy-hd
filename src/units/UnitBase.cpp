@@ -244,6 +244,7 @@ bool UnitBase::attack() {
                 }
                 
                 bulletList.push_back( new Bullet( objectID, &centerPoint, &targetCenterPoint, currentBulletType, currentWeaponDamage, bAirBullet, pObject) );
+                showHDShot(bulletList.back(), centerPoint, targetCenterPoint, -1);
                 if(pObject != nullptr) {
                     currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
                 }
@@ -273,6 +274,7 @@ bool UnitBase::attack() {
                 }
                 
                 bulletList.push_back( new Bullet( objectID, &centerPoint, &targetCenterPoint, currentBulletType, currentWeaponDamage, bAirBullet, pObject) );
+                showHDShot(bulletList.back(), centerPoint, targetCenterPoint, 1);
                 if(pObject != nullptr) {
                     currentGameMap->viewMap(pObject->getOwner()->getHouseID(), location, 2);
                 }
@@ -306,16 +308,13 @@ bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, i
     return true;
 }
 
-bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8) {
-    return blitHDHullAndTurret(screenX, screenY, pGFXManager->getHDSprite(turretObjPicID), turretAngle8);
-}
-
-bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, const HDSprite* pTurret, float turretAngle8) {
+bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     // only all-HD: Sonic Tank, Launcher and Deviator share the battle tank hull, and a classic
     // pixel-art turret on an HD hull looks wrong, so both packs must exist.
     // Hull and turret are both centered on the unit's pivot: the turret offset is baked into
     // the HD sheets, the classic offset tables are not applied here.
     const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pTurret = getHDTurretSprite();
     if((pHull == nullptr) || (pTurret == nullptr)) {
         return false;
     }
@@ -323,7 +322,8 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, const HDSprite* pTu
     const int tilePixels = world2zoomedWorld(TILESIZE);
     const int house = getOwner()->getHouseID();
     pHull->draw(renderer, angle.toFloat(), screenX, screenY, tilePixels, house);
-    pTurret->draw(renderer, turretAngle8, screenX, screenY, tilePixels, house);
+    pTurret->draw(renderer, getHDWeaponAngle(), screenX, screenY, tilePixels, house);
+    drawHDMuzzleFlash();
 
     if(isBadlyDamaged()) {
         drawSmoke(screenX, screenY);
@@ -331,11 +331,64 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, const HDSprite* pTu
     return true;
 }
 
+const HDSprite* UnitBase::getHDWeaponSprite() const {
+    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pTurret = getHDTurretSprite();
+    return ((pHull != nullptr) && (pTurret != nullptr)) ? pTurret : pHull;
+}
+
+float UnitBase::getHDWeaponAngle() const {
+    const float simulationAngle = getHDTurretAngle();
+    if(!hdShotFired || (getHDTurretSprite() == nullptr)
+       || (currentGame->getGameCycleCount() - hdShotCycle > static_cast<Uint32>(getWeaponReloadTime() + MILLI2CYCLES(1000)))) {
+        return simulationAngle;
+    }
+    // the simulation fires as soon as the nearest of its 8 directions fits; further away the turret has turned to something else
+    const float difference = std::abs(std::remainder(hdShotAngle - simulationAngle, static_cast<float>(NUM_ANGLES)));
+    return (difference <= 1.0f) ? hdShotAngle : simulationAngle;
+}
+
+void UnitBase::showHDShot(Bullet* pBullet, const Coord& from, const Coord& to, int barrel) {
+    const HDSprite* pWeapon = getHDWeaponSprite();
+    if((pWeapon == nullptr) || (pWeapon->getInfo().muzzleForward <= 0.0f) || (from == to)) {
+        return;
+    }
+
+    hdShotFired = true;
+    hdShotCycle = currentGame->getGameCycleCount();
+    hdShotAngle = destinationAngleRad(from, to).toFloat() * static_cast<float>(NUM_ANGLES) / 6.2831853f;
+    hdShotBarrel = barrel;
+    hdShotBulletID = pBullet->getBulletID();
+
+    const SDL_FPoint muzzle = HDSpriteUtil::muzzleOffset(pWeapon->getInfo(), getHDWeaponAngle(), hdShotBarrel);
+    pBullet->setMuzzleOffset(muzzle.x * TILESIZE, muzzle.y * TILESIZE);
+    currentGame->getParticleSystem().addMuzzleSmoke(hdShotBulletID, realX.toFloat() + muzzle.x * TILESIZE, realY.toFloat() + muzzle.y * TILESIZE,
+                                                    hdShotCycle);
+}
+
+void UnitBase::drawHDMuzzleFlash() const {
+    if(!hdShotFired) {
+        return;
+    }
+    const HDSprite* pWeapon = getHDWeaponSprite();
+    if(pWeapon == nullptr) {
+        return;
+    }
+    // attached to the drawn barrel, so it stays there while the unit moves or turns
+    const float drawnAngle8 = getHDWeaponAngle();
+    const SDL_FPoint muzzle = HDSpriteUtil::muzzleOffset(pWeapon->getInfo(), drawnAngle8, hdShotBarrel);
+    const int directions = pWeapon->getInfo().directions;
+    const float direction = static_cast<float>(HDSpriteUtil::directionForAngle(drawnAngle8, directions)) * 6.2831853f / static_cast<float>(directions);
+    currentGame->getParticleSystem().showMuzzleFlash(hdShotBulletID, realX.toFloat() + muzzle.x * TILESIZE, realY.toFloat() + muzzle.y * TILESIZE,
+                                                     direction, hdShotCycle, currentGame->getGameCycleCount());
+}
+
 void UnitBase::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
     if(blitHDGraphic(graphicID, angle.toFloat(), x, y, drawnFrame)) {
+        drawHDMuzzleFlash();
         if(isBadlyDamaged()) {
             drawSmoke(x, y);
         }

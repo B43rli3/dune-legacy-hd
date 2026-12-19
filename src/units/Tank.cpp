@@ -61,7 +61,7 @@ void Tank::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
-    if(blitHDTank(x, y, false)) {
+    if(blitHDHullAndTurret(x, y)) {
         return;
     }
 

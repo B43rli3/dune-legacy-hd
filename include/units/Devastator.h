@@ -46,6 +46,9 @@ public:
 
     void playAttackSound() override;
 
+protected:
+    const class HDSprite* getHDTurretSprite() const override;
+
 private:
     // devastator state
     Sint32      devastateTimer;       ///< When will this devastator devastate

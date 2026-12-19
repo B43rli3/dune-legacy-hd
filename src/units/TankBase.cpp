@@ -229,6 +229,6 @@ void TankBase::turnTurretRight() {
     }
 }
 
-bool TankBase::blitHDTank(int screenX, int screenY, bool turretFollowsHull) {
-    return blitHDHullAndTurret(screenX, screenY, gunGraphicID, turretFollowsHull ? angle.toFloat() : turretAngle.toFloat());
+const HDSprite* TankBase::getHDTurretSprite() const {
+    return pGFXManager->getHDSprite(gunGraphicID);
 }
