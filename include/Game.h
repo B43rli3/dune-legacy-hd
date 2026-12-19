@@ -840,6 +840,7 @@ public:
     Uint32      testScreenshotCycle = 0;
     /// --test-select: select all own units once the game runs (to check selection boxes)
     bool        testSelectAll = false;
+    int         testSelectOne = -1;     ///< test mode: select only the Nth own object (units, then structures)
     /// --test-reveal: show the whole map (debug view, no shroud)
     bool        testReveal = false;
     /// 1 = --test-effects: show all explosions and a few rockets again and again; 2 = --test-muzzle: own units fire in 16 directions

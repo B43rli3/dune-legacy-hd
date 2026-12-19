@@ -23,6 +23,7 @@
 #include <misc/draw_util.h>
 #include <misc/string_util.h>
 #include <misc/SDL2pp.h>
+#include <HDUI.h>
 
 #include <string>
 #include <list>
@@ -99,6 +100,14 @@ public:
     }
 
     /**
+        Opt-in for the HD look (F8): the label is then drawn with the HD font (Exo 2) in the text color of the style.
+        Size and layout stay as in the classic look.
+    */
+    void setHDText(bool bHDText) {
+        hdText = bHDText;
+    }
+
+    /**
         Get the text of this label.
         \return the text of this button
     */
@@ -167,6 +176,13 @@ public:
             return;
         }
 
+        if(hdText) {
+            if(HDUI* pUI = HDUI::get()) {
+                drawHD(*pUI, position);
+                return;
+            }
+        }
+
         updateTextures();
 
         if(pTexture == nullptr) {
@@ -225,6 +241,34 @@ protected:
     }
 
 private:
+    void drawHD(HDUI& ui, Point position) {
+        const float sizePx = static_cast<float>(fontSize) * 1.05f;
+        const float lineHeight = sizePx * 1.25f;
+        std::vector<std::string> lines = greedyWordWrap(text, getSize().x, [&ui, sizePx](const std::string& tmp) {
+            return static_cast<int>(std::ceil(ui.getTextWidth(tmp, HDUI::Body, sizePx)));
+        });
+
+        const float totalHeight = lineHeight * lines.size();
+        float y = static_cast<float>(position.y);
+        if(alignment & Alignment_VCenter) {
+            y += (getSize().y - totalHeight) / 2.0f;
+        } else if(alignment & Alignment_Bottom) {
+            y += getSize().y - totalHeight;
+        }
+        const HDUI::Align align = (alignment & Alignment_HCenter) ? HDUI::Align::Center
+                                  : (alignment & Alignment_Right) ? HDUI::Align::Right : HDUI::Align::Left;
+        const SDL_Color color = ui.getColor("text");
+        for(const std::string& line : lines) {
+            // the classic labels pad with a leading space; the HD font does not need it
+            const size_t first = line.find_first_not_of(' ');
+            const std::string trimmed = (first == std::string::npos) ? std::string() : line.substr(first);
+            const SDL_FRect rect = { static_cast<float>(position.x) + 2.0f, y, static_cast<float>(getSize().x) - 4.0f, lineHeight };
+            ui.drawText(trimmed, HDUI::Body, sizePx, color, rect, align);
+            y += lineHeight;
+        }
+    }
+
+    bool hdText = false;                ///< use the HD font in the HD look
     int fontSize = 14;                  ///< the size of the font to use
     Uint32 textcolor = COLOR_DEFAULT;           ///< the text color
     Uint32 textshadowcolor = COLOR_DEFAULT;     ///< the color of the shadow of the text

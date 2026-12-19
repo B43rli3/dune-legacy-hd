@@ -47,9 +47,11 @@ protected:
 
         friendlyUnitsLabel.setTextFontSize(12);
         friendlyUnitsLabel.setTextColor(color);
+        friendlyUnitsLabel.setHDText(true);
         textVBox.addWidget(&friendlyUnitsLabel, 0.005);
         enemyUnitsLabel.setTextFontSize(12);
         enemyUnitsLabel.setTextColor(color);
+        enemyUnitsLabel.setHDText(true);
         textVBox.addWidget(&enemyUnitsLabel, 0.005);
         textVBox.addWidget(Spacer::create(), 0.99);
     }

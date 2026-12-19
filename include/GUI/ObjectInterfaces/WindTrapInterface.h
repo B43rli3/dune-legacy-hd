@@ -47,9 +47,11 @@ protected:
 
         requiredEnergyLabel.setTextFontSize(12);
         requiredEnergyLabel.setTextColor(color);
+        requiredEnergyLabel.setHDText(true);
         textVBox.addWidget(&requiredEnergyLabel, 0.005);
         producedEnergyLabel.setTextFontSize(12);
         producedEnergyLabel.setTextColor(color);
+        producedEnergyLabel.setHDText(true);
         textVBox.addWidget(&producedEnergyLabel, 0.005);
         textVBox.addWidget(Spacer::create(),0.99);
     }
