@@ -358,13 +358,13 @@ bool ParticleSystem::createTexture() {
     }
 
     texture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, CELL_SIZE) };
-    if((texture == nullptr) || (SDL_UpdateTexture(texture.get(), nullptr, pixels.data(), width * 4) != 0)) {
+    if((texture == nullptr) || !SDL_UpdateTexture(texture.get(), nullptr, pixels.data(), width * 4)) {
         SDL_Log("Warning: HD effects are off, the particle texture cannot be created: %s", SDL_GetError());
         texture.reset();
         textureFailed = true;
         return false;
     }
-    SDL_SetTextureScaleMode(texture.get(), SDL_ScaleModeLinear);
+    SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_LINEAR);
     return true;
 }
 
@@ -419,7 +419,7 @@ void ParticleSystem::appendQuad(std::vector<SDL_Vertex>& target, const Particle&
         const float dy = cornerY[i] * halfSize;
         SDL_Vertex vertex;
         vertex.position = { centerX + dx*c - dy*s, centerY + dx*s + dy*c };
-        vertex.color = color;
+        vertex.color = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f };
         vertex.tex_coord = { (cornerX[i] < 0.0f) ? u0 : u1, (cornerY[i] < 0.0f) ? 0.0f : 1.0f };
         target.push_back(vertex);
     }
