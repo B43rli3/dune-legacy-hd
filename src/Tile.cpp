@@ -349,6 +349,13 @@ bool Tile::isHiddenForLocalTeam() const {
     return (!debug && !isExploredByTeam(teamID)) || isFoggedByTeam(teamID);
 }
 
+int Tile::getDrawnType() const {
+    if((seenType < 0) || (seenType == type) || !settings.video.hdGraphics || !isFoggedByTeam(pLocalHouse->getTeamID())) {
+        return type;
+    }
+    return seenType;
+}
+
 bool Tile::isWorldPosHiddenInHD(float worldX, float worldY) {
     if(!settings.video.hdGraphics || debug) {
         return false;

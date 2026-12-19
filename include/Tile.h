@@ -395,6 +395,15 @@ public:
         explored[houseID] = true;
     }
 
+    /// the local player's team sees this tile now: remember its terrain for drawing it later under the fog
+    void rememberTerrain() noexcept { seenType = static_cast<Sint8>(type); }
+
+    /**
+        Terrain type to draw: in the HD look a fogged tile shows the terrain as the local player saw it last
+        (harvested spice stays visible until it is seen again). Only for drawing, the simulation uses getType().
+    */
+    int getDrawnType() const;
+
     void setOwner(int newOwner) noexcept { owner = newOwner; }
     void setSandRegion(Uint32 newSandRegion) noexcept { sandRegion = newSandRegion; }
     void setDestroyedStructureTile(int newDestroyedStructureTile) noexcept { destroyedStructureTile = newDestroyedStructureTile; };
@@ -491,6 +500,7 @@ private:
     std::list<Uint32>   assignedUndergroundUnitList;              ///< all underground units on this tile
     std::list<Uint32>   assignedNonInfantryGroundObjectList;      ///< all structures/vehicles on this tile
 
+    Sint8       seenType = -1;          ///< terrain the local team saw last (-1 = not seen yet); drawing only, not saved
     Uint32      lastAccess[NUM_TEAMS];    ///< contains for every team when this tile was seen last by this house
     bool        explored[NUM_TEAMS];      ///< contains for every team if this tile is explored
 
