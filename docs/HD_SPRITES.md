@@ -77,7 +77,10 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   neighbor and its roof covers the building above it.
 - Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
   More than one frame: `--frames 2`, and `--classic-frames 0,0,0,0,0,0,1,1` writes `ClassicFrames`.
-  A `_glow.png` sheet becomes `emissive.png`.
+  A `_glow.png` sheet becomes `emissive.png`, a `_normal.png` sheet becomes `normal.png`.
+- `normal.png` (RGB, same size as `color.png`) is the direction of the surface on the map: R = east, G = north, B = up,
+  value / 127.5 - 1, flat ground = 128,128,255. Only the light of explosions and shots uses it (docs/SHADERS.md),
+  the daylight stays baked into `color.png`. It works for units too: the directions are those of the map, not of the unit.
 
 Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
 `tests/maps/hd_buildings_test.ini` shows every building with an HD pack in four house colors.

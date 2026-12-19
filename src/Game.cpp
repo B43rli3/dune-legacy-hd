@@ -74,6 +74,7 @@ std::mutex Game::performanceLogMutex;
 #include <units/UnitBase.h>
 #include <structures/BuilderBase.h>
 #include <structures/Palace.h>
+#include <structures/TurretBase.h>
 #include <units/Harvester.h>
 #include <units/InfantryBase.h>
 
@@ -1338,6 +1339,28 @@ void Game::startTestEffects()
                 direction = (direction & 8) | ((direction + 1) & 7);
             }
         }
+        // turrets fire at the units of the other houses around them, one after the other (everybody is in the same team here)
+        for(StructureBase* pStructure : structureList) {
+            TurretBase* pTurret = dynamic_cast<TurretBase*>(pStructure);
+            if((pTurret == nullptr) || (pTurret->getOwner() != pLocalHouse)) {
+                continue;
+            }
+            std::vector<UnitBase*> targets;
+            for(UnitBase* pUnit : unitList) {
+                if((pUnit->getOwner() != pLocalHouse) && (blockDistance(pTurret->getLocation(), pUnit->getLocation()) <= 5)) {
+                    targets.push_back(pUnit);
+                }
+            }
+            if(!targets.empty()) {
+                const UnitBase* pTarget = targets[(gameCycleCount / MILLI2CYCLES(4200)) % targets.size()];
+                const int wantedAngle = destinationDrawnAngle(pTurret->getLocation(), pTarget->getLocation());
+                for(int i = 0; (i < 10000) && (pTurret->getTurretAngle() != wantedAngle); i++) {
+                    pTurret->turnLeft();
+                }
+                pTurret->doAttackObject(pTarget);
+                pTurret->attack();
+            }
+        }
         return;
     }
 
@@ -1375,6 +1398,8 @@ void Game::drawScreen()
     const auto y1 = TopLeftTile.y;
     const auto x2 = BottomRightTile.x + 1;
     const auto y2 = BottomRightTile.y + 1;
+
+    particleSystem.beginFrame();
 
     /* draw ground */
     currentGameMap->for_each(x1, y1, x2, y2,

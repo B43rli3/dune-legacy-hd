@@ -19,6 +19,7 @@
 #define PARTICLESYSTEM_H
 
 #include <DataTypes.h>
+#include <LightPass.h>
 #include <misc/SDL2pp.h>
 
 #include <SDL3/SDL.h>
@@ -88,6 +89,9 @@ public:
     /// visual test: muzzle flashes stay for a second
     void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
 
+    /// call it before the world is drawn: remembers the HD sprites for the light until draw()
+    void beginFrame();
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 
@@ -133,9 +137,12 @@ private:
     void addDust(float x, float y, float scale, int count, Uint32 cycle);
 
     bool createTexture();
+    bool prepareLight();
+    void addToPicture(const Particle& particle, float age, float originX, float originY, float zoom);
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
+    std::vector<LitSurface> surfaces;       ///< HD sprites of this frame
     std::vector<Animation>  animations;     ///< oldest first
     bool                    animationsLoaded = false;
     std::vector<Particle>   flashes;        ///< muzzle flashes of the current frame
@@ -146,6 +153,7 @@ private:
 
     sdl2::texture_ptr       texture;
     bool                    textureFailed = false;
+    LightPass               lightPass;      ///< lights the world; without it lights are drawn as glowing dots
     std::vector<SDL_Vertex> smokeQuads;
     std::vector<SDL_Vertex> glowQuads;
     std::vector<int>        indices;

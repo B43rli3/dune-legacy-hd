@@ -1,0 +1,16 @@
+# Stand-alone test of the shaders, needs only SDL3:
+#   cmake -S tools/shaders -B build-shaders && cmake --build build-shaders && build-shaders/shader_test
+cmake_minimum_required(VERSION 3.15)
+project(DuneLegacyShaderTest LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+find_package(SDL3 3.4 CONFIG REQUIRED)
+add_executable(shader_test shader_test.cpp ../../src/ShaderEffect.cpp ../../src/LightPass.cpp)
+target_include_directories(shader_test PRIVATE ../../include ../../src)
+target_link_libraries(shader_test PRIVATE SDL3::SDL3)
+if(NOT MSVC)
+    target_compile_options(shader_test PRIVATE -Wall -Wextra)
+endif()

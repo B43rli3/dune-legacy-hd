@@ -26,6 +26,7 @@
 #include <Map.h>
 #include <ScreenBorder.h>
 #include <data.h>
+#include <misc/draw_util.h>
 #include <sand.h>
 
 #include <algorithm>
@@ -408,9 +409,11 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
 float ParticleSystem::muzzleScale(int bulletID) {
     switch(bulletID) {
         case Bullet_ShellSmall:     return 0.55f;
-        case Bullet_ShellMedium:    return 1.0f;
+        case Bullet_ShellMedium:
+        case Bullet_ShellTurret:    return 1.0f;
         case Bullet_ShellLarge:     return 1.3f;
         case Bullet_Rocket:
+        case Bullet_TurretRocket:
         case Bullet_DRocket:        return 0.8f;
         case Bullet_SmallRocket:    return 0.5f;
         default:                    return 0.0f;    // e.g. the sonic wave: no fire
@@ -569,12 +572,44 @@ void ParticleSystem::render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode 
     SDL_RenderGeometry(renderer, texture.get(), quads.data(), static_cast<int>(quads.size()), indices.data(), static_cast<int>(numIndices));
 }
 
+bool ParticleSystem::prepareLight() {
+    if((screenTexture == nullptr) || (SDL_GetRenderTarget(renderer) != screenTexture)) {
+        return false;
+    }
+    const bool active = lightPass.prepare(renderer, screenTexture->w, screenTexture->h, static_cast<LightQuality>(settings.video.lightQuality));
+    setRenderTarget(screenTexture);     // the first call measures the speed with a target of its own
+    return active;
+}
+
+void ParticleSystem::addToPicture(const Particle& p, float age, float originX, float originY, float zoom) {
+    if((p.kind != Kind::Light) || !lightPass.isActive()) {
+        appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, age, originX, originY, zoom);
+        return;
+    }
+
+    constexpr float LIGHT_RADIUS = 1.4f;        // real light reaches further than a glowing dot, but shows only on surfaces
+    constexpr float LIGHT_GAIN = 1.8f;
+    const float t = age / p.life;
+    const float pixels = zoom * screenTextureScale;
+    const float diameter = p.size0 + (p.size1 - p.size0) * std::sqrt(t);
+    const float brightness = LIGHT_GAIN * p.alpha * (1.0f - t) * (1.0f - t) / 255.0f;
+    lightPass.addLight((originX + p.x * zoom) * screenTextureScale, (originY + p.y * zoom) * screenTextureScale,
+                       0.5f * diameter * LIGHT_RADIUS * pixels, p.r * brightness, p.g * brightness, p.b * brightness);
+}
+
+void ParticleSystem::beginFrame() {
+    surfaces.clear();
+    HDSprite::recordSurfaces((isEnabled() && lightPass.wantsSurfaces()) ? &surfaces : nullptr);
+}
+
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
+        HDSprite::recordSurfaces(nullptr);
         flashes.clear();
         return;
     }
     drawAnimations(cycle);
+    HDSprite::recordSurfaces(nullptr);
     if(textureFailed) {
         flashes.clear();
         return;
@@ -584,6 +619,7 @@ void ParticleSystem::draw(Uint32 cycle) {
 
     smokeQuads.clear();
     glowQuads.clear();
+    const bool lit = prepareLight();
 
     const float zoom = static_cast<float>(world2zoomedWorld(TILESIZE)) / TILESIZE;
     const auto originX = static_cast<float>(screenborder->world2screenX(0));
@@ -602,7 +638,7 @@ void ParticleSystem::draw(Uint32 cycle) {
         }
         alive++;
         if(age >= 0 && !Tile::isWorldPosHiddenInHD(p.x, p.y)) {     // the fog reveals nothing
-            appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, static_cast<float>(age), originX, originY, zoom);
+            addToPicture(p, static_cast<float>(age), originX, originY, zoom);
         }
     }
 
@@ -611,12 +647,17 @@ void ParticleSystem::draw(Uint32 cycle) {
         if(Tile::isWorldPosHiddenInHD(p.x, p.y)) {
             continue;
         }
-        appendQuad(glowQuads, p, static_cast<float>(cycle - p.birth), originX, originY, zoom);
+        addToPicture(p, static_cast<float>(cycle - p.birth), originX, originY, zoom);
     }
     flashes.clear();
 
     if((alive > 0) && ((texture != nullptr) || createTexture())) {
         render(smokeQuads, SDL_BLENDMODE_BLEND);
+        if(lit) {
+            // may replace screenTexture by another texture of the same size
+            lightPass.addSurfaces(surfaces);
+            lightPass.render(screenTexture, SDL_FColor{ 1.0f, 1.0f, 1.0f, 1.0f });
+        }
         render(glowQuads, SDL_BLENDMODE_ADD);
 
         maxAlive = std::max(maxAlive, alive);
