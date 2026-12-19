@@ -20,6 +20,7 @@
 
 #include "Button.h"
 #include <misc/SDL2pp.h>
+#include <HDUI.h>
 
 /// A class for a symbol button
 class SymbolButton : public Button {
@@ -29,6 +30,55 @@ public:
         enableResizing(true,true);
         pSymbolSurface = nullptr;
         pActiveSymbolSurface = nullptr;
+    }
+
+    /// icon for the HD look (F8); without one the button keeps its classic symbol, drawn on the HD plate
+    void setHDIcon(HDIcon icon) {
+        hdIcon = icon;
+    }
+
+    /**
+        Draws this button. In the HD look it is a metal button with a house-color glow edge and the HD icon;
+        a toggled button (current command) glows fully. Size and layout stay as in the classic look.
+    */
+    void draw(Point position) override {
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr || !isVisible()) {
+            Button::draw(position);
+            return;
+        }
+
+        const bool bDown = bToggleState || bPressed;
+        HDUI::Part part = HDUI::ButtonNormal;
+        if(!isEnabled()) {
+            part = HDUI::ButtonDisabled;
+        } else if(bDown) {
+            part = HDUI::ButtonPressed;
+        } else if(bHover || isActive()) {
+            part = HDUI::ButtonHover;
+        }
+
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = (part == HDUI::ButtonDisabled) ? 0 : (part == HDUI::ButtonNormal) ? 110 : 255;
+        pUI->drawPart(part, rect, glow);
+
+        const float inset = std::max(3.0f, std::min(rect.w, rect.h) * 0.12f);
+        SDL_FRect iconRect = { rect.x + inset, rect.y + inset + (bDown ? 1.0f : 0.0f), rect.w - 2 * inset, rect.h - 2 * inset };
+        if(hdIcon != HDIcon::NUM) {
+            pUI->drawIcon(hdIcon, iconRect, !isEnabled());
+        } else if(pSymbolSurface) {
+            // classic symbol on the HD plate
+            if(!pHDSymbolTexture) {
+                pHDSymbolTexture = sdl2::texture_ptr{ SDL_CreateTextureFromSurface(renderer, pSymbolSurface.get()) };
+            }
+            if(pHDSymbolTexture) {
+                const SDL_FRect dest = { rect.x + (rect.w - pSymbolSurface->w) / 2.0f, rect.y + (rect.h - pSymbolSurface->h) / 2.0f + (bDown ? 1.0f : 0.0f),
+                                         static_cast<float>(pSymbolSurface->w), static_cast<float>(pSymbolSurface->h) };
+                SDL_RenderTexture(renderer, pHDSymbolTexture.get(), nullptr, &dest);
+            }
+        }
     }
 
     /// destructor
@@ -46,6 +96,7 @@ public:
 
         this->pSymbolSurface = std::move(pSymbolSurface);
         this->pActiveSymbolSurface = std::move(pActiveSymbolSurface);
+        pHDSymbolTexture.reset();
 
         resizeAll();
     }
@@ -124,6 +175,8 @@ protected:
     }
 
 private:
+    HDIcon hdIcon = HDIcon::NUM;            ///< NUM = no HD icon
+    sdl2::texture_ptr pHDSymbolTexture;     ///< classic symbol as texture for the HD plate
     sdl2::surface_unique_or_nonowning_ptr pSymbolSurface;
     sdl2::surface_unique_or_nonowning_ptr pActiveSymbolSurface;
 

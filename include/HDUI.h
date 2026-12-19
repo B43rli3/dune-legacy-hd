@@ -19,6 +19,7 @@
 #define HDUI_H
 
 #include <misc/SDL2pp.h>
+#include <HDIcons.h>
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -94,6 +95,9 @@ public:
     /// size of the screen in the coordinates the GUI draws with (also while drawing into the game's screen texture)
     static SDL_FPoint getLogicalScreenSize();
 
+    /// draws an HD icon centered in rect, as large as fits; dimmed = disabled look
+    void drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed = false);
+
     /// width of a line of text in logical pixels
     float getTextWidth(const std::string& text, Font font, float sizePx);
 
@@ -134,6 +138,8 @@ private:
     std::unordered_map<std::string, CachedText> textCache;
     std::list<std::string> textCacheOrder;
     TTF_Font* getFont(Font font, int pixelSize);
+
+    std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
 };
 
 #endif // HDUI_H

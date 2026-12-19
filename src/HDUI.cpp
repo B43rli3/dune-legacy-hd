@@ -420,3 +420,32 @@ SDL_Color HDUI::getGlowColor(int house) const {
     }
     return getColor("sand_hi");
 }
+
+void HDUI::drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed) {
+    const float side = std::min(rect.w, rect.h);
+    const int pixelSize = std::max(8, static_cast<int>(std::lround(side * physicalScale())));
+    const int key = static_cast<int>(icon) * 10000 + pixelSize;
+    auto iter = iconCache.find(key);
+    if(iter == iconCache.end()) {
+        sdl2::surface_ptr surface = renderHDIcon(icon, pixelSize);
+        sdl2::texture_ptr tex{ surface ? SDL_CreateTextureFromSurface(renderer, surface.get()) : nullptr };
+        if(tex) {
+            SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(tex.get(), SDL_SCALEMODE_LINEAR);
+        }
+        iter = iconCache.emplace(key, std::move(tex)).first;
+    }
+    if(!iter->second) {
+        return;
+    }
+    const SDL_FRect dest = { rect.x + (rect.w - side) / 2.0f, rect.y + (rect.h - side) / 2.0f, side, side };
+    if(dimmed) {
+        SDL_SetTextureColorModFloat(iter->second.get(), 0.45f, 0.45f, 0.45f);
+        SDL_SetTextureAlphaModFloat(iter->second.get(), 0.6f);
+    }
+    SDL_RenderTexture(renderer, iter->second.get(), nullptr, &dest);
+    if(dimmed) {
+        SDL_SetTextureColorModFloat(iter->second.get(), 1.0f, 1.0f, 1.0f);
+        SDL_SetTextureAlphaModFloat(iter->second.get(), 1.0f);
+    }
+}
