@@ -1,0 +1,83 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <FileClasses/HDSprite.h>
+
+#include <FileClasses/FileManager.h>
+#include <FileClasses/GFXManager.h>
+#include <FileClasses/INIFile.h>
+
+#include <globals.h>
+
+#include <exception>
+
+static std::vector<uint8_t> readWholeFile(const std::string& filename) {
+    sdl2::RWops_ptr rw = pFileManager->openFile(filename);
+    std::vector<uint8_t> data;
+    const Sint64 size = SDL_RWsize(rw.get());
+    if(size > 0) {
+        data.resize(static_cast<size_t>(size));
+        if(SDL_RWread(rw.get(), data.data(), data.size(), 1) != 1) {
+            data.clear();
+        }
+    }
+    return data;
+}
+
+const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
+    if(!settings.video.hdUnits || objPicID >= NUM_OBJPICS) {
+        return nullptr;
+    }
+
+    if(sprites.empty()) {
+        sprites.resize(NUM_OBJPICS);
+        tried.assign(NUM_OBJPICS, false);
+    }
+
+    if(!tried[objPicID]) {
+        tried[objPicID] = true;
+
+        const std::string dir = "hd/units/" + ObjPicNames.at(objPicID) + "/";
+        if(pFileManager->exists(dir + "sprite.ini")) {
+            try {
+                INIFile ini(pFileManager->openFile(dir + "sprite.ini").get());
+                HDSpriteInfo info;
+                info.directions = ini.getIntValue("Sprite", "Directions", info.directions);
+                info.frameSize  = ini.getIntValue("Sprite", "FrameSize", info.frameSize);
+                info.columns    = ini.getIntValue("Sprite", "Columns", info.columns);
+                info.anchorX    = ini.getFloatValue("Sprite", "AnchorX", info.anchorX);
+                info.anchorY    = ini.getFloatValue("Sprite", "AnchorY", info.anchorY);
+                info.worldScale = ini.getFloatValue("Sprite", "WorldScale", info.worldScale);
+                info.mask       = ini.getStringValue("Sprite", "Mask", "");
+
+                HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
+                HDImage mask;
+                if(!info.mask.empty()) {
+                    mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
+                }
+
+                sprites[objPicID] = std::make_unique<HDSprite>(info, color, mask);
+                SDL_Log("HD sprite for '%s' loaded: %d directions, %d px frames", ObjPicNames.at(objPicID).c_str(), info.directions, info.frameSize);
+            } catch(std::exception& e) {
+                SDL_Log("Warning: HD sprite for '%s' could not be loaded, using the classic graphic: %s", ObjPicNames.at(objPicID).c_str(), e.what());
+                sprites[objPicID].reset();
+            }
+        }
+    }
+
+    return sprites[objPicID].get();
+}

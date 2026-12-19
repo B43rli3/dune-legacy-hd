@@ -61,6 +61,29 @@ void Tank::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
+    const HDSprite* pHDBase = pGFXManager->getHDSprite(graphicID);
+    if(pHDBase != nullptr) {
+        // HD sprites: direction comes from the continuous angle, so 16+ directions show while the simulation keeps 8
+        const int tilePixels = world2zoomedWorld(TILESIZE);
+        const int house = getOwner()->getHouseID();
+        pHDBase->draw(renderer, angle.toFloat(), x, y, tilePixels, house);
+
+        const HDSprite* pHDTurret = pGFXManager->getHDSprite(gunGraphicID);
+        if(pHDTurret != nullptr) {
+            pHDTurret->draw(renderer, turretAngle.toFloat(), x, y, tilePixels, house);
+        } else {
+            SDL_Texture* pTurretGraphic = turretGraphic[currentZoomlevel];
+            SDL_Rect source2 = calcSpriteSourceRect(pTurretGraphic, drawnTurretAngle, NUM_ANGLES);
+            SDL_Rect dest2 = calcSpriteDrawingRect( pTurretGraphic, x, y, NUM_ANGLES, 1, HAlign::Center, VAlign::Center);
+            SDL_RenderCopy(renderer, pTurretGraphic, &source2, &dest2);
+        }
+
+        if(isBadlyDamaged()) {
+            drawSmoke(x, y);
+        }
+        return;
+    }
+
     SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
     SDL_Rect source1 = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
     SDL_Rect dest1 = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, 1, HAlign::Center, VAlign::Center);

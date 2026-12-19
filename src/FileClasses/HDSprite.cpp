@@ -1,0 +1,214 @@
+/*
+ *  This file is part of Dune Legacy.
+ *
+ *  Dune Legacy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Dune Legacy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Dune Legacy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <FileClasses/HDSprite.h>
+
+#include <FileClasses/lodepng.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <stdexcept>
+
+namespace HDSpriteUtil {
+
+// Harkonnen, Atreides, Ordos, Fremen, Sardaukar, Mercenary (see HOUSETYPE)
+const std::array<SDL_Color, 6> houseColors = { {
+    { 190,  30,  25, 255 },
+    {  40,  80, 200, 255 },
+    {  40, 150,  60, 255 },
+    { 190, 150,  70, 255 },
+    { 130,  50, 160, 255 },
+    { 210, 150,  30, 255 },
+} };
+
+HDImage decodePNG(const std::vector<uint8_t>& fileData) {
+    HDImage img;
+    unsigned char* out = nullptr;
+    unsigned int w = 0;
+    unsigned int h = 0;
+    unsigned int error = lodepng_decode32(&out, &w, &h, fileData.data(), fileData.size());
+    if(error != 0) {
+        throw std::runtime_error(std::string("HDSprite: PNG decoding failed: ") + lodepng_error_text(error));
+    }
+    img.width = static_cast<int>(w);
+    img.height = static_cast<int>(h);
+    img.pixels.assign(out, out + static_cast<size_t>(w) * h * 4);
+    free(out);
+    return img;
+}
+
+HDImage buildPaintImage(const HDImage& color, const HDImage& mask) {
+    if(color.width != mask.width || color.height != mask.height) {
+        throw std::runtime_error("HDSprite: color and mask atlas differ in size");
+    }
+
+    HDImage paint;
+    paint.width = color.width;
+    paint.height = color.height;
+    paint.pixels.resize(color.pixels.size());
+
+    const size_t numPixels = static_cast<size_t>(color.width) * color.height;
+    for(size_t i = 0; i < numPixels; i++) {
+        const uint8_t* c = &color.pixels[i*4];
+        const uint8_t* m = &mask.pixels[i*4];
+        uint8_t* p = &paint.pixels[i*4];
+
+        // compose.py: m = mask.R * (mask.A > 0.01); lum = mean(R,G,B)
+        const float weight = (m[3] > 2) ? m[0] / 255.0f : 0.0f;
+        const float lum = (c[0] + c[1] + c[2]) / (3.0f * 255.0f);
+        const auto v = static_cast<uint8_t>(std::lround(std::min(1.0f, lum * PaintGain) * 255.0f));
+
+        p[0] = p[1] = p[2] = v;
+        p[3] = static_cast<uint8_t>(std::lround(weight * c[3]));
+    }
+    return paint;
+}
+
+HDImage downscaleHalf(const HDImage& src) {
+    HDImage dst;
+    dst.width = src.width / 2;
+    dst.height = src.height / 2;
+    dst.pixels.resize(static_cast<size_t>(dst.width) * dst.height * 4);
+
+    for(int y = 0; y < dst.height; y++) {
+        for(int x = 0; x < dst.width; x++) {
+            float rgb[3] = { 0.0f, 0.0f, 0.0f };
+            float alphaSum = 0.0f;
+            for(int dy = 0; dy < 2; dy++) {
+                for(int dx = 0; dx < 2; dx++) {
+                    const uint8_t* s = &src.pixels[(static_cast<size_t>(2*y+dy) * src.width + (2*x+dx)) * 4];
+                    const float a = s[3];
+                    rgb[0] += s[0] * a;
+                    rgb[1] += s[1] * a;
+                    rgb[2] += s[2] * a;
+                    alphaSum += a;
+                }
+            }
+            uint8_t* d = &dst.pixels[(static_cast<size_t>(y) * dst.width + x) * 4];
+            if(alphaSum > 0.0f) {
+                for(int k = 0; k < 3; k++) {
+                    d[k] = static_cast<uint8_t>(std::lround(rgb[k] / alphaSum));
+                }
+            } else {
+                d[0] = d[1] = d[2] = 0;
+            }
+            d[3] = static_cast<uint8_t>(std::lround(alphaSum / 4.0f));
+        }
+    }
+    return dst;
+}
+
+int directionForAngle(float angle8, int directions) {
+    const int dir = static_cast<int>(std::lround(angle8 * directions / 8.0f));
+    return ((dir % directions) + directions) % directions;
+}
+
+} // namespace HDSpriteUtil
+
+
+HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame)
+ : info(info) {
+
+    if(info.directions <= 0 || info.frameSize <= 0 || info.columns <= 0) {
+        throw std::runtime_error("HDSprite: invalid sprite.ini values");
+    }
+    const int rows = (info.directions + info.columns - 1) / info.columns;
+    if(color.width < info.columns * info.frameSize || color.height < rows * info.frameSize) {
+        throw std::runtime_error("HDSprite: color atlas is smaller than Directions/Columns/FrameSize say");
+    }
+
+    hasPaint = !mask.empty();
+
+    HDImage c = color;
+    HDImage p = hasPaint ? HDSpriteUtil::buildPaintImage(color, mask) : HDImage{};
+    int frame = info.frameSize;
+
+    // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
+    while(frame > maxFrame && frame % 2 == 0) {
+        c = HDSpriteUtil::downscaleHalf(c);
+        if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
+        frame /= 2;
+    }
+
+    numLods = 0;
+    while(numLods < NUM_LODS) {
+        lodFrameSize[numLods] = frame;
+        colorImg[numLods] = c;
+        if(hasPaint) { paintImg[numLods] = p; }
+        numLods++;
+
+        if(frame < 32 || frame % 2 != 0) {
+            break;
+        }
+        c = HDSpriteUtil::downscaleHalf(c);
+        if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
+        frame /= 2;
+    }
+}
+
+static sdl2::texture_ptr createTextureFromImage(SDL_Renderer* renderer, const HDImage& img) {
+    sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height) };
+    if(tex == nullptr) {
+        throw std::runtime_error(std::string("HDSprite: SDL_CreateTexture failed: ") + SDL_GetError());
+    }
+    SDL_UpdateTexture(tex.get(), nullptr, img.pixels.data(), img.width * 4);
+    SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
+#endif
+    return tex;
+}
+
+void HDSprite::createTextures(SDL_Renderer* renderer) const {
+    for(int i = 0; i < numLods; i++) {
+        colorTex[i] = createTextureFromImage(renderer, colorImg[i]);
+        if(hasPaint) {
+            paintTex[i] = createTextureFromImage(renderer, paintImg[i]);
+        }
+    }
+    texturesCreated = true;
+}
+
+void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house) const {
+    if(!texturesCreated) {
+        createTextures(renderer);
+    }
+
+    const int size = std::max(1, static_cast<int>(std::lround(info.worldScale * tilePixels)));
+
+    // smallest level that is still at least as big as the frame on screen
+    int lod = 0;
+    while(lod + 1 < numLods && lodFrameSize[lod + 1] >= size) {
+        lod++;
+    }
+
+    const int frame = lodFrameSize[lod];
+    const int dir = HDSpriteUtil::directionForAngle(angle8, info.directions);
+    const SDL_Rect src = { (dir % info.columns) * frame, (dir / info.columns) * frame, frame, frame };
+    const SDL_Rect dest = { screenX - static_cast<int>(std::lround(info.anchorX * size)),
+                            screenY - static_cast<int>(std::lround(info.anchorY * size)),
+                            size, size };
+
+    SDL_RenderCopy(renderer, colorTex[lod].get(), &src, &dest);
+
+    if(hasPaint && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
+        const SDL_Color& hc = HDSpriteUtil::houseColors[house];
+        SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
+        SDL_RenderCopy(renderer, paintTex[lod].get(), &src, &dest);
+    }
+}
