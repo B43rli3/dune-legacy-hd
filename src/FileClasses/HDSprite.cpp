@@ -36,6 +36,13 @@ const std::array<SDL_Color, 6> houseColors = { {
     {  20, 190, 200, 255 },   // Mercenaries: turquoise (Christian, 2026-12-19; gold was too close to the Fremen sand, orange to Harkonnen)
 } };
 
+// Fremen: "Ibad blue" markings on the sand paint (design pipeline preview: 25,105,255)
+const std::array<SDL_Color, 6> accentColors = { {
+    houseColors[0], houseColors[1], houseColors[2],
+    {  25, 105, 255, 255 },
+    houseColors[4], houseColors[5],
+} };
+
 HDImage decodePNG(const std::vector<uint8_t>& fileData) {
     HDImage img;
     unsigned char* out = nullptr;
@@ -127,7 +134,7 @@ int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale
     return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f * std::max(1.0f, displayScale))));
 }
 
-HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame)
+HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent)
  : info(info) {
 
     if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
@@ -140,15 +147,18 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
     }
 
     hasPaint = !mask.empty();
+    hasAccent = !accent.empty();
 
     HDImage c = color;
     HDImage p = hasPaint ? HDSpriteUtil::buildPaintImage(color, mask) : HDImage{};
+    HDImage a = hasAccent ? HDSpriteUtil::buildPaintImage(color, accent) : HDImage{};
     int frame = info.frameSize;
 
     // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
     while(frame > maxFrame && frame % 2 == 0) {
         c = HDSpriteUtil::downscaleHalf(c);
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
+        if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
         frame /= 2;
     }
 
@@ -157,6 +167,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         lodFrameSize[numLods] = frame;
         colorImg[numLods] = c;
         if(hasPaint) { paintImg[numLods] = p; }
+        if(hasAccent) { accentImg[numLods] = a; }
         numLods++;
 
         if(frame < 32 || frame % 2 != 0) {
@@ -164,6 +175,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         }
         c = HDSpriteUtil::downscaleHalf(c);
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
+        if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
         frame /= 2;
     }
 }
@@ -190,6 +202,10 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
         // the pixels live on the GPU now: free the CPU copies
         colorImg[i] = HDImage{};
         paintImg[i] = HDImage{};
+        if(hasAccent) {
+            accentTex[i] = createTextureFromImage(renderer, accentImg[i]);
+        }
+        accentImg[i] = HDImage{};
     }
     texturesCreated = true;
 }
@@ -226,5 +242,11 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
         SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
         SDL_RenderCopyF(renderer, paintTex[lod].get(), &src, &dest);
+    }
+
+    if(hasAccent && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
+        const SDL_Color& ac = HDSpriteUtil::accentColors[house];
+        SDL_SetTextureColorMod(accentTex[lod].get(), ac.r, ac.g, ac.b);
+        SDL_RenderCopyF(renderer, accentTex[lod].get(), &src, &dest);
     }
 }

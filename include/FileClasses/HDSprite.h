@@ -66,6 +66,7 @@ struct HDSpriteInfo {
     float worldScale = 1.6f;        ///< frame width in map tiles
     int   frames = 1;               ///< animation frames per direction; cell = frame * directions + direction
     std::string mask;               ///< mask file name, empty = no house color
+    std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
 };
 
 namespace HDSpriteUtil {
@@ -74,6 +75,9 @@ namespace HDSpriteUtil {
 
     /// house colors, indexed by HOUSETYPE (same values as compose.py in the design pipeline)
     extern const std::array<SDL_Color, 6> houseColors;
+
+    /// second house color for accent markings (accent.png); the house color itself except for the Fremen
+    extern const std::array<SDL_Color, 6> accentColors;
 
     HDImage decodePNG(const std::vector<uint8_t>& fileData);
 
@@ -101,8 +105,9 @@ public:
         \param color      color atlas
         \param mask       mask atlas (may be empty)
         \param maxFrame   largest frame size kept on the GPU (frames are halved until they fit)
+        \param accent     accent mask atlas (may be empty): drawn like the mask, in the house's accent color
     */
-    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128);
+    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128, const HDImage& accent = HDImage{});
 
     /// uploads the textures (done automatically on the first draw); must run on the render thread
     void createTextures(SDL_Renderer* renderer) const;
@@ -125,13 +130,16 @@ public:
 private:
     HDSpriteInfo info;
     bool hasPaint = false;
+    bool hasAccent = false;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
     mutable std::array<HDImage, NUM_LODS> colorImg;   ///< freed once the textures exist
     mutable std::array<HDImage, NUM_LODS> paintImg;
+    mutable std::array<HDImage, NUM_LODS> accentImg;
     mutable bool texturesCreated = false;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
     mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;
+    mutable std::array<sdl2::texture_ptr, NUM_LODS> accentTex;
 };
 
 /// Loads HD packs on demand from data/hd/units/<ObjPicName>/ through the FileManager

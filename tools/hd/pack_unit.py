@@ -4,7 +4,8 @@ into Dune Legacy HD packs.
 
 Input:  <sheets>/<unit>_<layer>_color.png and <unit>_<layer>_mask.png,
         one row of N direction frames (dir 0 = east, counter-clockwise).
-Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png
+        Optional <unit>_<layer>_accent.png: markings in the house's accent color.
+Output: <out>/<ObjPicName>/sprite.ini, color.png, mask.png, accent.png
         frames re-arranged into a near-square grid so the atlas stays small.
 
 Example (battle tank):
@@ -51,6 +52,14 @@ for spec in a.layer:
         r, _, _, al = m.split()
         w = Image.composite(r, Image.new("L", m.size, 0), al.point(lambda v: 255 if v > 2 else 0))
         to_grid(Image.merge("RGBA", (w, w, w, w)), frame, dirs, cols).getchannel("R").save(os.path.join(dst, "mask.png"), optimize=True)
+    apath = os.path.join(a.sheets, f"{a.unit}_{layer}_accent.png")
+    has_accent = os.path.exists(apath)
+    if has_accent:
+        # accent markings (second house color, e.g. Fremen blue): grayscale weight, white = accent
+        acc = Image.open(apath).convert("L")
+        to_grid(Image.merge("RGBA", (acc, acc, acc, acc)), frame, dirs, cols).getchannel("R").save(os.path.join(dst, "accent.png"), optimize=True)
+    elif os.path.exists(os.path.join(dst, "accent.png")):
+        os.remove(os.path.join(dst, "accent.png"))
     with open(os.path.join(dst, "sprite.ini"), "w") as f:
         f.write("[Sprite]\n"
                 f"Directions={dirs}\n"
@@ -58,5 +67,6 @@ for spec in a.layer:
                 f"Columns={cols}\n"
                 "AnchorX=0.5\nAnchorY=0.5\n"
                 f"WorldScale={(a.world_scale if a.world_scale else round(frame / 256 * a.tiles_per_256px, 4))}\n"
-                f"Mask={'mask.png' if has_mask else ''}\n")
-    print(f"{objpic}: {dirs} directions, {frame}px frames, {cols} columns, mask={has_mask}")
+                f"Mask={'mask.png' if has_mask else ''}\n"
+                f"Accent={'accent.png' if has_accent else ''}\n")
+    print(f"{objpic}: {dirs} directions, {frame}px frames, {cols} columns, mask={has_mask}, accent={has_accent}")
