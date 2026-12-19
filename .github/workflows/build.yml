@@ -1,13 +1,18 @@
 name: Build Dune Legacy
 
+# Saves GitHub Actions minutes on the private repo (macOS runners count 10x, Windows 2x):
+# pull requests build only on Linux; Windows and macOS run for release branches
+# or by hand (Actions > Build Dune Legacy > Run workflow). Mac builds are tested locally.
 on:
   push:
-    branches: [ main, release-* ]
+    branches: [ release-* ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build-windows:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +43,7 @@ jobs:
           path: build/*.zip
 
   build-macos:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
