@@ -308,8 +308,12 @@ public:
             }
         }
 
-        if(bChanged && pOnTextChange) {
-            pOnTextChange(true);
+        if(bChanged) {
+            // text typed without a key event (e.g. emoji picker, IME) must show at once
+            invalidateTextures();
+            if(pOnTextChange) {
+                pOnTextChange(true);
+            }
         }
 
         return true;
