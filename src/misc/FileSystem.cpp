@@ -609,7 +609,7 @@ std::string getDuneLegacyDataDir() {
             }
             dataDir = std::string(basePath);
             
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
             // On macOS app bundles, SDL_GetBasePath() returns Contents/MacOS/
             // but data files are in Contents/Resources/
             // Check if we're in an app bundle and adjust path

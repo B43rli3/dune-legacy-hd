@@ -85,7 +85,7 @@
     #include <unistd.h>
 #endif
 
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 #include <misc/MacFunctions.h>
 #endif
 
@@ -637,7 +637,7 @@ std::string getUserLanguage() {
         pLang = ISO639_LanguageName;
     }
 
-#elif defined (SDL_PLATFORM_APPLE)
+#elif defined (__APPLE__)
     pLang = getMacLanguage();
     if(pLang == nullptr) {
         return "";
@@ -1021,6 +1021,20 @@ int main(int argc, char *argv[]) {
                 myINIFile.setIntValue("Video","Preferred Zoom Level",1);
 
                 myINIFile.saveChangesTo(getConfigFilepath());
+            } else if(bFirstInit == true) {
+                // SDL2 builds on Retina Macs saved the desktop size in points (1728x1117 instead of 3456x2234 pixels).
+                // Such a value matches the desktop mode in points exactly: convert it once to pixels.
+                const SDL_DisplayID display = (currentDisplayIndex != 0) ? currentDisplayIndex : SDL_GetPrimaryDisplay();
+                const SDL_DisplayMode* pDesktopMode = SDL_GetDesktopDisplayMode(display);
+                if((pDesktopMode != nullptr) && (pDesktopMode->pixel_density > 1.0f)
+                   && (settings.video.physicalWidth == pDesktopMode->w) && (settings.video.physicalHeight == pDesktopMode->h)) {
+                    settings.video.physicalWidth = modePixelsW(*pDesktopMode);
+                    settings.video.physicalHeight = modePixelsH(*pDesktopMode);
+                    SDL_Log("Physical resolution of an older version converted from points to pixels: %dx%d", settings.video.physicalWidth, settings.video.physicalHeight);
+                    myINIFile.setIntValue("Video","Physical Width",settings.video.physicalWidth);
+                    myINIFile.setIntValue("Video","Physical Height",settings.video.physicalHeight);
+                    myINIFile.saveChangesTo(getConfigFilepath());
+                }
             }
 
             Scaler::setDefaultScaler(Scaler::getScalerByName(settings.video.scaler));
