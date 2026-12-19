@@ -58,6 +58,7 @@ static HDSpriteInfo readInfo(const std::string& dir) {
     HDSpriteInfo info;
     if(kv.count("Directions")) info.directions = std::stoi(kv["Directions"]);
     if(kv.count("FrameSize"))  info.frameSize  = std::stoi(kv["FrameSize"]);
+    if(kv.count("Frames"))     info.frames     = std::stoi(kv["Frames"]);
     if(kv.count("Columns"))    info.columns    = std::stoi(kv["Columns"]);
     if(kv.count("AnchorX"))    info.anchorX    = std::stof(kv["AnchorX"]);
     if(kv.count("AnchorY"))    info.anchorY    = std::stof(kv["AnchorY"]);

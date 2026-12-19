@@ -63,6 +63,15 @@ void Deviator::blitToScreen()
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
+    // HD: own turret pack "Deviator_Gun" if there is one, else the launcher turret it shares classically
+    const HDSprite* pHDTurret = pGFXManager->getHDSprite("Deviator_Gun");
+    if(pHDTurret == nullptr) {
+        pHDTurret = pGFXManager->getHDSprite(gunGraphicID);
+    }
+    if(blitHDHullAndTurret(x1, y1, pHDTurret, angle.toFloat())) {
+        return;
+    }
+
     SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
     SDL_Rect source1 = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
     SDL_Rect dest1 = calcSpriteDrawingRect( pUnitGraphic, x1, y1, numImagesX, 1, HAlign::Center, VAlign::Center);

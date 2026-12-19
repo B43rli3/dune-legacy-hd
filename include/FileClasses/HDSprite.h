@@ -23,6 +23,7 @@
 #include <SDL.h>
 
 #include <array>
+#include <map>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -32,7 +33,8 @@
     HD true-color sprites with a separate house-color mask.
 
     An HD pack lives in data/hd/units/<ObjPicName>/ and contains
-      sprite.ini  - [Sprite] Directions, FrameSize, Columns, AnchorX, AnchorY, WorldScale, Mask
+      sprite.ini  - [Sprite] Directions, Frames, FrameSize, Columns, AnchorX, AnchorY, WorldScale, Mask
+                    (Directions=1 for things that do not rotate, e.g. structures)
       color.png   - RGBA atlas, frames in a grid, direction 0 = east, counter-clockwise
       mask.png    - optional greyscale atlas, white = painted in the house color
 
@@ -62,6 +64,7 @@ struct HDSpriteInfo {
     float anchorX = 0.5f;           ///< pivot of the unit inside a frame, 0..1
     float anchorY = 0.5f;
     float worldScale = 1.6f;        ///< frame width in map tiles
+    int   frames = 1;               ///< animation frames per direction; cell = frame * directions + direction
     std::string mask;               ///< mask file name, empty = no house color
 };
 
@@ -82,6 +85,10 @@ namespace HDSpriteUtil {
 
     /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
     int directionForAngle(float angle8, int directions);
+
+    /// largest frame size worth keeping for this sprite: the same pixel density for every unit
+    /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)
+    int maxFrameForScreen(const struct HDSpriteInfo& info);
 }
 
 class HDSprite {
@@ -108,8 +115,9 @@ public:
         \param screenY    pivot on screen
         \param tilePixels size of one map tile on screen in pixels
         \param house      HOUSETYPE of the owner, -1 = no house color
+        \param frame      animation frame (wraps around Frames)
     */
-    void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house) const;
+    void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0) const;
 
     const HDSpriteInfo& getInfo() const { return info; }
     bool hasMask() const { return hasPaint; }
@@ -132,7 +140,12 @@ public:
     /// returns nullptr if there is no HD pack for this ObjPic or HD units are disabled
     const HDSprite* getSprite(unsigned int objPicID);
 
+    /// HD-only graphics that have no classic ObjPic (e.g. "Deviator_Gun"); nullptr if there is no pack
+    const HDSprite* getSprite(const std::string& name);
+
 private:
+    std::unique_ptr<HDSprite> load(const std::string& name);
+    std::map<std::string, std::unique_ptr<HDSprite>> namedSprites;
     std::vector<std::unique_ptr<HDSprite>> sprites;
     std::vector<bool> tried;
 };

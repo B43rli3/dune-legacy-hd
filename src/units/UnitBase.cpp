@@ -297,9 +297,50 @@ bool UnitBase::attack() {
     return false;
 }
 
+bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, int screenY, int frame) const {
+    const HDSprite* pHDSprite = pGFXManager->getHDSprite(objPicID);
+    if(pHDSprite == nullptr) {
+        return false;
+    }
+    pHDSprite->draw(renderer, angle8, screenX, screenY, world2zoomedWorld(TILESIZE), getOwner()->getHouseID(), frame);
+    return true;
+}
+
+bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8) {
+    return blitHDHullAndTurret(screenX, screenY, pGFXManager->getHDSprite(turretObjPicID), turretAngle8);
+}
+
+bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, const HDSprite* pTurret, float turretAngle8) {
+    // only all-HD: Sonic Tank, Launcher and Deviator share the battle tank hull, and a classic
+    // pixel-art turret on an HD hull looks wrong, so both packs must exist.
+    // Hull and turret are both centered on the unit's pivot: the turret offset is baked into
+    // the HD sheets, the classic offset tables are not applied here.
+    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    if((pHull == nullptr) || (pTurret == nullptr)) {
+        return false;
+    }
+
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const int house = getOwner()->getHouseID();
+    pHull->draw(renderer, angle.toFloat(), screenX, screenY, tilePixels, house);
+    pTurret->draw(renderer, turretAngle8, screenX, screenY, tilePixels, house);
+
+    if(isBadlyDamaged()) {
+        drawSmoke(screenX, screenY);
+    }
+    return true;
+}
+
 void UnitBase::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
+
+    if(blitHDGraphic(graphicID, angle.toFloat(), x, y, drawnFrame)) {
+        if(isBadlyDamaged()) {
+            drawSmoke(x, y);
+        }
+        return;
+    }
 
     SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
     SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX, drawnFrame, numImagesY);
