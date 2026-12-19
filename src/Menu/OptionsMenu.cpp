@@ -149,9 +149,9 @@ OptionsMenu::OptionsMenu() : MenuBase()
 
     int i = 0;
     for(const Coord& coord : availScreenRes) {
-        int factor = getLogicalToPhysicalResolutionFactor(coord.x, coord.y);
-        if(factor > 1) {
-            resolutionDropDownBox.addEntry(fmt::sprintf("%d x %d @ %dx", coord.x, coord.y, factor), i);
+        const float factor = getLogicalToPhysicalResolutionFactor(coord.x, coord.y);
+        if(factor > 1.0f) {
+            resolutionDropDownBox.addEntry(fmt::sprintf("%d x %d @ %gx", coord.x, coord.y, factor), i);
         } else {
             resolutionDropDownBox.addEntry(fmt::sprintf("%d x %d", coord.x, coord.y), i);
         }
@@ -359,13 +359,13 @@ void OptionsMenu::onOptionsOK() {
         return;
     }
     
-    int factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
+    float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
     // Prevent division by zero and ensure minimum dimensions
-    if(factor <= 0) {
-        factor = 1;
+    if(factor < 1.0f) {
+        factor = 1.0f;
     }
-    settings.video.width = settings.video.physicalWidth / factor;
-    settings.video.height = settings.video.physicalHeight / factor;
+    settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
+    settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
     
     // Ensure minimum dimensions
     if(settings.video.width < SCREEN_MIN_WIDTH) settings.video.width = SCREEN_MIN_WIDTH;

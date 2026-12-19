@@ -178,6 +178,7 @@ public:
         int         height;
         bool        frameLimit;
         int         preferredZoomLevel;
+        float       uiScale = 0.0f;         ///< "UI Scale": physical pixels per logical pixel, 0 = automatic
         std::string scaler;
         bool        rotateUnitGraphics;
         bool        hdUnits;            ///< use HD unit sprites from data/hd/units where available

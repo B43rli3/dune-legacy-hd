@@ -124,8 +124,14 @@ static void printUsage() {
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
 
-int getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) {
-    if(physicalWidth >= 1280*3 && physicalHeight >= 720*3) {
+float getLogicalToPhysicalResolutionFactor(int physicalWidth, int physicalHeight) {
+    // "UI Scale" in the config: physical pixels per logical pixel; bigger = larger map tiles, buttons and menus
+    if(settings.video.uiScale >= 1.0f) {
+        return settings.video.uiScale;
+    }
+
+    // high-density laptop panels (MacBook Retina 3024x1964 / 3456x2234) count like 4K: UI about 1150x740
+    if((physicalWidth >= 1280*3 && physicalHeight >= 720*3) || (physicalWidth >= 3000 && physicalHeight >= 1800)) {
         return 3;
     } else if(physicalWidth >= 640*2 && physicalHeight >= 480*2) {
         return 2;
@@ -165,26 +171,26 @@ void setVideoMode(int displayIndex)
         SDL_Log("Warning: Falling back to a display resolution of 640x480!");
         settings.video.physicalWidth = 640;
         settings.video.physicalHeight = 480;
-        int factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
+        float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
         // Prevent division by zero and ensure minimum dimensions
-        if(factor <= 0) {
-            factor = 1;
+        if(factor < 1.0f) {
+            factor = 1.0f;
         }
-        settings.video.width = settings.video.physicalWidth / factor;
-        settings.video.height = settings.video.physicalHeight / factor;
+        settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
         if(settings.video.height < 480) settings.video.height = 480;
     } else {
         settings.video.physicalWidth = closestDisplayMode.w;
         settings.video.physicalHeight = closestDisplayMode.h;
-        int factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
+        float factor = getLogicalToPhysicalResolutionFactor(settings.video.physicalWidth, settings.video.physicalHeight);
         // Prevent division by zero and ensure minimum dimensions
-        if(factor <= 0) {
-            factor = 1;
+        if(factor < 1.0f) {
+            factor = 1.0f;
         }
-        settings.video.width = settings.video.physicalWidth / factor;
-        settings.video.height = settings.video.physicalHeight / factor;
+        settings.video.width = static_cast<int>(std::lround(settings.video.physicalWidth / factor));
+        settings.video.height = static_cast<int>(std::lround(settings.video.physicalHeight / factor));
         
         // Ensure minimum dimensions
         if(settings.video.width < 640) settings.video.width = 640;
@@ -566,6 +572,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "Fullscreen = true\n"
                                 "FrameLimit = true           # Enable VSync for smooth, tear-free rendering.\n"
                                 "Preferred Zoom Level = 1    # 0 = no zooming, 1 = 2x, 2 = 3x\n"
+                                "UI Scale = 0                # 0 = automatic; else physical pixels per UI pixel (e.g. 2, 2.5, 3): bigger = larger map, buttons and menus\n"
                                 "Scaler = ScaleHD            # Scaler to use: ScaleHD = apply manual drawn mask to upscale, Scale2x = smooth edges, ScaleNN = nearest neighbour, \n"
                                 "RotateUnitGraphics = false  # Freely rotate unit graphics, e.g. carryall graphics\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
@@ -889,6 +896,7 @@ int main(int argc, char *argv[]) {
             settings.video.fullscreen = myINIFile.getBoolValue("Video","Fullscreen",false);
             settings.video.frameLimit = myINIFile.getBoolValue("Video","FrameLimit",true);
             settings.video.preferredZoomLevel = myINIFile.getIntValue("Video","Preferred Zoom Level", 0);
+            settings.video.uiScale = myINIFile.getFloatValue("Video","UI Scale", 0.0f);
             settings.video.scaler = myINIFile.getStringValue("Video","Scaler","ScaleHD");
             settings.video.rotateUnitGraphics = myINIFile.getBoolValue("Video","RotateUnitGraphics",false);
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
@@ -1020,11 +1028,11 @@ int main(int argc, char *argv[]) {
                 SDL_DisplayMode displayMode;
                 SDL_GetDesktopDisplayMode(currentDisplayIndex, &displayMode);
 
-                int factor = getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h);
+                const float factor = std::max(1.0f, getLogicalToPhysicalResolutionFactor(displayMode.w, displayMode.h));
                 settings.video.physicalWidth = displayMode.w;
                 settings.video.physicalHeight = displayMode.h;
-                settings.video.width = displayMode.w / factor;
-                settings.video.height = displayMode.h / factor;
+                settings.video.width = static_cast<int>(std::lround(displayMode.w / factor));
+                settings.video.height = static_cast<int>(std::lround(displayMode.h / factor));
                 settings.video.preferredZoomLevel = 1;
 
                 myINIFile.setIntValue("Video","Width",settings.video.width);
