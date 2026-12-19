@@ -105,7 +105,7 @@ void ParticleSystem::addFire(float x, float y, float size, Uint32 birth, Uint32 
     p.r = 255;
     p.g = 205;
     p.b = 120;
-    p.alpha = 0.8f;
+    p.alpha = 0.65f;
     p.x = x;
     p.y = y;
     p.vx = random(-0.6f, 0.6f);
@@ -268,10 +268,10 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
     constexpr int PUFFS_PER_CYCLE = 2;
     for(int i = 0; i < PUFFS_PER_CYCLE; i++) {
         const float f = static_cast<float>(i) / PUFFS_PER_CYCLE;
-        const auto gray = static_cast<Uint8>(random(165.0f, 205.0f));
-        addPuff(x + f*dx, y + f*dy, 7.0f * scale, random(16.0f, 25.0f) * scale, SDL_Color{ gray, gray, gray, 255 }, 0.4f, 0.08f,
-                cycle, static_cast<Uint32>(random(28.0f, 50.0f)));
-        addFire(x + f*dx, y + f*dy, 13.0f * scale, cycle, 5);
+        const auto gray = static_cast<Uint8>(random(222.0f, 245.0f));
+        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, SDL_Color{ gray, gray, gray, 255 }, 0.75f, 0.08f,
+                cycle, static_cast<Uint32>(random(32.0f, 55.0f)));
+        addLight(x + f*dx, y + f*dy, 20.0f * scale, 0.7f, cycle, 5);
     }
     addLight(x + dx, y + dy, 50.0f * scale, 0.22f, cycle, 3);
 }
