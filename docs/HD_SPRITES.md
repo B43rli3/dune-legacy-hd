@@ -77,6 +77,8 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
 - `Wall` has 12 frames in the classic order: alone, left-right, up-right, up-down, down-right, up-down-right, up-left,
   up-left-right, down-left, up-down-left, down-left-right, all four. Broken ends show the same shape without damage.
   Test map for both: `tests/maps/hd_walls_test.ini`.
+- Infantry (`Soldier`, `Trooper`, `Saboteur`) has 16 directions and 3 frames: 0 = standing, 1 = left step, 2 = right step, played
+  as 0, 1, 0, 2. Groups need no pack, the game splits them into single soldiers. Test map: `tests/maps/hd_infantry_test.ini`.
 - Aircraft (`Ornithopter` with 3 wing frames, `Carryall` with frame 0 = empty and 1 = with cargo, `Frigate`) have no shadow in the
   picture: the game draws it from the outline, to the right of the aircraft. Test map: `tests/maps/hd_aircraft_test.ini`.
 - `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
