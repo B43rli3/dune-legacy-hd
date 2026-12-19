@@ -1118,6 +1118,7 @@ int main(int argc, char *argv[]) {
                 pTextManager->loadData();
 
                 palette = LoadPalette_RW(pFileManager->openFile("IBM.PAL").get());
+                initHouseRampColors(palette);
 
                 SDL_Log("Setting video mode...");
                 setVideoMode(currentDisplayIndex);
