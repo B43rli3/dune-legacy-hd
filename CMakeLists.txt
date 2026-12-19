@@ -340,7 +340,7 @@ else()
     set(CPACK_PACKAGE_FILE_NAME "DuneLegacy-${PROJECT_VERSION}-Linux-x64")
     
     # Add custom target for Linux packages
-    add_custom_target(package
+    add_custom_target(linux_package
         COMMAND ${CMAKE_COMMAND} -E echo "Cleaning CPack cache and install directory..."
         COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/_CPack_Packages
         COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/*.deb ${CMAKE_BINARY_DIR}/*.rpm ${CMAKE_BINARY_DIR}/*.tar.gz
