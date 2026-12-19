@@ -125,9 +125,6 @@ void MapEditor::setMirrorMode(MirrorMode newMirrorMode) {
 
 void MapEditor::RunEditor() {
     while(!bQuitEditor) {
-
-        int frameStart = SDL_GetTicks();
-
         processInput();
         drawScreen();
 

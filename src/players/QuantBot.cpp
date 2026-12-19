@@ -575,9 +575,6 @@ void QuantBot::update() {
 
 	// Continuously adjust harvester limit based on remaining spice (both Campaign and Custom modes)
 	// This runs every cycle to dynamically reduce harvester targets as spice depletes
-	const QuantBotConfig& config = getQuantBotConfig();
-	const QuantBotConfig::DifficultySettings& diffSettings = config.getSettings(static_cast<int>(difficulty));
-	
 	int baseHarvesterLimit = harvesterLimit;
 	
 	// Check if harvester override is set in game options
