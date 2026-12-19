@@ -2048,6 +2048,12 @@ bool UnitBase::SearchPathWithAStar(std::size_t& nodesExpanded, bool& invalidDest
 }
 
 void UnitBase::drawSmoke(int x, int y) const {
+    if(ParticleSystem::isEnabled()) {
+        const Uint32 cycle = currentGame->getGameCycleCount();
+        currentGame->getParticleSystem().showSmoke(getObjectID(), realX.toFloat(), realY.toFloat(), 1.0f, 0, cycle + 1, cycle);
+        return;
+    }
+
     int frame = ((currentGame->getGameCycleCount() + (getObjectID() * 10)) / SMOKEDELAY) % (2*2);
     if(frame == 3) {
         frame = 1;

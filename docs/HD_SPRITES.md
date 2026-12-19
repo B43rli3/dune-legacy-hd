@@ -129,7 +129,7 @@ used for HD units: bake the turret position into the turret sheet.
 
 ## Effects
 
-Particles (sparks, smoke, light, dust), rocket trails and muzzle flashes live in `src/ParticleSystem.cpp`. They are only
+Particles (sparks, smoke, light, dust), rocket trails, muzzle flashes and the smoke of damaged units and buildings live in `src/ParticleSystem.cpp`. They are only
 drawn: nothing is saved and the simulation never reads them. Switch off with `HD Effects = false` in `[Video]`.
 
 `data/hd/fx/<ObjPicName>/` replaces a classic explosion with an HD animation: `sprite.ini` as for units (`Directions=1`),

@@ -18,6 +18,8 @@
 #include <misc/SDL3Compat.h>
 #include <structures/StructureBase.h>
 
+#include <algorithm>
+
 #include <globals.h>
 
 #include <House.h>
@@ -206,7 +208,19 @@ void StructureBase::blitToScreen() {
         sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);
     }
 
-    if(!fogged) {
+    if(!fogged && ParticleSystem::isEnabled()) {
+        constexpr Uint32 SOURCE_CYCLES = MILLI2CYCLES(6*1000);     // the classic smoke ends after 8 s, the last puffs need some time to fade
+        for(const StructureSmoke& structureSmoke : smoke) {
+            const Coord& pos = structureSmoke.realPos;
+            const auto first = std::find_if(smoke.begin(), smoke.end(), [&pos](const StructureSmoke& other) { return other.realPos == pos; });
+            if(&*first != &structureSmoke) {
+                continue;       // addSmoke() can store a position more than once
+            }
+            currentGame->getParticleSystem().showSmoke(getObjectID() * 31 + pos.x + pos.y * 7, static_cast<float>(pos.x), static_cast<float>(pos.y), 1.3f,
+                                                       structureSmoke.startGameCycle, structureSmoke.startGameCycle + SOURCE_CYCLES,
+                                                       currentGame->getGameCycleCount());
+        }
+    } else if(!fogged) {
         SDL_Texture* pSmokeTex = pGFXManager->getZoomedObjPic(ObjPic_Smoke, getOwner()->getHouseID(), currentZoomlevel);
         SDL_Rect smokeSource = calcSpriteSourceRect(pSmokeTex, 0, 3);
         for(const StructureSmoke& structureSmoke : smoke) {
