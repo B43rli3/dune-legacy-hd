@@ -48,6 +48,8 @@
 #include <cmath>
 #include <array>
 
+#include <SoftFog.h>
+
 // forward declarations
 class ObjectBase;
 class InGameMenu;
@@ -831,6 +833,8 @@ private:
 
     SDL_Texture* hdSwitchFadeTexture = nullptr; ///< last frame before the Classic/HD switch (F8), faded out over the new look
     Uint32  hdSwitchFadeStart = 0;              ///< SDL_GetTicks() of the last Classic/HD switch, 0 = no fade running
+
+    SoftFog softFog;                            ///< soft shroud and fog of war for the HD look
 
     bool    bShowTime = false;                  ///< Show how long this game is running
 

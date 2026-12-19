@@ -110,6 +110,7 @@ target_sources(dunelegacy
         ObjectManager.cpp
         ObjectPointer.cpp
         RadarView.cpp
+        SoftFog.cpp
         ScreenBorder.cpp
         sand.cpp
         SoundPlayer.cpp
