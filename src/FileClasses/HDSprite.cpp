@@ -167,7 +167,10 @@ int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale
     return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f * std::max(1.0f, displayScale))));
 }
 
-HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent, const HDImage& emissive)
+std::vector<LitSurface>* HDSprite::pRecordedSurfaces = nullptr;
+
+HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent, const HDImage& emissive,
+                   const HDImage& normal)
  : info(info) {
 
     if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
@@ -186,10 +189,19 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         throw std::runtime_error("HDSprite: the emissive atlas must have the same size as color.png");
     }
 
+    hasNormals = !normal.empty();
+    if(hasNormals && (normal.width != color.width || normal.height != color.height)) {
+        throw std::runtime_error("HDSprite: the normal atlas must have the same size as color.png");
+    }
+
     HDImage c = color;
     HDImage p = hasPaint ? HDSpriteUtil::buildPaintImage(color, mask) : HDImage{};
     HDImage a = hasAccent ? HDSpriteUtil::buildPaintImage(color, accent) : HDImage{};
     HDImage e = hasGlow ? emissive : HDImage{};
+    HDImage n = hasNormals ? normal : HDImage{};
+    for(size_t i = 3; i < n.pixels.size(); i += 4) {
+        n.pixels[i] = color.pixels[i];      // the opacity of the sprite
+    }
     int frame = info.frameSize;
 
     // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
@@ -198,6 +210,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
         if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
         if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
+        if(hasNormals) { n = HDSpriteUtil::downscaleHalf(n); }
         frame /= 2;
     }
 
@@ -208,6 +221,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         if(hasPaint) { paintImg[numLods] = p; }
         if(hasAccent) { accentImg[numLods] = a; }
         if(hasGlow) { emissiveImg[numLods] = e; }
+        if(hasNormals) { normalImg[numLods] = n; }
         numLods++;
 
         if(frame < 32 || frame % 2 != 0) {
@@ -217,6 +231,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
         if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
         if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
         if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
+        if(hasNormals) { n = HDSpriteUtil::downscaleHalf(n); }
         frame /= 2;
     }
 }
@@ -255,6 +270,10 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
             SDL_SetTextureBlendMode(emissiveTex[i].get(), SDL_BLENDMODE_ADD);
         }
         emissiveImg[i] = HDImage{};
+        if(hasNormals) {
+            normalTex[i] = createTextureFromImage(renderer, normalImg[i]);
+        }
+        normalImg[i] = HDImage{};
     }
     texturesCreated = true;
 }
@@ -285,6 +304,12 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     const int cell = (((frame % info.frames) + info.frames) % info.frames) * info.directions + dir;
     const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
+
+    if(pRecordedSurfaces != nullptr) {
+        pRecordedSurfaces->push_back({ hasNormals ? normalTex[lod].get() : colorTex[lod].get(), hasNormals,
+                                       { static_cast<float>(src.x), static_cast<float>(src.y), static_cast<float>(src.w), static_cast<float>(src.h) },
+                                       { dest.x * scaleX, dest.y * scaleY, dest.w * scaleX, dest.h * scaleY }, alpha });
+    }
 
     SDL_SetTextureAlphaModFloat(colorTex[lod].get(), alpha);
     sdl3::renderTexture(renderer, colorTex[lod].get(), &src, &dest);

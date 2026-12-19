@@ -49,6 +49,7 @@ struct HDSpriteManager::PackFiles {
     std::vector<uint8_t> mask;
     std::vector<uint8_t> accent;
     std::vector<uint8_t> emissive;
+    std::vector<uint8_t> normal;
     int maxFrame = 0;
 };
 
@@ -81,6 +82,9 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
         info.mask       = ini.getStringValue("Sprite", "Mask", "");
         info.accent     = ini.getStringValue("Sprite", "Accent", "");
         info.emissive   = ini.getStringValue("Sprite", "Emissive", "");
+        if((settings.video.lightQuality < 0) || (settings.video.lightQuality >= static_cast<int>(LightQuality::High))) {
+            info.normal = ini.getStringValue("Sprite", "Normal", "");       // the other levels do not use it
+        }
         if(info.emissive.empty() && (name.rfind("fx/", 0) == 0) && pFileManager->exists(dir + "glow.png")) {
             info.emissive = "glow.png";
         }
@@ -92,6 +96,7 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
         files->mask = readOptional(info.mask);
         files->accent = readOptional(info.accent);
         files->emissive = readOptional(info.emissive);
+        files->normal = readOptional(info.normal);
         files->maxFrame = HDSpriteUtil::maxFrameForScreen(info, screenTextureScale);
         return files;
     } catch(std::exception& e) {
@@ -107,7 +112,8 @@ std::unique_ptr<HDSprite> HDSpriteManager::decodePack(const PackFiles& files) {
             return filename.empty() ? HDImage{} : HDSpriteUtil::decodePNG(data);
         };
         auto sprite = std::make_unique<HDSprite>(info, HDSpriteUtil::decodePNG(files.color), decodeOptional(info.mask, files.mask), files.maxFrame,
-                                                 decodeOptional(info.accent, files.accent), decodeOptional(info.emissive, files.emissive));
+                                                 decodeOptional(info.accent, files.accent), decodeOptional(info.emissive, files.emissive),
+                                                 decodeOptional(info.normal, files.normal));
         SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", files.name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {
