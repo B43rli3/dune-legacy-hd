@@ -24,6 +24,7 @@
 #include <FileClasses/FileManager.h>
 #include <FileClasses/HDSprite.h>
 #include <FileClasses/INIFile.h>
+#include <misc/DrawingRectHelper.h>
 
 #include <algorithm>
 #include <cmath>
@@ -200,6 +201,14 @@ void HDUI::drawPart(Part part, const SDL_FRect& rect, SDL_Color glow) {
 
     const float bx = p.borderX * f;
     const float by = p.borderY * f;
+    if(part == Panel) {
+        // the panel image is slightly transparent (alpha 229): bars must hide what is under them (QS)
+        const float inset = 6.0f * fit;
+        const SDL_FRect inner = { rect.x + inset, rect.y + inset, rect.w - 2.0f * inset, rect.h - 2.0f * inset };
+        const SDL_Color c = getColor("panel_lo");
+        SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
+        SDL_RenderFillRect(renderer, &inner);
+    }
     SDL_RenderTexture9Grid(renderer, p.base[level].get(), nullptr, bx, bx, by, by, fit / f, &rect);
 
     // grain: tiled, never stretched
@@ -301,6 +310,13 @@ float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color
     SDL_SetTextureAlphaMod(t.tex.get(), color.a);
     SDL_RenderTexture(renderer, t.tex.get(), nullptr, &dest);
     return w;
+}
+
+SDL_FPoint HDUI::getLogicalScreenSize() {
+    // in a game the GUI draws into screenTexture with a render scale, the renderer then reports the texture size
+    const SDL_Rect r = getRendererSize();
+    const float s = (screenTexture != nullptr && SDL_GetRenderTarget(renderer) == screenTexture) ? screenTextureScale : 1.0f;
+    return { r.w / s, r.h / s };
 }
 
 void HDUI::drawTooltip(const std::string& text, float x, float y, float anchorX, float anchorY, float screenW, float screenH) {

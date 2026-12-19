@@ -176,8 +176,13 @@ void Button::drawOverlay(Point position) {
     SDL_Rect renderRect = getRendererSize();
 
     if(HDUI* pUI = HDUI::get()) {
-        pUI->drawTooltip(tooltipText, static_cast<float>(drawnMouseX), static_cast<float>(drawnMouseY), 0.0f, 1.0f,
-                         static_cast<float>(renderRect.w), static_cast<float>(renderRect.h));
+        const SDL_FPoint screen = HDUI::getLogicalScreenSize();
+        if(position.x + getSize().x / 2 > screen.x / 2) {
+            // buttons on the right (side bar): the tooltip goes left of the button, so it hides neither the button nor the credits
+            pUI->drawTooltip(tooltipText, static_cast<float>(position.x - 6), static_cast<float>(position.y + getSize().y / 2), 1.0f, 0.5f, screen.x, screen.y);
+        } else {
+            pUI->drawTooltip(tooltipText, static_cast<float>(drawnMouseX), static_cast<float>(drawnMouseY), 0.0f, 1.0f, screen.x, screen.y);
+        }
         return;
     }
     SDL_Rect dest = calcDrawingRect(tooltipTexture.get(), drawnMouseX, drawnMouseY, HAlign::Left, VAlign::Bottom);

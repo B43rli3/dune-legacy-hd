@@ -180,12 +180,9 @@ bool SoftFog::drawHaze(const SDL_Rect& dest) {
         const float offY = std::fmod(worldY + layer.driftY * tile * seconds, period);
         SDL_SetTextureBlendMode(pCloudTexture, layer.mode);
         SDL_SetTextureAlphaMod(pCloudTexture, layer.alpha);
-        for(float y = dest.y - offY - period; y < dest.y + dest.h; y += period) {
-            for(float x = dest.x - offX - period; x < dest.x + dest.w; x += period) {
-                const SDL_FRect cell = { x, y, period + 0.5f, period + 0.5f };   // overlap a little against seams
-                SDL_RenderTexture(renderer, pCloudTexture, nullptr, &cell);
-            }
-        }
+        // one tiled draw per layer: the tiles meet exactly, nothing is blended twice (no seams)
+        const SDL_FRect area = { dest.x - offX - period, dest.y - offY - period, dest.w + 2.0f * period, dest.h + 2.0f * period };
+        SDL_RenderTextureTiled(renderer, pCloudTexture, nullptr, period / CLOUD_SIZE, &area);
     }
 
     sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
