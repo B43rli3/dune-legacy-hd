@@ -75,8 +75,11 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
   neighbor and its roof covers the building above it.
 - Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
+  More than one frame: `--frames 2`, and `--classic-frames 0,0,0,0,0,0,1,1` writes `ClassicFrames`.
+  A `_glow.png` sheet becomes `emissive.png`.
 
 Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
+`tests/maps/hd_buildings_test.ini` shows every building with an HD pack in four house colors.
 `tests/maps/hd_refinery_test.ini` shows a harvester docking at a refinery.
 
 ## How it is drawn
