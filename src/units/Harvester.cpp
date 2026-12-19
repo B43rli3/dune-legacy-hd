@@ -107,11 +107,14 @@ void Harvester::blitToScreen()
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
-    SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
-    SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
-    SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, 1, HAlign::Center, VAlign::Center);
+    const bool bHDBody = blitHDGraphic(graphicID, angle.toFloat(), x, y);
+    if(!bHDBody) {
+        SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
+        SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
+        SDL_Rect dest = calcSpriteDrawingRect( pUnitGraphic, x, y, numImagesX, 1, HAlign::Center, VAlign::Center);
 
-    SDL_RenderCopy(renderer, pUnitGraphic, &source, &dest);
+        SDL_RenderCopy(renderer, pUnitGraphic, &source, &dest);
+    }
 
     if(isHarvesting() == true) {
 
@@ -125,12 +128,20 @@ void Harvester::blitToScreen()
                                                 Coord(-36, -24)
                                             };
 
-        SDL_Texture* pSandGraphic = pGFXManager->getZoomedObjPic(ObjPic_Harvester_Sand, getOwner()->getHouseID(), currentZoomlevel);
-
         int frame = ((currentGame->getGameCycleCount() + (getObjectID() * 10)) / HARVESTERDELAY) % (2*LASTSANDFRAME);
         if(frame > LASTSANDFRAME) {
             frame -= LASTSANDFRAME;
         }
+
+        // HD sand plume: same pivot as the HD body, Frames = LASTSANDFRAME+1 in its sprite.ini
+        if(blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, frame)) {
+            if(isBadlyDamaged()) {
+                drawSmoke(x, y);
+            }
+            return;
+        }
+
+        SDL_Texture* pSandGraphic = pGFXManager->getZoomedObjPic(ObjPic_Harvester_Sand, getOwner()->getHouseID(), currentZoomlevel);
 
         SDL_Rect sandSource = calcSpriteSourceRect(pSandGraphic, drawnAngle, NUM_ANGLES, frame, LASTSANDFRAME+1);
         SDL_Rect sandDest = calcSpriteDrawingRect(  pSandGraphic,

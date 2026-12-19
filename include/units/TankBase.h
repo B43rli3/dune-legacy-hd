@@ -44,6 +44,14 @@ public:
     int getCurrentAttackAngle() const override;
 
 protected:
+    /**
+        HD drawing for tanks: hull from graphicID, turret from gunGraphicID, each with its own angle.
+        \param turretFollowsHull  true for tanks whose classic turret always points like the hull
+                                  (Devastator, Sonic Tank, Launcher)
+        \return false if there is no HD hull; the caller then draws the classic graphics
+    */
+    bool blitHDTank(int screenX, int screenY, bool turretFollowsHull);
+
     void engageTarget() override;
     void targeting() override;
 
