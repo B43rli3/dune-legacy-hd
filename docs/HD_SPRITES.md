@@ -77,6 +77,8 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
 - `Wall` has 12 frames in the classic order: alone, left-right, up-right, up-down, down-right, up-down-right, up-left,
   up-left-right, down-left, up-down-left, down-left-right, all four. Broken ends show the same shape without damage.
   Test map for both: `tests/maps/hd_walls_test.ini`.
+- Aircraft (`Ornithopter` with 3 wing frames, `Carryall` with frame 0 = empty and 1 = with cargo, `Frigate`) have no shadow in the
+  picture: the game draws it from the outline, to the right of the aircraft. Test map: `tests/maps/hd_aircraft_test.ini`.
 - `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
   except walls: frame 0, then frame 1, then the structure, about 4 seconds in all. The classic graphics blink instead.
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
@@ -135,7 +137,7 @@ used for HD units: bake the turret position into the turret sheet.
 
 ## Effects
 
-Particles (sparks, smoke, light, dust), rocket trails, muzzle flashes and the smoke of damaged units and buildings live in `src/ParticleSystem.cpp`. They are only
+Particles (sparks, smoke, light, dust), rocket trails, muzzle flashes, the dust of vehicles and the smoke of damaged units and buildings live in `src/ParticleSystem.cpp`. They are only
 drawn: nothing is saved and the simulation never reads them. Switch off with `HD Effects = false` in `[Video]`.
 
 `data/hd/fx/<ObjPicName>/` replaces a classic explosion with an HD animation: `sprite.ini` as for units (`Directions=1`),

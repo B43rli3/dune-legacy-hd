@@ -28,6 +28,7 @@
 #include <ScreenBorder.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
 
 #include <misc/draw_util.h>
 
@@ -94,6 +95,18 @@ void AirUnit::checkPos()
 
 void AirUnit::blitToScreen()
 {
+    if(const HDSprite* pHDSprite = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
+        // the packs have no shadow: it falls to the right like the shadows in the other HD graphics, but further away
+        constexpr int SHADOW_X = 22;
+        constexpr int SHADOW_Y = 8;
+        const int tilePixels = world2zoomedWorld(TILESIZE);
+        pHDSprite->drawShadow(renderer, angle.toFloat(), screenborder->world2screenX(realX + SHADOW_X), screenborder->world2screenY(realY + SHADOW_Y),
+                              tilePixels, drawnFrame, 0.45f);
+        pHDSprite->draw(renderer, angle.toFloat(), screenborder->world2screenX(realX), screenborder->world2screenY(realY), tilePixels,
+                        getOwner()->getHouseID(), drawnFrame);
+        return;
+    }
+
     if(settings.video.rotateUnitGraphics) {
         double rotationAngleDeg = -angle.toDouble()*360.0/8.0;
 
