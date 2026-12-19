@@ -306,12 +306,7 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     texturesCreated = true;
 }
 
-void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame,
-                    float alpha, float emissiveStrength) const {
-    if(!texturesCreated) {
-        createTextures(renderer);
-    }
-
+HDSprite::Placement HDSprite::place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const {
     const float size = std::max(1.0f, info.worldScale * tilePixels);
 
     // the game may render at a higher resolution than its logical coordinates (4K, Retina):
@@ -332,6 +327,29 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     const int cell = (((frame % info.frames) + info.frames) % info.frames) * info.directions + dir;
     const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
+    return { lod, src, dest, scaleX, scaleY };
+}
+
+void HDSprite::drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame, float alpha) const {
+    if(!texturesCreated) {
+        createTextures(renderer);
+    }
+
+    const Placement p = place(renderer, angle8, screenX, screenY, tilePixels, frame);
+    SDL_Texture* pTexture = colorTex[p.lod].get();
+    SDL_SetTextureColorMod(pTexture, 0, 0, 0);
+    SDL_SetTextureAlphaModFloat(pTexture, alpha);
+    sdl3::renderTexture(renderer, pTexture, &p.src, &p.dest);
+    SDL_SetTextureColorMod(pTexture, 255, 255, 255);
+}
+
+void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame,
+                    float alpha, float emissiveStrength) const {
+    if(!texturesCreated) {
+        createTextures(renderer);
+    }
+
+    const auto [lod, src, dest, scaleX, scaleY] = place(renderer, angle8, screenX, screenY, tilePixels, frame);
 
     if(pRecordedSurfaces != nullptr) {
         pRecordedSurfaces->push_back({ hasNormals ? normalTex[lod].get() : colorTex[lod].get(), hasNormals,

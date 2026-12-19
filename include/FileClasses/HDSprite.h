@@ -164,6 +164,9 @@ public:
     void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0,
               float alpha = 1.0f, float emissiveStrength = 1.0f) const;
 
+    /// draws only the outline of a frame in black: the shadow of an aircraft on the ground. Parameters as in draw()
+    void drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame, float alpha) const;
+
     /// from now on every draw() is also added to this list, in pixels of the render target; nullptr = stop
     static void recordSurfaces(std::vector<LitSurface>* pSurfaces) { pRecordedSurfaces = pSurfaces; }
 
@@ -172,6 +175,16 @@ public:
     bool hasEmissive() const { return hasGlow; }
 
 private:
+    /// texture level, part of the atlas and place on the screen for one frame
+    struct Placement {
+        int lod;
+        SDL_Rect src;
+        SDL_FRect dest;
+        float scaleX;
+        float scaleY;
+    };
+    Placement place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const;
+
     HDSpriteInfo info;
     bool hasPaint = false;
     bool hasAccent = false;
