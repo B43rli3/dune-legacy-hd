@@ -220,7 +220,17 @@ void applyHouseRampToSurface(SDL_Surface* pSurface, int houseRampStart) {
     }
     for(const HouseRamp& ramp : houseRamps) {
         if(ramp.initialized && ramp.start == houseRampStart && pSurface->format->palette->ncolors >= ramp.start + 7) {
-            SDL_SetPaletteColors(pSurface->format->palette, ramp.colors.data(), ramp.start, 7);
+            // give the surface its own palette first: a converted surface may share the palette object
+            // with its source (sdl2-compat), and the Harkonnen original must keep the original colors
+            SDL_Palette* pOld = pSurface->format->palette;
+            SDL_Palette* pOwn = SDL_AllocPalette(pOld->ncolors);
+            if(pOwn == nullptr) {
+                return;
+            }
+            SDL_SetPaletteColors(pOwn, pOld->colors, 0, pOld->ncolors);
+            SDL_SetPaletteColors(pOwn, ramp.colors.data(), ramp.start, 7);
+            SDL_SetSurfacePalette(pSurface, pOwn);
+            SDL_FreePalette(pOwn);   // the surface holds its own reference
         }
     }
 }
