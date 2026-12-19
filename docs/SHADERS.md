@@ -1,0 +1,34 @@
+# Shaders
+
+The HD effects that need shaders run on SDL's "gpu" renderer. One HLSL source per shader in `shaders/` is compiled
+for every graphics API, so Metal, Direct3D 12 and Vulkan show the same picture:
+
+| API | Format | System |
+| --- | --- | --- |
+| Metal | MSL | macOS |
+| Direct3D 12 | DXIL | Windows |
+| Vulkan | SPIR-V | Windows, Linux |
+
+The compiled shaders are committed as headers in `src/shaders/`. Building the game needs no shader compiler.
+
+## Changing a shader
+
+Needs [dxc](https://github.com/microsoft/DirectXShaderCompiler/releases) and `spirv-cross` (MSYS2, Homebrew or apt):
+
+    python tools/shaders/build_shaders.py --dxc path/to/dxc --spirv-cross path/to/spirv-cross
+
+`--check` only reports headers that do not belong to the current source.
+
+Rules for SDL's renderer: the inputs are `TEXCOORD0` (color) and `TEXCOORD1` (texture coordinates), textures and
+samplers are in `space2`, uniforms in `space3`, and `t0` is the texture that is drawn.
+
+## Test
+
+`shader_test` draws each shader with known colors on every graphics API of the computer and compares the pixels with
+the formula on the CPU. It needs only SDL 3.4:
+
+    cmake -S tools/shaders -B build-shaders
+    cmake --build build-shaders
+    build-shaders/shader_test --bench
+
+The last line must be reached with exit code 0; `--bench` also prints the time of the light pass in 4K.

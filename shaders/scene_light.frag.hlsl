@@ -16,9 +16,10 @@ cbuffer SceneLight : register(b0, space3) {
     float3 unused;
 };
 
+// SDL's compiled vertex shader numbers its outputs TEXCOORD0, TEXCOORD1, ...; Direct3D 12 matches them by name
 struct PSInput {
-    float4 v_color : COLOR0;
-    float2 v_uv : TEXCOORD0;
+    float4 v_color : TEXCOORD0;
+    float2 v_uv : TEXCOORD1;
 };
 
 float3 rollOff(float3 c) {
