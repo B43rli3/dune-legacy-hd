@@ -112,6 +112,12 @@ public:
     */
     void addVehicleDust(Uint32 seed, float x, float y, float dx, float dy, float scale, Uint32 cycle);
 
+    /**
+        Sand thrown up by a sandworm.
+        \param radius      the puffs start at about this distance (world pixels) from x, y: 0 = above the worm, larger = ring around the mouth
+    */
+    void addWormSand(float x, float y, float radius, float scale, int count, Uint32 cycle);
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 

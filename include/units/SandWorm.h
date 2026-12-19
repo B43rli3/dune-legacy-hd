@@ -84,6 +84,9 @@ protected:
     void sleep();
     bool sleepOrDie();
 
+    /// HD look: throws up sand at the worm, only drawn, the simulation does not know about it
+    void throwUpSand(float radius, float scale, int count) const;
+
 private:
     // sandworm state
     Sint32      kills;                      ///< How many units does this sandworm alreay killed?

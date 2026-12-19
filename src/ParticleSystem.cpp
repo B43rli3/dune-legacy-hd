@@ -198,6 +198,26 @@ void ParticleSystem::addVehicleDust(Uint32 seed, float x, float y, float dx, flo
     addPuff(x, y, 13.0f * scale, random(34.0f, 50.0f) * scale, color, 0.6f, 0.10f, cycle, static_cast<Uint32>(random(55.0f, 90.0f)));
 }
 
+void ParticleSystem::addWormSand(float x, float y, float radius, float scale, int count, Uint32 cycle) {
+    if(!isEnabled()) {
+        return;
+    }
+
+    for(int i = 0; i < count; i++) {
+        // lighter and darker than the ground, sand in its own color cannot be seen on sand
+        const SDL_Color color = (i % 3 == 2) ? SDL_Color{ 150, 108, 66, 255 } : SDL_Color{ 244, 222, 180, 255 };
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = radius + random(0.0f, 18.0f);
+        addPuff(x + distance * std::cos(direction), y + distance * std::sin(direction), 8.0f * scale, random(22.0f, 36.0f) * scale,
+                color, 0.6f, 0.15f, cycle, static_cast<Uint32>(random(35.0f, 70.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(0.5f, 1.4f) * scale;
+        p.vx = v * std::cos(direction);
+        p.vy = v * std::sin(direction);
+        p.drag = 0.05f;
+    }
+}
+
 void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cycle) {
     const int tileX = static_cast<int>(std::floor(x / TILESIZE));
     const int tileY = static_cast<int>(std::floor(y / TILESIZE));
