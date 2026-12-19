@@ -375,10 +375,12 @@ cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 ## Continuous Integration
 
-Builds and tests run locally (Mac, Linux, Windows PC). GitHub Actions does not run
-automatically on pushes or pull requests, so no Actions minutes are used.
+Every pull request gets one small automatic check (`.github/workflows/linux-check.yml`): it
+compiles the game on Linux and draws every HD unit pack. It only uses a standard runner, which
+is free for public repositories, stores no artifacts or caches, and is skipped if the
+repository is private. Game tests and the Mac and Windows builds run locally.
 
-To build on GitHub anyway, start the workflow by hand: Actions > Build Dune Legacy >
+To build packages on GitHub, start the workflow by hand: Actions > Build Dune Legacy >
 Run workflow, and choose the platform (all, linux, windows, macos):
 
 - **Windows** (x64) - MSVC + vcpkg, ZIP installer
