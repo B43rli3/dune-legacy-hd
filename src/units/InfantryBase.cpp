@@ -110,6 +110,12 @@ void InfantryBase::assignToMap(const Coord& pos) {
 }
 
 void InfantryBase::blitToScreen() {
+    // HD packs: 0 = standing, 1 = left step, 2 = right step; the classic order is 0, 1, 2, 1
+    static constexpr int hdWalkCycle[4] = { 0, 1, 0, 2 };
+    if(blitHDGraphic(graphicID, angle.toFloat(), screenborder->world2screenX(realX), screenborder->world2screenY(realY), hdWalkCycle[(walkFrame/10) % 4])) {
+        return;
+    }
+
     SDL_Rect dest = calcSpriteDrawingRect(  graphic[currentZoomlevel],
                                             screenborder->world2screenX(realX),
                                             screenborder->world2screenY(realY),

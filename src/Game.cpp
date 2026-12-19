@@ -153,6 +153,10 @@ Game::~Game() {
         SDL_DestroyTexture(hdSwitchFadeTexture);
         hdSwitchFadeTexture = nullptr;
     }
+    if(zoomTexture != nullptr) {
+        SDL_DestroyTexture(zoomTexture);
+        zoomTexture = nullptr;
+    }
     
     // Clean up cursor manager
     cursorManager.cleanup();
@@ -1390,7 +1394,137 @@ void Game::startTestEffects()
     }
 }
 
-void Game::drawScreen()
+namespace {
+    constexpr Uint32 ZOOM_MS = 220;             ///< duration of the zoom animation
+    constexpr float SCROLL_EASE_TIME = 0.06f;   ///< seconds until the camera has reached about 2/3 of its speed
+
+    /// how many pixels on the screen one world pixel takes at a zoom level, see world2zoomedWorld()
+    float getZoomScale(int zoomlevel) {
+        return (zoomlevel == 0) ? 0.25f : ((zoomlevel == 1) ? 0.5f : 0.75f);
+    }
+}
+
+Game::CameraView Game::getCameraView() const {
+    const Coord center = screenborder->getCurrentCenter();
+    const CameraView target = { static_cast<float>(center.x), static_cast<float>(center.y), 1.0f / getZoomScale(currentZoomlevel) };
+    if(zoomStart == 0) {
+        return target;
+    }
+
+    const float t = std::min(1.0f, static_cast<float>(SDL_GetTicks() - zoomStart) / ZOOM_MS);
+    const float eased = t * t * (3.0f - 2.0f * t);
+    // a linear change of position and size keeps the view inside the map when both ends are inside
+    return { zoomFrom.x + (target.x - zoomFrom.x) * eased,
+             zoomFrom.y + (target.y - zoomFrom.y) * eased,
+             zoomFrom.worldPerPixel + (target.worldPerPixel - zoomFrom.worldPerPixel) * eased };
+}
+
+void Game::setZoomLevel(int zoomlevel, const Coord* pFixedScreenPos) {
+    if(zoomlevel == currentZoomlevel) {
+        return;
+    }
+
+    Coord center = screenborder->getCurrentCenter();
+    if(pFixedScreenPos != nullptr) {
+        // what is under the mouse stays under the mouse
+        const SDL_Rect& board = screenborder->getGameBoardRect();
+        const float change = 1.0f / getZoomScale(currentZoomlevel) - 1.0f / getZoomScale(zoomlevel);
+        center.x += static_cast<int>(std::lround((pFixedScreenPos->x - (board.x + board.w / 2)) * change));
+        center.y += static_cast<int>(std::lround((pFixedScreenPos->y - (board.y + board.h / 2)) * change));
+    }
+
+    if(settings.video.hdGraphics) {
+        const bool running = (zoomStart != 0);
+        zoomFrom = getCameraView();
+        zoomDrawLevel = std::min({zoomlevel, currentZoomlevel, running ? zoomDrawLevel : currentZoomlevel});
+        zoomStart = std::max<Uint32>(SDL_GetTicks(), 1);
+    }
+
+    currentZoomlevel = zoomlevel;
+    screenborder->adjustScreenBorderToMapsize(currentGameMap->getSizeX(), currentGameMap->getSizeY());
+    screenborder->setNewScreenCenter(center);
+}
+
+void Game::zoomWithMouseWheel(bool in) {
+    const SDL_Rect& board = screenborder->getGameBoardRect();
+    const SDL_Point mouse = { drawnMouseX, drawnMouseY };
+    if(!settings.video.hdGraphics || (pInGameMenu != nullptr) || (pInGameMentat != nullptr) || !SDL_PointInRect(&mouse, &board)) {
+        return;
+    }
+
+    // touchpads send many small steps: one level at a time
+    if((zoomStart != 0) && (SDL_GetTicks() - zoomStart < ZOOM_MS / 2)) {
+        return;
+    }
+
+    const Coord mousePos(mouse.x, mouse.y);
+    setZoomLevel(std::clamp(currentZoomlevel + (in ? 1 : -1), 0, 2), &mousePos);
+}
+
+void Game::updateCamera() {
+    const Uint64 now = SDL_GetPerformanceCounter();
+    const float seconds = (lastCameraUpdate == 0) ? 0.0f : std::min(0.1f, static_cast<float>(getElapsedMs(lastCameraUpdate, now) / 1000.0));
+    lastCameraUpdate = now;
+
+    if((zoomStart != 0) && (!settings.video.hdGraphics || (SDL_GetTicks() - zoomStart >= ZOOM_MS))) {
+        zoomStart = 0;
+    }
+
+    if(!settings.video.hdGraphics) {
+        cameraSpeedX = cameraSpeedY = 0.0f;
+        return;
+    }
+
+    // as fast as the classic scrolling at normal game speed, but independent of game speed and frame rate
+    const float fullSpeed = settings.general.scrollSpeed * (1000.0f / GAMESPEED_DEFAULT);
+    const float approach = 1.0f - std::exp(-seconds / SCROLL_EASE_TIME);
+    const auto ease = [&](float& speed, bool back, bool forth) {
+        const float wanted = fullSpeed * ((forth ? 1.0f : 0.0f) - (back ? 1.0f : 0.0f));
+        speed += (wanted - speed) * approach;
+        if((wanted == 0.0f) && (std::abs(speed) < fullSpeed * 0.02f)) {
+            speed = 0.0f;
+        }
+    };
+    ease(cameraSpeedX, scrollLeftMode, scrollRightMode);
+    ease(cameraSpeedY, scrollUpMode, scrollDownMode);
+    screenborder->scrollBy(cameraSpeedX * seconds, cameraSpeedY * seconds);
+}
+
+void Game::drawWorldZooming() {
+    const CameraView view = getCameraView();
+
+    // Sprites only exist for the three zoom levels: draw the world at the level that shows more and enlarge the part in view
+    const ScreenBorder finalBorder = *screenborder;
+    const int finalZoomlevel = currentZoomlevel;
+    currentZoomlevel = zoomDrawLevel;
+    screenborder->adjustScreenBorderToMapsize(currentGameMap->getSizeX(), currentGameMap->getSizeY());
+    screenborder->setNewScreenCenter(Coord(static_cast<int>(std::lround(view.x)), static_cast<int>(std::lround(view.y))));
+    drawWorld();
+
+    const SDL_Rect board = screenborder->getGameBoardRect();
+    const Coord drawnCenter = screenborder->getCurrentCenter();
+    const float drawScale = getZoomScale(zoomDrawLevel);
+    const float part = std::min(1.0f, view.worldPerPixel * drawScale);
+    *screenborder = finalBorder;
+    currentZoomlevel = finalZoomlevel;
+
+    copyScreen(zoomTexture);
+    if(zoomTexture == nullptr) {
+        return;
+    }
+
+    const float pixels = screenTextureScale;    // pixels of the texture per unit on the screen
+    const float centerX = board.x + board.w * 0.5f + (view.x - drawnCenter.x) * drawScale;
+    const float centerY = board.y + board.h * 0.5f + (view.y - drawnCenter.y) * drawScale;
+    const SDL_FRect source = { (centerX - board.w * part * 0.5f) * pixels, (centerY - board.h * part * 0.5f) * pixels,
+                               board.w * part * pixels, board.h * part * pixels };
+    const SDL_FRect dest = { static_cast<float>(board.x), static_cast<float>(board.y), static_cast<float>(board.w), static_cast<float>(board.h) };
+    SDL_SetTextureScaleMode(zoomTexture, SDL_SCALEMODE_LINEAR);
+    SDL_SetTextureBlendMode(zoomTexture, SDL_BLENDMODE_NONE);
+    SDL_RenderTexture(renderer, zoomTexture, &source, &dest);
+}
+
+void Game::drawWorld()
 {
     Coord TopLeftTile = screenborder->getTopLeftTile();
     Coord BottomRightTile = screenborder->getBottomRightTile();
@@ -1554,9 +1688,20 @@ void Game::drawScreen()
         }
     }
 
-/////////////draw placement position
+}
 
-    if(currentCursorMode == CursorMode_Placing) {
+void Game::drawScreen()
+{
+    const bool zooming = (zoomStart != 0);
+    if(zooming) {
+        drawWorldZooming();
+    } else {
+        drawWorld();
+    }
+
+///////////draw placement position
+
+    if(!zooming && (currentCursorMode == CursorMode_Placing)) {
         //if user has selected to place a structure
 
         if(screenborder->isScreenCoordInsideMap(drawnMouseX, drawnMouseY)) {
@@ -1624,7 +1769,7 @@ void Game::drawScreen()
     }
 
 ///////////draw game selection rectangle
-    if(selectionMode) {
+    if(selectionMode && !zooming) {
 
         int finalMouseX = drawnMouseX;
         int finalMouseY = drawnMouseY;
@@ -1650,7 +1795,7 @@ void Game::drawScreen()
 
 ///////////draw action indicator
 
-    if((indicatorFrame != NONE_ID) && (screenborder->isInsideScreen(indicatorPosition, Coord(TILESIZE,TILESIZE)) == true)) {
+    if(!zooming && (indicatorFrame != NONE_ID) && (screenborder->isInsideScreen(indicatorPosition, Coord(TILESIZE,TILESIZE)) == true)) {
         SDL_Texture* pUIIndicator = pGFXManager->getUIGraphic(UI_Indicator);
         SDL_Rect source = calcSpriteSourceRect(pUIIndicator, indicatorFrame, 3);
         SDL_Rect drawLocation = calcSpriteDrawingRect(  pUIIndicator,
@@ -1779,7 +1924,10 @@ void Game::doInput()
 
                 case SDL_EVENT_MOUSE_WHEEL: {
                     if (event.wheel.integer_y != 0) {
-                        pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,(event.wheel.integer_y > 0));
+                        const bool up = (event.wheel.integer_y > 0);
+                        if(!pInterface->handleMouseWheel(drawnMouseX,drawnMouseY,up)) {
+                            zoomWithMouseWheel(up);
+                        }
                     }
                 } break;
 
@@ -1992,7 +2140,11 @@ void Game::doInput()
         scrollRightMode = (drawnMouseX >= getRendererWidth()-1-SCROLLBORDER) || keystate[SDL_SCANCODE_RIGHT];
         scrollUpMode = (drawnMouseY <= SCROLLBORDER) || keystate[SDL_SCANCODE_UP];
 
-        if(scrollLeftMode && scrollRightMode) {
+        if(settings.video.hdGraphics) {
+            // updateCamera() moves the view in every frame, here we only find out where to
+            scrollLeftMode = scrollLeftMode && screenborder->canScrollLeft();
+            scrollRightMode = scrollRightMode && screenborder->canScrollRight();
+        } else if(scrollLeftMode && scrollRightMode) {
             // do nothing
         } else if(scrollLeftMode) {
             scrollLeftMode = screenborder->scrollLeft();
@@ -2000,7 +2152,10 @@ void Game::doInput()
             scrollRightMode = screenborder->scrollRight();
         }
 
-        if(scrollDownMode && scrollUpMode) {
+        if(settings.video.hdGraphics) {
+            scrollDownMode = scrollDownMode && screenborder->canScrollDown();
+            scrollUpMode = scrollUpMode && screenborder->canScrollUp();
+        } else if(scrollDownMode && scrollUpMode) {
             // do nothing
         } else if(scrollDownMode) {
             scrollDownMode = screenborder->scrollDown();
@@ -2362,40 +2517,50 @@ namespace {
     constexpr Uint32 HD_SWITCH_FADE_MS = 300;   ///< duration of the cross fade after the Classic/HD switch
 }
 
+void Game::copyScreen(SDL_Texture*& texture) {
+    if(screenTexture == nullptr) {
+        return;
+    }
+
+    int w = 0;
+    int h = 0;
+    sdl3::queryTexture(screenTexture, nullptr, nullptr, &w, &h);
+    if(texture != nullptr) {
+        int oldW = 0;
+        int oldH = 0;
+        sdl3::queryTexture(texture, nullptr, nullptr, &oldW, &oldH);
+        if((oldW != w) || (oldH != h)) {
+            SDL_DestroyTexture(texture);
+            texture = nullptr;
+        }
+    }
+    if(texture == nullptr) {
+        texture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h);
+    }
+    if(texture == nullptr) {
+        return;
+    }
+
+    SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, texture);
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    // copy only the colors and keep the copy opaque: the HD terrain uses the alpha channel of the screen
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    const SDL_BlendMode colorOnly = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
+                                                               SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    SDL_SetTextureBlendMode(screenTexture, colorOnly);
+    sdl3::renderTexture(renderer, screenTexture, nullptr, nullptr);
+    SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
+    setRenderTarget(pOldTarget);
+}
+
 void Game::toggleHDGraphics() {
     // keep the last frame to fade it out over the new look
-    if(screenTexture != nullptr) {
-        int w = 0;
-        int h = 0;
-        sdl3::queryTexture(screenTexture, nullptr, nullptr, &w, &h);
-        int fadeW = 0;
-        int fadeH = 0;
-        if(hdSwitchFadeTexture != nullptr) {
-            sdl3::queryTexture(hdSwitchFadeTexture, nullptr, nullptr, &fadeW, &fadeH);
-        }
-        if((hdSwitchFadeTexture != nullptr) && ((fadeW != w) || (fadeH != h))) {
-            SDL_DestroyTexture(hdSwitchFadeTexture);
-            hdSwitchFadeTexture = nullptr;
-        }
-        if(hdSwitchFadeTexture == nullptr) {
-            hdSwitchFadeTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h);
-        }
-        if(hdSwitchFadeTexture != nullptr) {
-            SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
-            SDL_SetRenderTarget(renderer, hdSwitchFadeTexture);
-            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-            // copy only the colors and keep the copy opaque: the HD terrain uses the alpha channel of the screen
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-            SDL_RenderClear(renderer);
-            const SDL_BlendMode colorOnly = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD,
-                                                                       SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
-            SDL_SetTextureBlendMode(screenTexture, colorOnly);
-            sdl3::renderTexture(renderer, screenTexture, nullptr, nullptr);
-            SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
-            setRenderTarget(pOldTarget);
-            SDL_SetTextureBlendMode(hdSwitchFadeTexture, SDL_BLENDMODE_BLEND);
-            hdSwitchFadeStart = std::max<Uint32>(SDL_GetTicks(), 1);
-        }
+    copyScreen(hdSwitchFadeTexture);
+    if(hdSwitchFadeTexture != nullptr) {
+        SDL_SetTextureBlendMode(hdSwitchFadeTexture, SDL_BLENDMODE_BLEND);
+        hdSwitchFadeStart = std::max<Uint32>(SDL_GetTicks(), 1);
     }
 
     settings.video.hdGraphics = !settings.video.hdGraphics;
@@ -2434,6 +2599,7 @@ void Game::drawHDSwitchFade() {
 void Game::renderFrame() {
     const Uint64 renderStart = SDL_GetPerformanceCounter();
     
+    updateCamera();
     updateScreenTexture();   // follows fullscreen toggles / display changes
     setRenderTarget(screenTexture);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -3698,24 +3864,15 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_F1: {
-            Coord oldCenterCoord = screenborder->getCurrentCenter();
-            currentZoomlevel = 0;
-            screenborder->adjustScreenBorderToMapsize(currentGameMap->getSizeX(), currentGameMap->getSizeY());
-            screenborder->setNewScreenCenter(oldCenterCoord);
+            setZoomLevel(0);
         } break;
 
         case SDLK_F2: {
-            Coord oldCenterCoord = screenborder->getCurrentCenter();
-            currentZoomlevel = 1;
-            screenborder->adjustScreenBorderToMapsize(currentGameMap->getSizeX(), currentGameMap->getSizeY());
-            screenborder->setNewScreenCenter(oldCenterCoord);
+            setZoomLevel(1);
         } break;
 
         case SDLK_F3: {
-            Coord oldCenterCoord = screenborder->getCurrentCenter();
-            currentZoomlevel = 2;
-            screenborder->adjustScreenBorderToMapsize(currentGameMap->getSizeX(), currentGameMap->getSizeY());
-            screenborder->setNewScreenCenter(oldCenterCoord);
+            setZoomLevel(2);
         } break;
 
         case SDLK_F4: {

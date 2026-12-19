@@ -103,6 +103,35 @@ bool ScreenBorder::scrollDown() {
     }
 }
 
+/// Moves one axis of the view, see ScreenBorder::scrollBy()
+static void scrollAxis(int& low, int& high, float& rest, float distance, int worldSize) {
+    // whole pixels on the screen only: otherwise tiles and units are rounded differently and wobble against each other
+    const int step = (currentZoomlevel == 0) ? 4 : ((currentZoomlevel == 1) ? 2 : 1);
+
+    rest += distance;
+    const int steps = static_cast<int>(rest / step);
+    if(steps == 0) {
+        return;
+    }
+    rest -= static_cast<float>(steps * step);
+
+    const int size = high - low;
+    const int maxLow = std::max(0, worldSize - size);
+    const int wanted = low + steps * step;
+    if((wanted <= 0) || (wanted >= maxLow)) {
+        low = (wanted <= 0) ? 0 : maxLow;
+        rest = 0.0f;
+    } else {
+        low = wanted - (wanted % step);
+    }
+    high = low + size;
+}
+
+void ScreenBorder::scrollBy(float dx, float dy) {
+    scrollAxis(topLeftCorner.x, bottomRightCorner.x, scrollRestX, dx, mapSizeX * TILESIZE);
+    scrollAxis(topLeftCorner.y, bottomRightCorner.y, scrollRestY, dy, mapSizeY * TILESIZE);
+}
+
 void ScreenBorder::adjustScreenBorderToMapsize(int newMapSizeX, int newMapSizeY) {
     mapSizeX = newMapSizeX;
     mapSizeY = newMapSizeY;
