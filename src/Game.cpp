@@ -2642,7 +2642,7 @@ void Game::onOptions()
         // don't show menu
         quitGame();
     } else {
-        Uint32 color = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()] + 3]);
+        Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()] + 3));
         pInGameMenu = std::make_unique<InGameMenu>((gameType == GameType::CustomMultiplayer), color);
         bMenu = true;
         pauseGame();

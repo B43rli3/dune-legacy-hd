@@ -176,6 +176,65 @@ void drawRect(SDL_Surface *surface, int x1, int y1, int x2, int y2, Uint32 color
     }
 }
 
+namespace {
+    struct HouseRamp {
+        int start;
+        SDL_Color target;
+        std::array<SDL_Color, 7> colors;
+        bool initialized;
+    };
+    std::array<HouseRamp, 2> houseRamps = { {
+        { PALCOLOR_FREMEN,    { 212, 170,  90, 255 }, {}, false },
+        { PALCOLOR_MERCENARY, {  20, 190, 200, 255 }, {}, false },
+    } };
+}
+
+void initHouseRampColors(const Palette& pal) {
+    for(HouseRamp& ramp : houseRamps) {
+        const SDL_Color first = pal[ramp.start];
+        const float firstValue = std::max(1, std::max<int>(first.r, std::max(first.g, first.b))) / 255.0f;
+        for(int i = 0; i < 7; i++) {
+            const SDL_Color c = pal[ramp.start + i];
+            const float value = std::max<int>(c.r, std::max(c.g, c.b)) / 255.0f;
+            const float f = std::min(1.0f, value / firstValue);
+            ramp.colors[i] = { static_cast<Uint8>(std::lround(ramp.target.r * f)),
+                               static_cast<Uint8>(std::lround(ramp.target.g * f)),
+                               static_cast<Uint8>(std::lround(ramp.target.b * f)), c.a };
+        }
+        ramp.initialized = true;
+    }
+}
+
+SDL_Color getHouseRampColor(int paletteIndex) {
+    for(const HouseRamp& ramp : houseRamps) {
+        if(ramp.initialized && paletteIndex >= ramp.start && paletteIndex < ramp.start + 7) {
+            return ramp.colors[paletteIndex - ramp.start];
+        }
+    }
+    return palette[paletteIndex];
+}
+
+void applyHouseRampToSurface(SDL_Surface* pSurface, int houseRampStart) {
+    if(pSurface == nullptr || pSurface->format->BytesPerPixel != 1 || pSurface->format->palette == nullptr) {
+        return;
+    }
+    for(const HouseRamp& ramp : houseRamps) {
+        if(ramp.initialized && ramp.start == houseRampStart && pSurface->format->palette->ncolors >= ramp.start + 7) {
+            // give the surface its own palette first: a converted surface may share the palette object
+            // with its source (sdl2-compat), and the Harkonnen original must keep the original colors
+            SDL_Palette* pOld = pSurface->format->palette;
+            SDL_Palette* pOwn = SDL_AllocPalette(pOld->ncolors);
+            if(pOwn == nullptr) {
+                return;
+            }
+            SDL_SetPaletteColors(pOwn, pOld->colors, 0, pOld->ncolors);
+            SDL_SetPaletteColors(pOwn, ramp.colors.data(), ramp.start, 7);
+            SDL_SetSurfacePalette(pSurface, pOwn);
+            SDL_FreePalette(pOwn);   // the surface holds its own reference
+        }
+    }
+}
+
 sdl2::surface_ptr renderReadSurface(SDL_Renderer* renderer) {
     assert(renderer == ::renderer);
     const SDL_Rect rendererSize = getRendererSize();

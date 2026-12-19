@@ -21,6 +21,7 @@
 #include "DefaultObjectInterface.h"
 
 #include <globals.h>
+#include <misc/draw_util.h>
 
 #include <FileClasses/GFXManager.h>
 #include <FileClasses/TextManager.h>
@@ -45,7 +46,7 @@ public:
 
 protected:
     explicit UnitInterface(int objectID) : DefaultObjectInterface(objectID) {
-        Uint32 color = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()]+3]);
+        Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
         mainHBox.addWidget(HSpacer::create(4));
 

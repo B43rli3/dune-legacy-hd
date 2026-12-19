@@ -31,9 +31,9 @@ const std::array<SDL_Color, 6> houseColors = { {
     { 190,  30,  25, 255 },
     {  40,  80, 200, 255 },
     {  40, 150,  60, 255 },
-    { 190, 150,  70, 255 },
+    { 212, 170,  90, 255 },   // Fremen: sand, same as the palette ramp (initHouseRampColors)
     { 130,  50, 160, 255 },
-    { 210, 150,  30, 255 },
+    {  20, 190, 200, 255 },   // Mercenaries: turquoise (Christian, 2026-12-19; gold was too close to the Fremen sand, orange to Harkonnen)
 } };
 
 HDImage decodePNG(const std::vector<uint8_t>& fileData) {

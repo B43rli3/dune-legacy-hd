@@ -18,6 +18,7 @@
 #include <Menu/CustomGameStatsMenu.h>
 
 #include <globals.h>
+#include <misc/draw_util.h>
 
 #include <misc/FileSystem.h>
 #include <misc/format.h>
@@ -41,7 +42,7 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
 
     setWindowWidget(&windowWidget);
 
-    Uint32 localHouseColor = SDL2RGB(palette[houseToPaletteIndex[pLocalHouse->getHouseID()]+3]);
+    Uint32 localHouseColor = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
     windowWidget.addWidget(&mainVBox, Point(24,23), Point(getRendererWidth() - 48, getRendererHeight() - 32));
 
@@ -98,8 +99,8 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
         House* pHouse = currentGame->getHouse(i);
 
         if(pHouse != nullptr) {
-            Uint32 textcolor = SDL2RGB(palette[houseToPaletteIndex[i]+3]);
-            Uint32 progresscolor = SDL2RGB(palette[houseToPaletteIndex[i]+1]);
+            Uint32 textcolor = SDL2RGB(getHouseRampColor(houseToPaletteIndex[i]+3));
+            Uint32 progresscolor = SDL2RGB(getHouseRampColor(houseToPaletteIndex[i]+1));
 
             curHouseStat.houseName.setText(_("House") + " " + getHouseNameByNumber((HOUSETYPE) i));
             curHouseStat.houseName.setTextColor(textcolor);

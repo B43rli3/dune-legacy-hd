@@ -18,6 +18,7 @@
 #include <GUI/dune/InGameSettingsMenu.h>
 
 #include <globals.h>
+#include <misc/draw_util.h>
 
 #include <FileClasses/GFXManager.h>
 #include <FileClasses/TextManager.h>
@@ -33,8 +34,8 @@
 
 InGameSettingsMenu::InGameSettingsMenu() : Window(0,0,0,0) {
     int houseID = pLocalHouse->getHouseID();
-    Uint32 color1 = SDL2RGB(palette[houseToPaletteIndex[houseID]+2]);
-    Uint32 color2 = SDL2RGB(palette[houseToPaletteIndex[houseID]+3]);
+    Uint32 color1 = SDL2RGB(getHouseRampColor(houseToPaletteIndex[houseID]+2));
+    Uint32 color2 = SDL2RGB(getHouseRampColor(houseToPaletteIndex[houseID]+3));
 
     // set up window
     SDL_Texture *pBackground = pGFXManager->getUIGraphic(UI_OptionsMenu, houseID);
