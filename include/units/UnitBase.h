@@ -275,6 +275,7 @@ protected:
         \return false if not drawn; the caller then draws the classic graphics
     */
     bool blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8);
+    bool blitHDHullAndTurret(int screenX, int screenY, const class HDSprite* pTurret, float turretAngle8);
 
 
     void updateVisibleUnits();

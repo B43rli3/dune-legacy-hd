@@ -38,6 +38,39 @@ static std::vector<uint8_t> readWholeFile(const std::string& filename) {
     return data;
 }
 
+std::unique_ptr<HDSprite> HDSpriteManager::load(const std::string& name) {
+    const std::string dir = "hd/units/" + name + "/";
+    if(!pFileManager->exists(dir + "sprite.ini")) {
+        return nullptr;
+    }
+
+    try {
+        INIFile ini(pFileManager->openFile(dir + "sprite.ini").get());
+        HDSpriteInfo info;
+        info.directions = ini.getIntValue("Sprite", "Directions", info.directions);
+        info.frames     = ini.getIntValue("Sprite", "Frames", info.frames);
+        info.frameSize  = ini.getIntValue("Sprite", "FrameSize", info.frameSize);
+        info.columns    = ini.getIntValue("Sprite", "Columns", info.columns);
+        info.anchorX    = ini.getFloatValue("Sprite", "AnchorX", info.anchorX);
+        info.anchorY    = ini.getFloatValue("Sprite", "AnchorY", info.anchorY);
+        info.worldScale = ini.getFloatValue("Sprite", "WorldScale", info.worldScale);
+        info.mask       = ini.getStringValue("Sprite", "Mask", "");
+
+        HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
+        HDImage mask;
+        if(!info.mask.empty()) {
+            mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
+        }
+
+        auto sprite = std::make_unique<HDSprite>(info, color, mask, HDSpriteUtil::maxFrameForScreen(info));
+        SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", name.c_str(), info.directions, info.frames, info.frameSize);
+        return sprite;
+    } catch(std::exception& e) {
+        SDL_Log("Warning: HD sprite for '%s' could not be loaded, using the classic graphic: %s", name.c_str(), e.what());
+        return nullptr;
+    }
+}
+
 const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
     if(!settings.video.hdUnits || objPicID >= NUM_OBJPICS) {
         return nullptr;
@@ -50,35 +83,19 @@ const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
 
     if(!tried[objPicID]) {
         tried[objPicID] = true;
-
-        const std::string dir = "hd/units/" + ObjPicNames.at(objPicID) + "/";
-        if(pFileManager->exists(dir + "sprite.ini")) {
-            try {
-                INIFile ini(pFileManager->openFile(dir + "sprite.ini").get());
-                HDSpriteInfo info;
-                info.directions = ini.getIntValue("Sprite", "Directions", info.directions);
-                info.frames     = ini.getIntValue("Sprite", "Frames", info.frames);
-                info.frameSize  = ini.getIntValue("Sprite", "FrameSize", info.frameSize);
-                info.columns    = ini.getIntValue("Sprite", "Columns", info.columns);
-                info.anchorX    = ini.getFloatValue("Sprite", "AnchorX", info.anchorX);
-                info.anchorY    = ini.getFloatValue("Sprite", "AnchorY", info.anchorY);
-                info.worldScale = ini.getFloatValue("Sprite", "WorldScale", info.worldScale);
-                info.mask       = ini.getStringValue("Sprite", "Mask", "");
-
-                HDImage color = HDSpriteUtil::decodePNG(readWholeFile(dir + "color.png"));
-                HDImage mask;
-                if(!info.mask.empty()) {
-                    mask = HDSpriteUtil::decodePNG(readWholeFile(dir + info.mask));
-                }
-
-                sprites[objPicID] = std::make_unique<HDSprite>(info, color, mask);
-                SDL_Log("HD sprite for '%s' loaded: %d directions, %d px frames", ObjPicNames.at(objPicID).c_str(), info.directions, info.frameSize);
-            } catch(std::exception& e) {
-                SDL_Log("Warning: HD sprite for '%s' could not be loaded, using the classic graphic: %s", ObjPicNames.at(objPicID).c_str(), e.what());
-                sprites[objPicID].reset();
-            }
-        }
+        sprites[objPicID] = load(ObjPicNames.at(objPicID));
     }
 
     return sprites[objPicID].get();
+}
+
+const HDSprite* HDSpriteManager::getSprite(const std::string& name) {
+    if(!settings.video.hdUnits) {
+        return nullptr;
+    }
+    auto iter = namedSprites.find(name);
+    if(iter == namedSprites.end()) {
+        iter = namedSprites.emplace(name, load(name)).first;
+    }
+    return iter->second.get();
 }

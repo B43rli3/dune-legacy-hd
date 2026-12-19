@@ -121,6 +121,11 @@ int directionForAngle(float angle8, int directions) {
 } // namespace HDSpriteUtil
 
 
+int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info) {
+    // 80 px per tile keeps about 1.7x the size the largest zoom level (48 px per tile) shows
+    return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f)));
+}
+
 HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame)
  : info(info) {
 

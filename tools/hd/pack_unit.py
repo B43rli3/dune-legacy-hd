@@ -20,8 +20,11 @@ ap.add_argument("unit")
 ap.add_argument("--layer", action="append", required=True,
                 help="pipeline layer = Dune Legacy ObjPic name, e.g. hull=Tank_Base")
 ap.add_argument("--out", default="data/hd/units")
-ap.add_argument("--world-scale", type=float, default=1.6,
-                help="frame width in map tiles (compose.py ingame preview uses 1.6)")
+ap.add_argument("--tiles-per-256px", type=float, default=1.6,
+                help="pixel density: map tiles covered by 256 px (battle tank reference, 1.6). "
+                     "WorldScale = frame / 256 * this, so 320 px frames become 2.0 tiles at the same density")
+ap.add_argument("--world-scale", type=float, default=None,
+                help="override WorldScale (frame width in map tiles) directly")
 a = ap.parse_args()
 
 def to_grid(strip, frame, dirs, cols):
@@ -54,6 +57,6 @@ for spec in a.layer:
                 f"FrameSize={frame}\n"
                 f"Columns={cols}\n"
                 "AnchorX=0.5\nAnchorY=0.5\n"
-                f"WorldScale={a.world_scale}\n"
+                f"WorldScale={(a.world_scale if a.world_scale else round(frame / 256 * a.tiles_per_256px, 4))}\n"
                 f"Mask={'mask.png' if has_mask else ''}\n")
     print(f"{objpic}: {dirs} directions, {frame}px frames, {cols} columns, mask={has_mask}")

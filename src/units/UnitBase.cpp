@@ -307,14 +307,23 @@ bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, i
 }
 
 bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8) {
-    // only all-HD: Sonic Tank and Launcher share the battle tank hull, and a classic
-    // pixel-art turret on an HD hull looks wrong, so both packs must exist
-    if((pGFXManager->getHDSprite(graphicID) == nullptr) || (pGFXManager->getHDSprite(turretObjPicID) == nullptr)) {
+    return blitHDHullAndTurret(screenX, screenY, pGFXManager->getHDSprite(turretObjPicID), turretAngle8);
+}
+
+bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, const HDSprite* pTurret, float turretAngle8) {
+    // only all-HD: Sonic Tank, Launcher and Deviator share the battle tank hull, and a classic
+    // pixel-art turret on an HD hull looks wrong, so both packs must exist.
+    // Hull and turret are both centered on the unit's pivot: the turret offset is baked into
+    // the HD sheets, the classic offset tables are not applied here.
+    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    if((pHull == nullptr) || (pTurret == nullptr)) {
         return false;
     }
 
-    blitHDGraphic(graphicID, angle.toFloat(), screenX, screenY);
-    blitHDGraphic(turretObjPicID, turretAngle8, screenX, screenY);
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const int house = getOwner()->getHouseID();
+    pHull->draw(renderer, angle.toFloat(), screenX, screenY, tilePixels, house);
+    pTurret->draw(renderer, turretAngle8, screenX, screenY, tilePixels, house);
 
     if(isBadlyDamaged()) {
         drawSmoke(screenX, screenY);

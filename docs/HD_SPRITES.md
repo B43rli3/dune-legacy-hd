@@ -30,6 +30,7 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Devastator | `Devastator_Base` + `Devastator_Gun` | turret follows the hull, as in Dune II |
 | Sonic tank | `Tank_Base` + `Sonictank_Gun` | shares the battle tank hull |
 | Rocket launcher | `Tank_Base` + `Launcher_Gun` | shares the battle tank hull |
+| Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4, same pivot as the body |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
 
@@ -78,3 +79,11 @@ for comparison; `tests/maps/hd_vehicles_test.ini` has every vehicle type), saves
 `SDL_AUDIODRIVER=dummy xvfb-run ./dunelegacy ...`. On Linux the data directory is
 `/usr/local/share/DuneLegacy` unless you install elsewhere; the PAK files can also go to
 `~/.config/dunelegacy/data`. The zoom level comes from `Preferred Zoom Level` in `Dune Legacy.ini`.
+
+## Frame size per unit
+
+Units can use larger frames than the battle tank (e.g. 320 or 640 px for launcher, devastator,
+harvester, MCV). Keep the same pixel density: `pack_unit.py` sets `WorldScale = FrameSize / 256 * 1.6`
+(`--tiles-per-256px`), so a 320 px frame covers 2.0 tiles. Every frame is drawn centered on the unit's
+pivot; hull and turret packs may have different frame sizes. The classic turret offset tables are not
+used for HD units: bake the turret position into the turret sheet.

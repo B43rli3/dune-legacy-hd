@@ -23,6 +23,7 @@
 #include <SDL.h>
 
 #include <array>
+#include <map>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -84,6 +85,10 @@ namespace HDSpriteUtil {
 
     /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
     int directionForAngle(float angle8, int directions);
+
+    /// largest frame size worth keeping for this sprite: the same pixel density for every unit
+    /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)
+    int maxFrameForScreen(const struct HDSpriteInfo& info);
 }
 
 class HDSprite {
@@ -135,7 +140,12 @@ public:
     /// returns nullptr if there is no HD pack for this ObjPic or HD units are disabled
     const HDSprite* getSprite(unsigned int objPicID);
 
+    /// HD-only graphics that have no classic ObjPic (e.g. "Deviator_Gun"); nullptr if there is no pack
+    const HDSprite* getSprite(const std::string& name);
+
 private:
+    std::unique_ptr<HDSprite> load(const std::string& name);
+    std::map<std::string, std::unique_ptr<HDSprite>> namedSprites;
     std::vector<std::unique_ptr<HDSprite>> sprites;
     std::vector<bool> tried;
 };
