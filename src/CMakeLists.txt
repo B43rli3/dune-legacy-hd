@@ -129,6 +129,7 @@ target_sources(dunelegacy
         FileClasses/GFXManager.cpp
         FileClasses/HDSprite.cpp
         FileClasses/HDSpriteManager.cpp
+        FileClasses/HDTerrain.cpp
         FileClasses/Icnfile.cpp
         FileClasses/IndexedTextFile.cpp
         FileClasses/INIFile.cpp

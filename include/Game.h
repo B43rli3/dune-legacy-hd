@@ -783,6 +783,8 @@ public:
     Uint32      testScreenshotCycle = 0;
     /// --test-select: select all own units once the game runs (to check selection boxes)
     bool        testSelectAll = false;
+    /// --test-reveal: show the whole map (debug view, no shroud)
+    bool        testReveal = false;
 private:
 
     SDL_Rect    powerIndicatorPos = {14, 146, 4, 0};    ///< position of the power indicator in the right game bar

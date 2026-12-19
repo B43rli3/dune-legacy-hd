@@ -291,7 +291,10 @@ void Tile::blitGround(int xPos, int yPos) {
 
     //draw terrain
     if (destroyedStructureTile == DestroyedStructure_None || destroyedStructureTile == DestroyedStructure_Wall) {
-        SDL_RenderCopy(renderer, sprite[currentZoomlevel], &source, &drawLocation);
+        const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+        if((pHDTerrain == nullptr) || !pHDTerrain->draw(renderer, *this, xPos, yPos, zoomed_tilesize)) {
+            SDL_RenderCopy(renderer, sprite[currentZoomlevel], &source, &drawLocation);
+        }
     }
 
     if (destroyedStructureTile != DestroyedStructure_None) {

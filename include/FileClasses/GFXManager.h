@@ -22,7 +22,9 @@
 #include "Shpfile.h"
 #include "Wsafile.h"
 #include "HDSprite.h"
+#include "HDTerrain.h"
 #include <DataTypes.h>
+#include <globals.h>
 
 #include <misc/SDL2pp.h>
 
@@ -533,6 +535,15 @@ public:
     const HDSprite*  getHDSprite(unsigned int id) { return hdSpriteManager.getSprite(id); }
     const HDSprite*  getHDSprite(const std::string& name) { return hdSpriteManager.getSprite(name); }
 
+    /// HD terrain (data/hd/terrain), nullptr if switched off or not available
+    const HDTerrain* getHDTerrain() {
+        if(!hdTerrainTried) {
+            hdTerrainTried = true;
+            hdTerrainLoaded = settings.video.hdTerrain && hdTerrain.load();
+        }
+        return hdTerrainLoaded ? &hdTerrain : nullptr;
+    }
+
 private:
     std::unique_ptr<Animation>  loadAnimationFromWsa(const std::string& filename) const;
     sdl2::surface_ptr           generateWindtrapAnimationFrames(SDL_Surface* windtrapPic) const;
@@ -564,6 +575,9 @@ private:
     std::array<std::array<sdl2::texture_ptr, NUM_HOUSES>, NUM_MAPCHOICEPIECES> mapChoicePiecesTex;
 
     HDSpriteManager hdSpriteManager;
+    HDTerrain       hdTerrain;
+    bool            hdTerrainTried = false;
+    bool            hdTerrainLoaded = false;
 };
 
 #endif // GFXMANAGER_H

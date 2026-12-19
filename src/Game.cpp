@@ -2232,6 +2232,11 @@ void Game::renderFrame() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     
+    if(testReveal) {
+        testReveal = false;
+        debug = true;
+    }
+
     if(testSelectAll) {
         testSelectAll = false;
         for(UnitBase* pUnit : unitList) {
