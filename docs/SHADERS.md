@@ -31,4 +31,4 @@ the formula on the CPU. It needs only SDL 3.4:
     cmake --build build-shaders
     build-shaders/shader_test --bench
 
-The last line must be reached with exit code 0; `--bench` also prints the time of the light pass in 4K.
+APIs the computer does not have are skipped. Exit code 0 = all others are right; `--bench` also prints the time of the light pass in 4K.
