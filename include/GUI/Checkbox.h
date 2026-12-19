@@ -203,7 +203,13 @@ private:
             ui.drawIcon(HDIcon::Check, tick, !isEnabled());
         }
         const SDL_FRect textRect = { box.x + side + 7.0f, static_cast<float>(position.y), static_cast<float>(getSize().x) - side - 8.0f, h };
-        ui.drawText(text, HDUI::Body, std::clamp(h * 0.62f, 11.0f, 15.0f), ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+        // the HD font is wider than the classic one: shrink long texts to the width of the checkbox
+        float sizePx = std::clamp(h * 0.62f, 11.0f, 15.0f);
+        const float width = ui.getTextWidth(text, HDUI::Body, sizePx);
+        if(width > textRect.w && width > 0.0f) {
+            sizePx = std::max(9.0f, sizePx * textRect.w / width);
+        }
+        ui.drawText(text, HDUI::Body, sizePx, ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
     }
 
 
