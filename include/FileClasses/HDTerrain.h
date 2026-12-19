@@ -35,6 +35,9 @@ class Tile;
       where both sides of a corner are the same kind but the diagonal neighbor is not (inner corners)
     - <Type>/shade.png (optional, only used together with corners.png): 4x4 atlas like masks.png, drop shadow
       darkening what lies below
+    - <Type>/masks_1..3.png and shade_1..3.png (optional): variants of masks.png/shade.png (variant 0). Each tile
+      picks one variant from its position, v = (x*7 + y*13 + x*y*3) % 4 (render only, sim untouched); masks and shade
+      always use the same variant. A variant is used only if its masks (and, when shade.png exists, its shade) exist.
     - <Type>/corner_shade.png (optional, needs shade.png): 2x2 atlas like corners.png, shadow cast into inner corners.
       Per tile: corner = product of the needed corners cells (else 1), cornerShade = max of the needed corner_shade
       cells (else 0), shadow = max(shade * corner, cornerShade), below *= 1 - shadow,
@@ -50,6 +53,7 @@ public:
     enum Layer { Layer_Sand, Layer_Spice, Layer_ThickSpice, Layer_Dunes, Layer_Rock, Layer_Mountain, NUM_LAYERS };
 
     static constexpr int NUM_LODS = 3;
+    static constexpr int MAX_VARIANTS = 4;
 
     /// loads all layers; returns false if the pack is missing or incomplete
     bool load();
@@ -71,15 +75,16 @@ private:
         bool hasCornerShade = false;
         bool hasShade = false;
         std::array<HDImage, NUM_LODS> colorImg;
-        std::array<HDImage, NUM_LODS> maskImg;
+        int numVariants = 1;
+        std::array<std::array<HDImage, NUM_LODS>, MAX_VARIANTS> maskImg;
         std::array<HDImage, NUM_LODS> cornerImg;
         std::array<HDImage, NUM_LODS> cornerShadeImg;
-        std::array<HDImage, NUM_LODS> shadeImg;
+        std::array<std::array<HDImage, NUM_LODS>, MAX_VARIANTS> shadeImg;
         std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
-        std::array<sdl2::texture_ptr, NUM_LODS> maskTex;
+        std::array<std::array<sdl2::texture_ptr, NUM_LODS>, MAX_VARIANTS> maskTex;
         std::array<sdl2::texture_ptr, NUM_LODS> cornerTex;
         std::array<sdl2::texture_ptr, NUM_LODS> cornerShadeTex;
-        std::array<sdl2::texture_ptr, NUM_LODS> shadeTex;
+        std::array<std::array<sdl2::texture_ptr, NUM_LODS>, MAX_VARIANTS> shadeTex;
         std::array<int, NUM_LODS> lodTileSize = {};
         int numLods = 0;
     };

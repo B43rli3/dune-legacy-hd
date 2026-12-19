@@ -145,46 +145,61 @@ bool HDTerrain::load() {
             if(color.width != tileSize * tilesPerTexture || color.height != tileSize * tilesPerTexture) {
                 throw std::runtime_error(std::string(layerNames[l]) + "/color.png has the wrong size");
             }
-            HDImage mask;
+            std::array<HDImage, MAX_VARIANTS> masks;
+            std::array<HDImage, MAX_VARIANTS> shades;
             HDImage corners;
-            HDImage shade;
             HDImage cornerShade;
+            int numVariants = 1;
             if(l != Layer_Sand) {
-                mask = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "masks.png")));
-                if(mask.width != 4 * tileSize || mask.height != 4 * tileSize) {
-                    throw std::runtime_error(std::string(layerNames[l]) + "/masks.png must be a 4x4 atlas of TileSize cells");
-                }
-                if(pFileManager->exists(layerDir + "shade.png") && pFileManager->exists(layerDir + "corners.png")) {
-                    shade = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "shade.png")));
-                    if(shade.width != 4 * tileSize || shade.height != 4 * tileSize) {
-                        throw std::runtime_error(std::string(layerNames[l]) + "/shade.png must be a 4x4 atlas of TileSize cells");
+                auto loadAtlas = [&](const std::string& name, int cells) {
+                    HDImage img = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + name)));
+                    if(img.width != cells * tileSize || img.height != cells * tileSize) {
+                        throw std::runtime_error(std::string(layerNames[l]) + "/" + name + " must be a " + std::to_string(cells) + "x" + std::to_string(cells) + " atlas of TileSize cells");
                     }
+                    return img;
+                };
+                masks[0] = loadAtlas("masks.png", 4);
+                const bool withShade = pFileManager->exists(layerDir + "shade.png") && pFileManager->exists(layerDir + "corners.png");
+                if(withShade) {
+                    shades[0] = loadAtlas("shade.png", 4);
+                }
+                for(int v = 1; v < MAX_VARIANTS; v++) {
+                    const std::string suffix = "_" + std::to_string(v) + ".png";
+                    if(!pFileManager->exists(layerDir + "masks" + suffix) || (withShade && !pFileManager->exists(layerDir + "shade" + suffix))) {
+                        break;
+                    }
+                    masks[v] = loadAtlas("masks" + suffix, 4);
+                    if(withShade) {
+                        shades[v] = loadAtlas("shade" + suffix, 4);
+                    }
+                    numVariants = v + 1;
                 }
                 if(pFileManager->exists(layerDir + "corners.png")) {
-                    corners = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "corners.png")));
-                    if(corners.width != 2 * tileSize || corners.height != 2 * tileSize) {
-                        throw std::runtime_error(std::string(layerNames[l]) + "/corners.png must be a 2x2 atlas of TileSize cells");
-                    }
+                    corners = loadAtlas("corners.png", 2);
                 }
-                if(!shade.empty() && pFileManager->exists(layerDir + "corner_shade.png")) {
-                    cornerShade = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "corner_shade.png")));
-                    if(cornerShade.width != 2 * tileSize || cornerShade.height != 2 * tileSize) {
-                        throw std::runtime_error(std::string(layerNames[l]) + "/corner_shade.png must be a 2x2 atlas of TileSize cells");
-                    }
+                if(withShade && pFileManager->exists(layerDir + "corner_shade.png")) {
+                    cornerShade = loadAtlas("corner_shade.png", 2);
                 }
             }
-            layer.hasMasks = !mask.empty();
+            layer.numVariants = numVariants;
+            layer.hasMasks = !masks[0].empty();
             layer.hasCorners = !corners.empty();
-            layer.hasShade = !shade.empty();
+            layer.hasShade = !shades[0].empty();
             layer.hasCornerShade = !cornerShade.empty();
+
+            auto halve = [&]() {
+                color = HDSpriteUtil::downscaleHalf(color);
+                for(int v = 0; v < numVariants; v++) {
+                    if(layer.hasMasks) { masks[v] = HDSpriteUtil::downscaleHalf(masks[v]); }
+                    if(layer.hasShade) { shades[v] = HDSpriteUtil::downscaleHalf(shades[v]); }
+                }
+                if(layer.hasCorners) { corners = HDSpriteUtil::downscaleHalf(corners); }
+                if(layer.hasCornerShade) { cornerShade = HDSpriteUtil::downscaleHalf(cornerShade); }
+            };
 
             int size = tileSize;
             while(size > maxTile && size % 2 == 0) {
-                color = HDSpriteUtil::downscaleHalf(color);
-                if(layer.hasMasks) { mask = HDSpriteUtil::downscaleHalf(mask); }
-                if(layer.hasCorners) { corners = HDSpriteUtil::downscaleHalf(corners); }
-                if(layer.hasShade) { shade = HDSpriteUtil::downscaleHalf(shade); }
-                if(layer.hasCornerShade) { cornerShade = HDSpriteUtil::downscaleHalf(cornerShade); }
+                halve();
                 size /= 2;
             }
 
@@ -192,19 +207,17 @@ bool HDTerrain::load() {
             while(layer.numLods < NUM_LODS) {
                 layer.lodTileSize[layer.numLods] = size;
                 layer.colorImg[layer.numLods] = color;
-                layer.maskImg[layer.numLods] = mask;
+                for(int v = 0; v < numVariants; v++) {
+                    layer.maskImg[v][layer.numLods] = masks[v];
+                    layer.shadeImg[v][layer.numLods] = shades[v];
+                }
                 layer.cornerImg[layer.numLods] = corners;
-                layer.shadeImg[layer.numLods] = shade;
                 layer.cornerShadeImg[layer.numLods] = cornerShade;
                 layer.numLods++;
                 if(size < 32 || size % 2 != 0) {
                     break;
                 }
-                color = HDSpriteUtil::downscaleHalf(color);
-                if(layer.hasMasks) { mask = HDSpriteUtil::downscaleHalf(mask); }
-                if(layer.hasCorners) { corners = HDSpriteUtil::downscaleHalf(corners); }
-                if(layer.hasShade) { shade = HDSpriteUtil::downscaleHalf(shade); }
-                if(layer.hasCornerShade) { cornerShade = HDSpriteUtil::downscaleHalf(cornerShade); }
+                halve();
                 size /= 2;
             }
             layer.present = true;
@@ -244,17 +257,22 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
             for(int i = 0; i < layer.numLods; i++) {
                 layer.colorTex[i] = createTexture(renderer, layer.colorImg[i]);
                 layer.colorImg[i] = HDImage{};
-                if(layer.hasMasks) {
-                    layer.maskTex[i] = createTexture(renderer, layer.maskImg[i]);
-                    layer.maskImg[i] = HDImage{};
+                bool variantsOk = true;
+                for(int v = 0; v < layer.numVariants; v++) {
+                    if(layer.hasMasks) {
+                        layer.maskTex[v][i] = createTexture(renderer, layer.maskImg[v][i]);
+                        layer.maskImg[v][i] = HDImage{};
+                        variantsOk = variantsOk && (SDL_SetTextureBlendMode(layer.maskTex[v][i].get(), writeAlphaMode) == 0);
+                    }
+                    if(layer.hasShade) {
+                        layer.shadeTex[v][i] = createTexture(renderer, layer.shadeImg[v][i]);
+                        layer.shadeImg[v][i] = HDImage{};
+                        variantsOk = variantsOk && (SDL_SetTextureBlendMode(layer.shadeTex[v][i].get(), writeAlphaMode) == 0);
+                    }
                 }
                 if(layer.hasCorners) {
                     layer.cornerTex[i] = createTexture(renderer, layer.cornerImg[i]);
                     layer.cornerImg[i] = HDImage{};
-                }
-                if(layer.hasShade) {
-                    layer.shadeTex[i] = createTexture(renderer, layer.shadeImg[i]);
-                    layer.shadeImg[i] = HDImage{};
                 }
                 if(layer.hasCornerShade) {
                     layer.cornerShadeTex[i] = createTexture(renderer, layer.cornerShadeImg[i]);
@@ -266,10 +284,9 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
                     }
                 }
 
-                const bool ok = (SDL_SetTextureBlendMode(layer.colorTex[i].get(), (&layer == &layers[Layer_Sand]) ? SDL_BLENDMODE_NONE : dstAlphaBlendMode) == 0)
-                                && (!layer.hasMasks || SDL_SetTextureBlendMode(layer.maskTex[i].get(), writeAlphaMode) == 0)
-                                && (!layer.hasCorners || SDL_SetTextureBlendMode(layer.cornerTex[i].get(), multiplyAlphaMode) == 0)
-                                && (!layer.hasShade || SDL_SetTextureBlendMode(layer.shadeTex[i].get(), writeAlphaMode) == 0);
+                const bool ok = variantsOk
+                                && (SDL_SetTextureBlendMode(layer.colorTex[i].get(), (&layer == &layers[Layer_Sand]) ? SDL_BLENDMODE_NONE : dstAlphaBlendMode) == 0)
+                                && (!layer.hasCorners || SDL_SetTextureBlendMode(layer.cornerTex[i].get(), multiplyAlphaMode) == 0);
                 if(!ok) {
                     SDL_Log("Warning: The renderer does not support the blend modes HD terrain needs (%s), using the classic terrain", SDL_GetError());
                     unsupported = true;
@@ -353,6 +370,8 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         const bool left = sameFor(nLeft, l);
         const int maskIndex = (up ? 1 : 0) | (right ? 2 : 0) | (down ? 4 : 0) | (left ? 8 : 0);
         const SDL_Rect maskSrc = { (maskIndex % 4) * ts, (maskIndex / 4) * ts, ts, ts };
+        // fixed per position (render only): masks and shade use the same variant
+        const int variant = ((loc.x * 7 + loc.y * 13 + loc.x * loc.y * 3) % MAX_VARIANTS + MAX_VARIANTS) % MAX_VARIANTS % layer.numVariants;
 
         // inner corners: both sides belong to the layer, the diagonal neighbor does not
         const bool cornerNeeded[4] = {
@@ -374,7 +393,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
 
         if(layer.hasShade) {
             // drop shadow: below *= 1 - max(shade * corner, cornerShade) (black drawn with the shadow as alpha)
-            SDL_RenderCopy(renderer, layer.shadeTex[lod].get(), &maskSrc, &dest);
+            SDL_RenderCopy(renderer, layer.shadeTex[variant][lod].get(), &maskSrc, &dest);
             multiplyCorners();
             if(layer.hasCornerShade) {
                 static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
@@ -392,7 +411,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         }
 
         // below * (1 - mask * corner) + color * mask * corner
-        SDL_RenderCopy(renderer, layer.maskTex[lod].get(), &maskSrc, &dest);
+        SDL_RenderCopy(renderer, layer.maskTex[variant][lod].get(), &maskSrc, &dest);
         multiplyCorners();
 
         SDL_RenderCopy(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
@@ -405,7 +424,7 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
     if(pAlphaRestore != nullptr) {
         const int ts = pAlphaRestore->lodTileSize[alphaRestoreLod];
         const SDL_Rect fullSrc = { 3 * ts, 3 * ts, ts, ts };
-        SDL_RenderCopy(renderer, pAlphaRestore->maskTex[alphaRestoreLod].get(), &fullSrc, &dest);
+        SDL_RenderCopy(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
     }
 
     return true;
