@@ -217,7 +217,7 @@ void StructureBase::blitToScreen() {
                 continue;       // addSmoke() can store a position more than once
             }
             currentGame->getParticleSystem().showSmoke(getObjectID() * 31 + pos.x + pos.y * 7, static_cast<float>(pos.x), static_cast<float>(pos.y), 1.3f,
-                                                       structureSmoke.startGameCycle, structureSmoke.startGameCycle + SOURCE_CYCLES,
+                                                       structureSmoke.firstGameCycle, structureSmoke.startGameCycle + SOURCE_CYCLES,
                                                        currentGame->getGameCycleCount());
         }
     } else if(!fogged) {
