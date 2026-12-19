@@ -203,7 +203,7 @@ private:
             ui.drawIcon(HDIcon::Check, tick, !isEnabled());
         }
         const SDL_FRect textRect = { box.x + side + 7.0f, static_cast<float>(position.y), static_cast<float>(getSize().x) - side - 8.0f, h };
-        ui.drawText(text, HDUI::Body, std::clamp(h * 0.72f, 11.0f, 16.0f), ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+        ui.drawText(text, HDUI::Body, std::clamp(h * 0.62f, 11.0f, 15.0f), ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
     }
 
 

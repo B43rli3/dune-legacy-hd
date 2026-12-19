@@ -22,6 +22,7 @@
 #include <GUI/StaticContainer.h>
 #include <GUI/TextButton.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/ProgressBar.h>
 #include <GUI/Checkbox.h>
 #include "Definitions.h"
@@ -71,16 +72,16 @@ private:
     TextButton      cancelButton;
     TextButton      okButton;
 
-    PictureButton   gameSpeedPlus;
-    PictureButton   gameSpeedMinus;
+    HDPictureButton gameSpeedPlus;
+    HDPictureButton gameSpeedMinus;
     ProgressBar     gameSpeedBar;
 
-    PictureButton   volumePlus;
-    PictureButton   volumeMinus;
+    HDPictureButton volumePlus;
+    HDPictureButton volumeMinus;
     ProgressBar     volumeBar;
 
-    PictureButton   scrollSpeedPlus;
-    PictureButton   scrollSpeedMinus;
+    HDPictureButton scrollSpeedPlus;
+    HDPictureButton scrollSpeedMinus;
     ProgressBar     scrollSpeedBar;
 
     Checkbox        playCreditsSFXCheckbox;
