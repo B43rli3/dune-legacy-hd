@@ -48,6 +48,7 @@ protected:
         upgradeButton.setText(_("Upgrade"));
         upgradeButton.setTextColor(color);
         upgradeButton.setVisible(false);
+        objPicture.addNameBlocker(&upgradeButton);
         upgradeButton.setTooltipText(_("Upgrade this structure (Hotkey: U)"));
         upgradeButton.setOnClick(std::bind(&BuilderInterface::onUpgrade, this));
 
@@ -74,6 +75,7 @@ protected:
         if(pStarport != nullptr) {
             starportTimerLabel.setTextFontSize(28);
             starportTimerLabel.setTextColor(COLOR_WHITE, COLOR_TRANSPARENT);
+            starportTimerLabel.setHDText(true);
             starportTimerLabel.setAlignment((Alignment_Enum) (Alignment_HCenter | Alignment_VCenter));
             topBox.addWidget(&starportTimerLabel, topBox.getWidgetPosition(&topBoxHBox) + topBoxHBox.getWidgetPosition(&objPicture) + Point(0, 4), objPicture.getSize());
         }

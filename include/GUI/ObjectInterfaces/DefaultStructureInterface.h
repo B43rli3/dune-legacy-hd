@@ -47,6 +47,7 @@ protected:
         repairButton.setOnClick(std::bind(&DefaultStructureInterface::OnRepair, this));
 
         topBox.addWidget(&repairButton, Point(2,2), getTextureSize(pUIRepair));
+        objPicture.addNameBlocker(&repairButton);
     }
 
     void OnRepair() {

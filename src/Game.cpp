@@ -2620,6 +2620,28 @@ void Game::renderFrame() {
         }
     }
 
+    if(testSelectOne >= 0) {
+        int index = testSelectOne;
+        testSelectOne = -1;
+        ObjectBase* pFound = nullptr;
+        for(UnitBase* pUnit : unitList) {
+            // carryalls and frigates come and go on their own
+            if(pUnit->getOwner() == pLocalHouse && pUnit->getItemID() != Unit_Carryall && pUnit->getItemID() != Unit_Frigate && index-- == 0) {
+                pFound = pUnit;
+            }
+        }
+        for(StructureBase* pStructure : structureList) {
+            if(pStructure->getOwner() == pLocalHouse && index-- == 0) {
+                pFound = pStructure;
+            }
+        }
+        if(pFound != nullptr) {
+            selectedList.insert(pFound->getObjectID());
+            pFound->setSelected(true);
+            // the object interface follows in the next update (not while drawing into the screen texture)
+        }
+    }
+
     drawScreen();
     drawHDSwitchFade();
 

@@ -47,9 +47,11 @@ protected:
 
         capacityLabel.setTextFontSize(12);
         capacityLabel.setTextColor(color);
+        capacityLabel.setHDText(true);
         textVBox.addWidget(&capacityLabel, 0.005);
         storedCreditsLabel.setTextFontSize(12);
         storedCreditsLabel.setTextColor(color);
+        storedCreditsLabel.setHDText(true);
         textVBox.addWidget(&storedCreditsLabel, 0.005);
         textVBox.addWidget(Spacer::create(), 0.99);
     }
