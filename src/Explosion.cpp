@@ -43,6 +43,7 @@ Explosion::Explosion(Uint32 explosionID, const Coord& position, int house)
     currentFrame = 0;
 
     currentGame->getParticleSystem().addExplosion(explosionID, position, house, currentGame->getGameCycleCount());
+    hdAnimationAdded = (ParticleSystem::getAnimation(explosionID) != nullptr);
 }
 
 Explosion::Explosion(InputStream& stream)
@@ -141,7 +142,13 @@ void Explosion::save(OutputStream& stream) const
 void Explosion::blitToScreen() const
 {
     if(ParticleSystem::getAnimation(explosionID) != nullptr) {
-        return;     // the particle system draws the HD animation
+        // the particle system draws the HD animation; it does not know explosions from a savegame or from before switching to HD
+        if(!hdAnimationAdded) {
+            hdAnimationAdded = true;
+            const auto age = static_cast<Uint32>(currentFrame * (CYCLES_PER_FRAME + 1) + (CYCLES_PER_FRAME - frameTimer));
+            currentGame->getParticleSystem().addAnimation(explosionID, position, house, currentGame->getGameCycleCount() - age);
+        }
+        return;
     }
 
     Uint16 width = getWidth(graphic[currentZoomlevel])/numFrames;

@@ -49,6 +49,7 @@ private:
     int numFrames = 0;
     int currentFrame;
     int frameTimer;
+    mutable bool hdAnimationAdded = false;  ///< the particle system knows this explosion; not saved
 };
 
 

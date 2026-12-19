@@ -258,6 +258,10 @@ void ParticleSystem::loadAnimations() {
     SDL_Log("HD effects: %d explosion animations loaded in %d ms", count, static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
 }
 
+void ParticleSystem::addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth) {
+    animations.push_back({ explosionID, position, house, birth, animationCycles(explosionID) });
+}
+
 void ParticleSystem::drawAnimations(Uint32 cycle) {
     loadAnimations();
 
@@ -303,7 +307,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
     loadAnimations();
     const bool animated = (getAnimation(explosionID) != nullptr);
     if(animated) {
-        animations.push_back({ explosionID, position, house, cycle, animationCycles(explosionID) });
+        addAnimation(explosionID, position, house, cycle);
     }
 
     const float x = static_cast<float>(position.x);
@@ -566,11 +570,15 @@ void ParticleSystem::render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode 
 }
 
 void ParticleSystem::draw(Uint32 cycle) {
-    if(!isEnabled() || textureFailed) {
+    if(!isEnabled()) {
         flashes.clear();
         return;
     }
     drawAnimations(cycle);
+    if(textureFailed) {
+        flashes.clear();
+        return;
+    }
 
     const Uint64 start = SDL_GetPerformanceCounter();
 

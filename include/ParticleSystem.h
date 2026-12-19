@@ -59,6 +59,9 @@ public:
     */
     void addExplosion(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
 
+    /// adds only the HD animation of an explosion that started at the given cycle, without light and particles
+    void addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth);
+
     /// HD animation that replaces the classic graphic of this explosion, or nullptr
     static const HDSprite* getAnimation(Uint32 explosionID);
 
