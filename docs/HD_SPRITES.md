@@ -67,12 +67,17 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
   480 px frame (`WorldScale` 3.0), which leaves room for the shadow and an overhanging roof.
 - The background is transparent: the game draws the ground underneath.
 - HD frame 0 is classic frame 2, HD frame 1 is classic frame 3, and so on; the index wraps around `Frames`.
+  Every idle structure alternates between classic frames 2 and 3, so a pack whose second frame means something else
+  needs `ClassicFrames`: the HD frames for classic frame 2, 3, 4, ... (the last entry counts for all later ones).
+  The refinery uses classic 2-3 when idle, 2-7 while it waits for a harvester and 8-9 with a harvester in the dock,
+  so a pack with an empty and a full dock has `Frames = 2` and `ClassicFrames = 0,0,0,0,0,0,1,1`.
   Right after placing, the classic construction site (classic frame 0) still flashes for a moment.
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
   neighbor and its roof covers the building above it.
 - Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
 
 Test map: `tests/maps/hd_structures_test.ini` (use `--test-reveal` to see all houses).
+`tests/maps/hd_refinery_test.ini` shows a harvester docking at a refinery.
 
 ## How it is drawn
 

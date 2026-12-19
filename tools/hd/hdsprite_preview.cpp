@@ -98,6 +98,15 @@ int main(int argc, char* argv[]) {
 
     // self checks of the angle mapping (8 = 360 degrees, direction 0 = east, counter-clockwise)
     int failures = 0;
+    HDSpriteInfo refinery;
+    refinery.frames = 2;
+    failures += check(HDSpriteUtil::structureFrame(refinery, 3) == 1 && HDSpriteUtil::structureFrame(refinery, 4) == 0, "structure frames wrap around");
+    refinery.classicFrames = HDSpriteUtil::parseClassicFrames("0, 0,0,0,0,0,1,1", refinery.frames);
+    failures += check(HDSpriteUtil::structureFrame(refinery, 2) == 0 && HDSpriteUtil::structureFrame(refinery, 7) == 0, "refinery without harvester -> frame 0");
+    failures += check(HDSpriteUtil::structureFrame(refinery, 8) == 1 && HDSpriteUtil::structureFrame(refinery, 20) == 1, "refinery with harvester -> frame 1");
+    bool rejected = false;
+    try { HDSpriteUtil::parseClassicFrames("0,2", 2); } catch(std::exception&) { rejected = true; }
+    failures += check(rejected, "ClassicFrames entry without a frame is rejected");
     failures += check(HDSpriteUtil::directionForAngle(0.0f, 16) == 0, "angle 0 -> dir 0");
     failures += check(HDSpriteUtil::directionForAngle(2.0f, 16) == 4, "angle 2 (north) -> dir 4");
     failures += check(HDSpriteUtil::directionForAngle(0.5f, 16) == 1, "angle 0.5 -> dir 1");
