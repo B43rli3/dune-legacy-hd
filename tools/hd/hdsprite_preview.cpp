@@ -161,7 +161,10 @@ int main(int argc, char* argv[]) {
                 diff += std::abs(a[0] - b[0]) + std::abs(a[2] - b[2]);
             }
         }
-        failures += check(diff > 1000, "house colors are visible (Harkonnen vs Atreides differ)");
+        // packs without a mask (e.g. Harvester_Sand) look the same for every house
+        if(hull->hasMask() || (turret && turret->hasMask())) {
+            failures += check(diff > 1000, "house colors are visible (Harkonnen vs Atreides differ)");
+        }
 
         unsigned error = lodepng_encode32_file(outFile.c_str(), static_cast<unsigned char*>(surface->pixels), surface->w, surface->h);
         if(error != 0) {
