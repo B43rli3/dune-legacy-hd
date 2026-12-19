@@ -370,8 +370,12 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         const bool left = sameFor(nLeft, l);
         const int maskIndex = (up ? 1 : 0) | (right ? 2 : 0) | (down ? 4 : 0) | (left ? 8 : 0);
         const SDL_Rect maskSrc = { (maskIndex % 4) * ts, (maskIndex / 4) * ts, ts, ts };
-        // fixed per position (render only): masks and shade use the same variant
-        const int variant = ((loc.x * 7 + loc.y * 13 + loc.x * loc.y * 3) % MAX_VARIANTS + MAX_VARIANTS) % MAX_VARIANTS % layer.numVariants;
+        // fixed per position (render only, MP safe): integer hash, masks and shade use the same variant
+        uint32_t h = (static_cast<uint32_t>(loc.x) * 73856093u) ^ (static_cast<uint32_t>(loc.y) * 19349663u);
+        h ^= h >> 13;
+        h *= 0x5bd1e995u;
+        h ^= h >> 15;
+        const int variant = static_cast<int>(h % static_cast<uint32_t>(layer.numVariants));
 
         // inner corners: both sides belong to the layer, the diagonal neighbor does not
         const bool cornerNeeded[4] = {

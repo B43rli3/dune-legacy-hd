@@ -36,7 +36,7 @@ class Tile;
     - <Type>/shade.png (optional, only used together with corners.png): 4x4 atlas like masks.png, drop shadow
       darkening what lies below
     - <Type>/masks_1..3.png and shade_1..3.png (optional): variants of masks.png/shade.png (variant 0). Each tile
-      picks one variant from its position, v = (x*7 + y*13 + x*y*3) % 4 (render only, sim untouched); masks and shade
+      picks one variant from an integer hash of its position (render only, sim untouched); masks and shade
       always use the same variant. A variant is used only if its masks (and, when shade.png exists, its shade) exist.
     - <Type>/corner_shade.png (optional, needs shade.png): 2x2 atlas like corners.png, shadow cast into inner corners.
       Per tile: corner = product of the needed corners cells (else 1), cornerShade = max of the needed corner_shade
