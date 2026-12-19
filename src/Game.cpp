@@ -1312,6 +1312,32 @@ void Game::drawStructures()
     }
 }
 
+void Game::startTestEffects()
+{
+    if((gameCycleCount == lastTestEffectsCycle) || (gameCycleCount % MILLI2CYCLES(2100) != 0)) {
+        return;
+    }
+    lastTestEffectsCycle = gameCycleCount;
+
+    const Coord origin = screenborder->getTopLeftTile() * TILESIZE + Coord(4*TILESIZE, 4*TILESIZE);
+    for(int i = Explosion_Small; i <= Explosion_SpiceBloom; i++) {
+        explosionList.push_back(new Explosion(i, origin + Coord((i % 4) * 5*TILESIZE, (i / 4) * 4*TILESIZE), HOUSE_ORDOS));
+    }
+
+    for(const UnitBase* pUnit : unitList) {
+        if(pUnit->getOwner() != pLocalHouse) {
+            continue;
+        }
+        const int rockets[] = { Bullet_SmallRocket, Bullet_Rocket, Bullet_TurretRocket, Bullet_LargeRocket };
+        for(int i = 0; i < 4; i++) {
+            Coord start = origin + Coord(21*TILESIZE, (i*3 - 1)*TILESIZE);
+            Coord end = start + Coord(8*TILESIZE, TILESIZE);
+            bulletList.push_back(new Bullet(pUnit->getObjectID(), &start, &end, rockets[i], 0, false, nullptr));
+        }
+        break;
+    }
+}
+
 void Game::drawScreen()
 {
     Coord TopLeftTile = screenborder->getTopLeftTile();
@@ -1376,6 +1402,11 @@ void Game::drawScreen()
     for(const Explosion* pExplosion : explosionList) {
         pExplosion->blitToScreen();
     }
+
+    if(testEffects) {
+        startTestEffects();
+    }
+    particleSystem.draw(gameCycleCount);
 
     /* draw air units */
     currentGameMap->for_each(x1, y1, x2, y2,

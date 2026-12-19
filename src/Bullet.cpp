@@ -444,6 +444,13 @@ void Bullet::update()
 
     FixPoint oldDistanceToDestination = distanceFrom(realX, realY, destination.x, destination.y);
 
+    if((bulletID == Bullet_Rocket) || (bulletID == Bullet_DRocket) || (bulletID == Bullet_TurretRocket)
+       || (bulletID == Bullet_SmallRocket) || (bulletID == Bullet_LargeRocket)) {
+        const float trailScale = (bulletID == Bullet_LargeRocket) ? 2.0f : ((bulletID == Bullet_SmallRocket) ? 0.7f : 1.0f);
+        currentGame->getParticleSystem().addRocketTrail(realX.toFloat(), realY.toFloat(), xSpeed.toFloat(), ySpeed.toFloat(),
+                                                        trailScale, currentGame->getGameCycleCount());
+    }
+
     realX += xSpeed;  //keep the bullet moving by its current speeds
     realY += ySpeed;
     location.x = floor(realX/TILESIZE);
