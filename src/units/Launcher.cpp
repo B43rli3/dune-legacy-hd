@@ -58,6 +58,11 @@ void Launcher::blitToScreen() {
     int x1 = screenborder->world2screenX(realX);
     int y1 = screenborder->world2screenY(realY);
 
+    // classic turret always points like the hull
+    if(blitHDHullAndTurret(x1, y1, gunGraphicID, angle.toFloat())) {
+        return;
+    }
+
     SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
     SDL_Rect source1 = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX);
     SDL_Rect dest1 = calcSpriteDrawingRect( pUnitGraphic, x1, y1, numImagesX, 1, HAlign::Center, VAlign::Center);

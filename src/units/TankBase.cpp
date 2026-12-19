@@ -228,3 +228,7 @@ void TankBase::turnTurretRight() {
         drawnTurretAngle = lround(turretAngle);
     }
 }
+
+bool TankBase::blitHDTank(int screenX, int screenY, bool turretFollowsHull) {
+    return blitHDHullAndTurret(screenX, screenY, gunGraphicID, turretFollowsHull ? angle.toFloat() : turretAngle.toFloat());
+}

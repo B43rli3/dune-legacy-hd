@@ -297,9 +297,41 @@ bool UnitBase::attack() {
     return false;
 }
 
+bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, int screenY, int frame) const {
+    const HDSprite* pHDSprite = pGFXManager->getHDSprite(objPicID);
+    if(pHDSprite == nullptr) {
+        return false;
+    }
+    pHDSprite->draw(renderer, angle8, screenX, screenY, world2zoomedWorld(TILESIZE), getOwner()->getHouseID(), frame);
+    return true;
+}
+
+bool UnitBase::blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8) {
+    // only all-HD: Sonic Tank and Launcher share the battle tank hull, and a classic
+    // pixel-art turret on an HD hull looks wrong, so both packs must exist
+    if((pGFXManager->getHDSprite(graphicID) == nullptr) || (pGFXManager->getHDSprite(turretObjPicID) == nullptr)) {
+        return false;
+    }
+
+    blitHDGraphic(graphicID, angle.toFloat(), screenX, screenY);
+    blitHDGraphic(turretObjPicID, turretAngle8, screenX, screenY);
+
+    if(isBadlyDamaged()) {
+        drawSmoke(screenX, screenY);
+    }
+    return true;
+}
+
 void UnitBase::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
+
+    if(blitHDGraphic(graphicID, angle.toFloat(), x, y, drawnFrame)) {
+        if(isBadlyDamaged()) {
+            drawSmoke(x, y);
+        }
+        return;
+    }
 
     SDL_Texture* pUnitGraphic = graphic[currentZoomlevel];
     SDL_Rect source = calcSpriteSourceRect(pUnitGraphic, drawnAngle, numImagesX, drawnFrame, numImagesY);

@@ -124,10 +124,11 @@ int directionForAngle(float angle8, int directions) {
 HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame)
  : info(info) {
 
-    if(info.directions <= 0 || info.frameSize <= 0 || info.columns <= 0) {
+    if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
         throw std::runtime_error("HDSprite: invalid sprite.ini values");
     }
-    const int rows = (info.directions + info.columns - 1) / info.columns;
+    const int cells = info.directions * info.frames;
+    const int rows = (cells + info.columns - 1) / info.columns;
     if(color.width < info.columns * info.frameSize || color.height < rows * info.frameSize) {
         throw std::runtime_error("HDSprite: color atlas is smaller than Directions/Columns/FrameSize say");
     }
@@ -184,7 +185,7 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     texturesCreated = true;
 }
 
-void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house) const {
+void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame) const {
     if(!texturesCreated) {
         createTextures(renderer);
     }
@@ -197,9 +198,10 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         lod++;
     }
 
-    const int frame = lodFrameSize[lod];
+    const int frameSize = lodFrameSize[lod];
     const int dir = HDSpriteUtil::directionForAngle(angle8, info.directions);
-    const SDL_Rect src = { (dir % info.columns) * frame, (dir / info.columns) * frame, frame, frame };
+    const int cell = (((frame % info.frames) + info.frames) % info.frames) * info.directions + dir;
+    const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_Rect dest = { screenX - static_cast<int>(std::lround(info.anchorX * size)),
                             screenY - static_cast<int>(std::lround(info.anchorY * size)),
                             size, size };

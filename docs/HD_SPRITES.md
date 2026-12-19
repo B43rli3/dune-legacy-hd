@@ -17,6 +17,25 @@ data/hd/units/Tank_Base/
 ```
 
 `WorldScale` is the frame width in map tiles. Anchor 0.5/0.5 = the unit's pivot is the frame center.
+`Frames` (default 1) = animation frames per direction; the atlas holds frame 0 for all directions,
+then frame 1 for all directions, and so on (cell = frame x Directions + direction).
+`Directions=1` is for graphics that do not rotate (structures later).
+
+## Which units use HD packs
+
+| Unit | Packs | Note |
+| --- | --- | --- |
+| Battle tank | `Tank_Base` + `Tank_Gun` | turret turns on its own |
+| Siege tank | `Siegetank_Base` + `Siegetank_Gun` | turret turns on its own |
+| Devastator | `Devastator_Base` + `Devastator_Gun` | turret follows the hull, as in Dune II |
+| Sonic tank | `Tank_Base` + `Sonictank_Gun` | shares the battle tank hull |
+| Rocket launcher | `Tank_Base` + `Launcher_Gun` | shares the battle tank hull |
+| Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4, same pivot as the body |
+| Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
+
+Units with a turret switch to HD only when hull **and** turret packs exist, so a classic
+pixel-art turret never sits on an HD hull. Units not listed (infantry, aircraft, sandworm)
+still draw classic graphics.
 
 ## From the design pipeline
 
@@ -55,7 +74,7 @@ dunelegacy --window --test-map=tests/maps/hd_tank_test.ini --test-screenshot=hd_
 ```
 
 Starts the test map directly (battle tanks of all 6 houses in 8 directions, classic siege tanks
-for comparison), saves a screenshot after the given game time and quits. Works headless, e.g.
+for comparison; `tests/maps/hd_vehicles_test.ini` has every vehicle type), saves a screenshot after the given game time and quits. Works headless, e.g.
 `SDL_AUDIODRIVER=dummy xvfb-run ./dunelegacy ...`. On Linux the data directory is
 `/usr/local/share/DuneLegacy` unless you install elsewhere; the PAK files can also go to
 `~/.config/dunelegacy/data`. The zoom level comes from `Preferred Zoom Level` in `Dune Legacy.ini`.

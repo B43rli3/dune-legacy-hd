@@ -260,6 +260,22 @@ public:
     virtual void playAttackSound();
 
 protected:
+    /**
+        Draws an HD sprite (see HDSprite.h) for objPicID at the screen position, if an HD pack exists.
+        \param objPicID  the ObjPic to look up in data/hd/units/
+        \param angle8    angle with 8 = 360 degrees (the continuous FixPoint angle, not drawnAngle)
+        \param frame     animation frame
+        \return true if an HD sprite was drawn, false if the caller should draw the classic graphic
+    */
+    bool blitHDGraphic(unsigned int objPicID, float angle8, int screenX, int screenY, int frame = 0) const;
+
+    /**
+        HD drawing for units with a turret: hull from graphicID at the unit's angle, then the turret.
+        Draws only if both the hull and the turret have an HD pack.
+        \return false if not drawn; the caller then draws the classic graphics
+    */
+    bool blitHDHullAndTurret(int screenX, int screenY, unsigned int turretObjPicID, float turretAngle8);
+
 
     void updateVisibleUnits();
 

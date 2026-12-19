@@ -57,6 +57,7 @@ const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
                 INIFile ini(pFileManager->openFile(dir + "sprite.ini").get());
                 HDSpriteInfo info;
                 info.directions = ini.getIntValue("Sprite", "Directions", info.directions);
+                info.frames     = ini.getIntValue("Sprite", "Frames", info.frames);
                 info.frameSize  = ini.getIntValue("Sprite", "FrameSize", info.frameSize);
                 info.columns    = ini.getIntValue("Sprite", "Columns", info.columns);
                 info.anchorX    = ini.getFloatValue("Sprite", "AnchorX", info.anchorX);
