@@ -21,6 +21,7 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
 #include <SoundPlayer.h>
 #include <ObjectBase.h>
 #include <Game.h>
@@ -178,7 +179,8 @@ void Bullet::init()
             speed = 19.2_fix;  // Dynasty 240 px/s × 5.0 = 1,200 px/s ÷ 62.5Hz = 19.2
             detonationTimer = 19;
             numFrames = 16;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_MediumRocket, houseID);
+            graphicID = ObjPic_Bullet_MediumRocket;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_LargeRocket: {
@@ -186,7 +188,8 @@ void Bullet::init()
             speed = 32.0_fix;
             detonationTimer = -1;
             numFrames = 16;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_LargeRocket, houseID);
+            graphicID = ObjPic_Bullet_LargeRocket;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_Rocket: {
@@ -194,7 +197,8 @@ void Bullet::init()
             speed = 19.2_fix;  // Dynasty 240 px/s × 5.0 = 1,200 px/s ÷ 62.5Hz = 19.2
             detonationTimer = 22;
             numFrames = 16;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_MediumRocket, houseID);
+            graphicID = ObjPic_Bullet_MediumRocket;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_TurretRocket: {
@@ -205,7 +209,8 @@ void Bullet::init()
             // Legacy: 6000ms / 16ms per cycle = 375 cycles (at default game speed)
             detonationTimer = MILLI2CYCLES(6000);  // 6 seconds max flight time
             numFrames = 16;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_MediumRocket, houseID);
+            graphicID = ObjPic_Bullet_MediumRocket;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_ShellSmall: {
@@ -214,7 +219,8 @@ void Bullet::init()
             speed = 20;
             detonationTimer = -1;
             numFrames = 1;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_Small, houseID);
+            graphicID = ObjPic_Bullet_Small;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_ShellMedium: {
@@ -223,7 +229,8 @@ void Bullet::init()
             speed = 20;
             detonationTimer = -1;
             numFrames = 1;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_Medium, houseID);
+            graphicID = ObjPic_Bullet_Medium;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_ShellLarge: {
@@ -232,7 +239,8 @@ void Bullet::init()
             speed = 20;
             detonationTimer = -1;
             numFrames = 1;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_Large, houseID);
+            graphicID = ObjPic_Bullet_Large;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_ShellTurret: {
@@ -241,7 +249,8 @@ void Bullet::init()
             speed = 20;
             detonationTimer = -1;
             numFrames = 1;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_Medium, houseID);
+            graphicID = ObjPic_Bullet_Medium;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_SmallRocket: {
@@ -249,7 +258,8 @@ void Bullet::init()
             speed = 23.04_fix;
             detonationTimer = 7;
             numFrames = 16;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_SmallRocket, houseID);
+            graphicID = ObjPic_Bullet_SmallRocket;
+            graphic = pGFXManager->getObjPic(graphicID, houseID);
         } break;
 
         case Bullet_Sonic: {
@@ -257,7 +267,8 @@ void Bullet::init()
             speed = 6;  // For Sonic bullets this is only half the actual speed; see Bullet::update()
             numFrames = 1;
             detonationTimer = 45;
-            graphic = pGFXManager->getObjPic(ObjPic_Bullet_Sonic, HOUSE_HARKONNEN);    // no color remapping
+            graphicID = ObjPic_Bullet_Sonic;
+            graphic = pGFXManager->getObjPic(graphicID, HOUSE_HARKONNEN);    // no color remapping
         } break;
 
         case Bullet_Sandworm: {
@@ -359,6 +370,9 @@ void Bullet::blitToScreen() const
         // now blend shimmerTex to screen (= make use of alpha values in mask)
         SDL_SetTextureBlendMode(shimmerTex, SDL_BLENDMODE_BLEND);
         sdl3::renderTexture(renderer, shimmerTex, nullptr, &dest);
+    } else if(const HDSprite* pHDSprite = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
+        pHDSprite->draw(renderer, angle.toFloat() / 32.0f, screenborder->world2screenX(drawnX), screenborder->world2screenY(drawnY),
+                        world2zoomedWorld(TILESIZE), (owner != nullptr) ? owner->getHouseID() : static_cast<int>(HOUSE_INVALID));
     } else {
         SDL_Rect source = calcSpriteSourceRect(graphic[currentZoomlevel], (numFrames > 1) ? drawnAngle: 0, numFrames);
         sdl3::renderTexture(renderer, graphic[currentZoomlevel], &source, &dest);

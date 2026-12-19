@@ -23,6 +23,7 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
 
 #include <sand.h>
 #include <Game.h>
@@ -294,15 +295,20 @@ void Tile::blitGround(int xPos, int yPos) {
     SDL_Rect source = { indexX*zoomed_tilesize, indexY*zoomed_tilesize, zoomed_tilesize, zoomed_tilesize };
     SDL_Rect drawLocation = { xPos, yPos, zoomed_tilesize, zoomed_tilesize };
 
+    const HDSprite* pHDRuin = (destroyedStructureTile != DestroyedStructure_None) ? pGFXManager->getHDSprite(ObjPic_DestroyedStructure) : nullptr;
+
     //draw terrain
-    if (destroyedStructureTile == DestroyedStructure_None || destroyedStructureTile == DestroyedStructure_Wall) {
+    if (destroyedStructureTile == DestroyedStructure_None || destroyedStructureTile == DestroyedStructure_Wall || pHDRuin != nullptr) {
         const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
         if((pHDTerrain == nullptr) || !pHDTerrain->draw(renderer, *this, xPos, yPos, zoomed_tilesize)) {
             sdl3::renderTexture(renderer, sprite[currentZoomlevel], &source, &drawLocation);
         }
     }
 
-    if (destroyedStructureTile != DestroyedStructure_None) {
+    if (pHDRuin != nullptr) {
+        pHDRuin->draw(renderer, 0.0f, xPos + zoomed_tilesize/2, yPos + zoomed_tilesize/2, zoomed_tilesize, HOUSE_INVALID,
+                      getHDRuinFrame(pHDRuin->getInfo().frames));
+    } else if (destroyedStructureTile != DestroyedStructure_None) {
         SDL_Texture* pDestroyedStructureTex = pGFXManager->getZoomedObjPic(ObjPic_DestroyedStructure, currentZoomlevel);
         SDL_Rect source2 = { destroyedStructureTile*zoomed_tilesize, 0, zoomed_tilesize, zoomed_tilesize };
         sdl3::renderTexture(renderer, pDestroyedStructureTex, &source2, &drawLocation);
@@ -316,7 +322,8 @@ void Tile::blitGround(int xPos, int yPos) {
 
     // tracks
     SDL_Texture* pTracks = pGFXManager->getZoomedObjPic(ObjPic_Terrain_Tracks, currentZoomlevel);
-    for (auto i = 0; i < NUM_ANGLES; i++) {
+    const bool bHDTracks = (pGFXManager->getHDSprite(ObjPic_Terrain_Tracks) != nullptr);        // see blitGroundMarks()
+    for (auto i = 0; (i < NUM_ANGLES) && !bHDTracks; i++) {
         const auto tracktime = static_cast<int>(currentGame->getGameCycleCount() - tracksCreationTime[i]);
         if ((tracksCreationTime[i] != 0) && (tracktime < TRACKSTIME)) {
             source.x = ((10 - i) % 8)*zoomed_tilesize;
@@ -327,6 +334,9 @@ void Tile::blitGround(int xPos, int yPos) {
 
     // damage
     for (const auto& damageItem : damage) {
+        if (pGFXManager->getHDSprite((damageItem.damageType == Terrain_RockDamage) ? ObjPic_RockDamage : ObjPic_SandDamage) != nullptr)
+            continue;       // see blitGroundMarks()
+
         source.x = damageItem.tile*zoomed_tilesize;
         SDL_Rect dest = { screenborder->world2screenX(damageItem.realPos.x) - zoomed_tilesize / 2,
             screenborder->world2screenY(damageItem.realPos.y) - zoomed_tilesize / 2,
@@ -339,6 +349,81 @@ void Tile::blitGround(int xPos, int yPos) {
         else {
             sdl3::renderTexture(renderer, pGFXManager->getZoomedObjPic(ObjPic_SandDamage, currentZoomlevel), &source, &drawLocation);
         }
+    }
+}
+
+void Tile::blitGroundMarks(int xPos, int yPos) const {
+    bool bTracks = false;
+    for (const auto time : tracksCreationTime) {
+        bTracks |= (time != 0);
+    }
+    if ((!bTracks && damage.empty()) || isFoggedByTeam(pLocalHouse->getTeamID()))
+        return;
+
+    // no old tracks and craters under structures
+    if (hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure())
+        return;
+
+    const auto zoomed_tilesize = world2zoomedWorld(TILESIZE);
+    const auto centerX = xPos + zoomed_tilesize/2;
+    const auto centerY = yPos + zoomed_tilesize/2;
+
+    if (const HDSprite* pHDTracks = bTracks ? pGFXManager->getHDSprite(ObjPic_Terrain_Tracks) : nullptr) {
+        for (auto i = 0; i < NUM_ANGLES; i++) {
+            const auto tracktime = static_cast<int>(currentGame->getGameCycleCount() - tracksCreationTime[i]);
+            if ((tracksCreationTime[i] != 0) && (tracktime < TRACKSTIME)) {
+                pHDTracks->draw(renderer, 0.0f, centerX, centerY, zoomed_tilesize, HOUSE_INVALID, (10 - i) % 8,
+                                static_cast<float>(TRACKSTIME - tracktime) / TRACKSTIME);
+            }
+        }
+    }
+
+    for (const auto& damageItem : damage) {
+        const bool bRock = (damageItem.damageType == Terrain_RockDamage);
+        const HDSprite* pHDCrater = pGFXManager->getHDSprite(bRock ? ObjPic_RockDamage : ObjPic_SandDamage);
+        if (pHDCrater == nullptr)
+            continue;
+
+        // first half of the frames = small craters, second half = large ones; which one of them depends on the place
+        const int variants = std::max(1, pHDCrater->getInfo().frames / 2);
+        const bool bLarge = bRock ? (damageItem.tile >= RockDamage2) : (damageItem.tile >= SandDamage3);
+        const int variant = (damageItem.realPos.x * 7 + damageItem.realPos.y * 13) % variants;
+        pHDCrater->draw(renderer, 0.0f, screenborder->world2screenX(damageItem.realPos.x), screenborder->world2screenY(damageItem.realPos.y),
+                        zoomed_tilesize, HOUSE_INVALID, (bLarge ? variants : 0) + variant);
+    }
+}
+
+int Tile::getHDRuinFrame(int numFrames) const {
+    if (numFrames < 21)
+        return destroyedStructureTile;      // pack in the classic order
+
+    // The classic numbers are shared by structures of different sizes, the tiles around tell them apart.
+    // Frames: 0 wall, 1 1x1, 2-5 2x2, 6-11 3x2, 12-20 3x3
+    const auto ruinAt = [this](int dx, int dy) {
+        return currentGameMap->tileExists(location.x + dx, location.y + dy)
+            ? currentGameMap->getTile(location.x + dx, location.y + dy)->getDestroyedStructureTile() : static_cast<int>(DestroyedStructure_None);
+    };
+
+    const int ruin = destroyedStructureTile;
+    switch (ruin) {
+        case DestroyedStructure_Wall:
+            return 0;
+        case Destroyed1x1Structure:
+            return ((ruinAt(1, 0) == Destroyed2x2Structure_TopRight) || (ruinAt(0, 1) == Destroyed2x2Structure_BottomLeft)) ? 2 : 1;
+        case Destroyed2x2Structure_TopRight:
+        case Destroyed2x2Structure_BottomLeft:
+        case Destroyed2x2Structure_BottomRight:
+            return 3 + (ruin - Destroyed2x2Structure_TopRight);
+        case Destroyed3x3Structure_TopLeft:
+        case Destroyed3x3Structure_TopCenter:
+        case Destroyed3x3Structure_TopRight:
+            return 12 + (ruin - Destroyed3x3Structure_TopLeft);
+        case Destroyed3x3Structure_CenterLeft:
+        case Destroyed3x3Structure_CenterCenter:
+        case Destroyed3x3Structure_CenterRight:
+            return ((ruinAt(0, -1) == ruin - 3) ? 15 : 6) + (ruin - Destroyed3x3Structure_CenterLeft);
+        default:
+            return (((ruinAt(0, -1) == ruin - 3) && (ruinAt(0, -2) == ruin - 6)) ? 18 : 9) + (ruin - Destroyed3x3Structure_BottomLeft);
     }
 }
 
