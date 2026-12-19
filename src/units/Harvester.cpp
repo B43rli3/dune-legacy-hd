@@ -49,6 +49,7 @@
 
 /* number spice output frames - 1 */
 #define LASTSANDFRAME 2
+#define HDSANDFRAMES 4      // animation frames of the HD sand plume (docs/HD_SPRITES.md)
 
 Harvester::Harvester(House* newOwner) : TrackedUnit(newOwner)
 {
@@ -128,18 +129,20 @@ void Harvester::blitToScreen()
                                                 Coord(-36, -24)
                                             };
 
-        int frame = ((currentGame->getGameCycleCount() + (getObjectID() * 10)) / HARVESTERDELAY) % (2*LASTSANDFRAME);
-        if(frame > LASTSANDFRAME) {
-            frame -= LASTSANDFRAME;
-        }
+        const int sandStep = (currentGame->getGameCycleCount() + (getObjectID() * 10)) / HARVESTERDELAY;
 
-        // HD sand plume: same pivot as the HD body, Frames = LASTSANDFRAME+1 in its sprite.ini
+        // HD sand plume: same pivot as the HD body, Frames = HDSANDFRAMES in its sprite.ini, played as a plain loop
         // (only on an HD body: an HD plume next to the classic harvester would not line up)
-        if(bHDBody && blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, frame)) {
+        if(bHDBody && blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, sandStep % HDSANDFRAMES)) {
             if(isBadlyDamaged()) {
                 drawSmoke(x, y);
             }
             return;
+        }
+
+        int frame = sandStep % (2*LASTSANDFRAME);
+        if(frame > LASTSANDFRAME) {
+            frame -= LASTSANDFRAME;
         }
 
         SDL_Texture* pSandGraphic = pGFXManager->getZoomedObjPic(ObjPic_Harvester_Sand, getOwner()->getHouseID(), currentZoomlevel);
