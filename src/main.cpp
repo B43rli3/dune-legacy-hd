@@ -243,6 +243,10 @@ void setVideoMode(int displayIndex)
     // Enable hardware acceleration
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_ShowCursor(SDL_ENABLE);
+
+    // keep the mouse inside the window (also in windowed mode) so edge scrolling works at every border,
+    // e.g. the bottom edge on macOS where the mouse would otherwise run into the Dock
+    SDL_SetWindowGrab(window, SDL_TRUE);
 }
 
 void toogleFullscreen()
