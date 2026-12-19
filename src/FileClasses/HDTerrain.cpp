@@ -148,6 +148,7 @@ bool HDTerrain::load() {
             HDImage mask;
             HDImage corners;
             HDImage shade;
+            HDImage cornerShade;
             if(l != Layer_Sand) {
                 mask = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "masks.png")));
                 if(mask.width != 4 * tileSize || mask.height != 4 * tileSize) {
@@ -165,10 +166,17 @@ bool HDTerrain::load() {
                         throw std::runtime_error(std::string(layerNames[l]) + "/corners.png must be a 2x2 atlas of TileSize cells");
                     }
                 }
+                if(!shade.empty() && pFileManager->exists(layerDir + "corner_shade.png")) {
+                    cornerShade = maskToAlpha(HDSpriteUtil::decodePNG(readFile(layerDir + "corner_shade.png")));
+                    if(cornerShade.width != 2 * tileSize || cornerShade.height != 2 * tileSize) {
+                        throw std::runtime_error(std::string(layerNames[l]) + "/corner_shade.png must be a 2x2 atlas of TileSize cells");
+                    }
+                }
             }
             layer.hasMasks = !mask.empty();
             layer.hasCorners = !corners.empty();
             layer.hasShade = !shade.empty();
+            layer.hasCornerShade = !cornerShade.empty();
 
             int size = tileSize;
             while(size > maxTile && size % 2 == 0) {
@@ -176,6 +184,7 @@ bool HDTerrain::load() {
                 if(layer.hasMasks) { mask = HDSpriteUtil::downscaleHalf(mask); }
                 if(layer.hasCorners) { corners = HDSpriteUtil::downscaleHalf(corners); }
                 if(layer.hasShade) { shade = HDSpriteUtil::downscaleHalf(shade); }
+                if(layer.hasCornerShade) { cornerShade = HDSpriteUtil::downscaleHalf(cornerShade); }
                 size /= 2;
             }
 
@@ -186,6 +195,7 @@ bool HDTerrain::load() {
                 layer.maskImg[layer.numLods] = mask;
                 layer.cornerImg[layer.numLods] = corners;
                 layer.shadeImg[layer.numLods] = shade;
+                layer.cornerShadeImg[layer.numLods] = cornerShade;
                 layer.numLods++;
                 if(size < 32 || size % 2 != 0) {
                     break;
@@ -194,6 +204,7 @@ bool HDTerrain::load() {
                 if(layer.hasMasks) { mask = HDSpriteUtil::downscaleHalf(mask); }
                 if(layer.hasCorners) { corners = HDSpriteUtil::downscaleHalf(corners); }
                 if(layer.hasShade) { shade = HDSpriteUtil::downscaleHalf(shade); }
+                if(layer.hasCornerShade) { cornerShade = HDSpriteUtil::downscaleHalf(cornerShade); }
                 size /= 2;
             }
             layer.present = true;
@@ -218,6 +229,9 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
     // dst.alpha *= corner.alpha
     multiplyAlphaMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
                                                    SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    // dst.alpha = max(dst.alpha, src.alpha) (min/max ignore the factors)
+    maxAlphaMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+                                              SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_MAXIMUM);
     // dst.color = color * dst.alpha + dst.color * (1 - dst.alpha); dst.alpha untouched
     dstAlphaBlendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDOPERATION_ADD,
                                                    SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
@@ -241,6 +255,15 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
                 if(layer.hasShade) {
                     layer.shadeTex[i] = createTexture(renderer, layer.shadeImg[i]);
                     layer.shadeImg[i] = HDImage{};
+                }
+                if(layer.hasCornerShade) {
+                    layer.cornerShadeTex[i] = createTexture(renderer, layer.cornerShadeImg[i]);
+                    layer.cornerShadeImg[i] = HDImage{};
+                    if(SDL_SetTextureBlendMode(layer.cornerShadeTex[i].get(), maxAlphaMode) != 0) {
+                        // optional: without a max blend the inner corners just get no extra shadow
+                        SDL_Log("Warning: The renderer does not support max blending, HD terrain corner shadows are off (%s)", SDL_GetError());
+                        layer.hasCornerShade = false;
+                    }
                 }
 
                 const bool ok = (SDL_SetTextureBlendMode(layer.colorTex[i].get(), (&layer == &layers[Layer_Sand]) ? SDL_BLENDMODE_NONE : dstAlphaBlendMode) == 0)
@@ -350,9 +373,19 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         };
 
         if(layer.hasShade) {
-            // drop shadow: below *= 1 - shade * corner (black drawn with the shade as alpha)
+            // drop shadow: below *= 1 - max(shade * corner, cornerShade) (black drawn with the shadow as alpha)
             SDL_RenderCopy(renderer, layer.shadeTex[lod].get(), &maskSrc, &dest);
             multiplyCorners();
+            if(layer.hasCornerShade) {
+                static const int cellX[4] = { 0, 1, 1, 0 };
+                static const int cellY[4] = { 0, 0, 1, 1 };
+                for(int c = 0; c < 4; c++) {
+                    if(cornerNeeded[c]) {
+                        const SDL_Rect cornerSrc = { cellX[c] * ts, cellY[c] * ts, ts, ts };
+                        SDL_RenderCopy(renderer, layer.cornerShadeTex[lod].get(), &cornerSrc, &dest);
+                    }
+                }
+            }
             SDL_SetTextureColorMod(layer.colorTex[lod].get(), 0, 0, 0);
             SDL_RenderCopy(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
             SDL_SetTextureColorMod(layer.colorTex[lod].get(), 255, 255, 255);

@@ -34,7 +34,11 @@ class Tile;
     - <Type>/corners.png: 2x2 atlas (0 top left, 1 top right, 2 bottom right, 3 bottom left); multiplied into the mask
       where both sides of a corner are the same kind but the diagonal neighbor is not (inner corners)
     - <Type>/shade.png (optional, only used together with corners.png): 4x4 atlas like masks.png, drop shadow
-      darkening what lies below: below *= 1 - shade * corner
+      darkening what lies below
+    - <Type>/corner_shade.png (optional, needs shade.png): 2x2 atlas like corners.png, shadow cast into inner corners.
+      Per tile: corner = product of the needed corners cells (else 1), cornerShade = max of the needed corner_shade
+      cells (else 0), shadow = max(shade * corner, cornerShade), below *= 1 - shadow,
+      result = below * (1 - mask * corner) + color * mask * corner
     Layers from bottom to top: Sand, Spice, ThickSpice, Dunes, Rock, Mountain. Each layer is laid with its mask over what
     already lies below; a lower layer also runs under the edge of a higher one (e.g. spice under the soft edge of rock),
     so there is no sand seam between two non-sand kinds. Each layer is drawn with its mask as alpha:
@@ -64,14 +68,17 @@ private:
         bool present = false;
         bool hasMasks = false;
         bool hasCorners = false;
+        bool hasCornerShade = false;
         bool hasShade = false;
         std::array<HDImage, NUM_LODS> colorImg;
         std::array<HDImage, NUM_LODS> maskImg;
         std::array<HDImage, NUM_LODS> cornerImg;
+        std::array<HDImage, NUM_LODS> cornerShadeImg;
         std::array<HDImage, NUM_LODS> shadeImg;
         std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
         std::array<sdl2::texture_ptr, NUM_LODS> maskTex;
         std::array<sdl2::texture_ptr, NUM_LODS> cornerTex;
+        std::array<sdl2::texture_ptr, NUM_LODS> cornerShadeTex;
         std::array<sdl2::texture_ptr, NUM_LODS> shadeTex;
         std::array<int, NUM_LODS> lodTileSize = {};
         int numLods = 0;
@@ -87,6 +94,7 @@ private:
     mutable bool unsupported = false;
     mutable SDL_BlendMode writeAlphaMode = SDL_BLENDMODE_INVALID;
     mutable SDL_BlendMode multiplyAlphaMode = SDL_BLENDMODE_INVALID;
+    mutable SDL_BlendMode maxAlphaMode = SDL_BLENDMODE_INVALID;
     mutable SDL_BlendMode dstAlphaBlendMode = SDL_BLENDMODE_INVALID;
     mutable std::array<LayerData, NUM_LAYERS> layers;
 };
