@@ -19,6 +19,7 @@
 #include <HDItemPictures.h>
 
 #include <FileClasses/FileManager.h>
+#include <misc/MemoryLog.h>
 #include <FileClasses/GFXManager.h>
 #include <FileClasses/HDSprite.h>
 #include <globals.h>
@@ -106,7 +107,7 @@ sdl2::texture_ptr createTexture(const Pack& pack, int house) {
             }
         }
     }
-    sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, pack.color.width, pack.color.height) };
+    sdl2::texture_ptr tex{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, pack.color.width, pack.color.height)) };
     if(tex) {
         SDL_UpdateTexture(tex.get(), nullptr, pixels.data(), pack.color.width * 4);
         SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);

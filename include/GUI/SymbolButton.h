@@ -21,6 +21,7 @@
 #include "Button.h"
 #include <misc/SDL2pp.h>
 #include <HDUI.h>
+#include <misc/MemoryLog.h>
 
 #include <functional>
 
@@ -80,7 +81,7 @@ public:
         } else if(pSymbolSurface) {
             // classic symbol on the HD plate
             if(!pHDSymbolTexture) {
-                pHDSymbolTexture = sdl2::texture_ptr{ SDL_CreateTextureFromSurface(renderer, pSymbolSurface.get()) };
+                pHDSymbolTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTextureFromSurface(renderer, pSymbolSurface.get())) };
             }
             if(pHDSymbolTexture) {
                 const SDL_FRect dest = { rect.x + (rect.w - pSymbolSurface->w) / 2.0f, rect.y + (rect.h - pSymbolSurface->h) / 2.0f + (bDown ? 1.0f : 0.0f),
