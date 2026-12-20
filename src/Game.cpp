@@ -1616,6 +1616,13 @@ void Game::drawWorld()
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
 
+    // the world is complete, what follows is fog and user interface
+    if((particleSystem.getLightQuality() == LightQuality::High) && (SDL_GetRenderTarget(renderer) == screenTexture)) {
+        const SDL_Rect board = scaleToScreenTexture(screenborder->getGameBoardRect());
+        postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
+                                                            static_cast<float>(board.w), static_cast<float>(board.h) });
+    }
+
     // draw the gathering point line if a structure is selected
     if(selectedList.size() == 1) {
         StructureBase *pStructure = dynamic_cast<StructureBase*>(getObjectManager().getObject(*selectedList.begin()));
