@@ -223,7 +223,10 @@ OptionsMenu::OptionsMenu() : MenuBase()
     playCreditsSFXCheckbox.setChecked(settings.audio.playCreditsSFX);
     playCreditsSFXCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
     audioHBox2.addWidget(&playCreditsSFXCheckbox, 240);
-    audioHBox2.addWidget(Spacer::create(), 240);
+    screenShakeCheckbox.setText(_("Screen shake"));
+    screenShakeCheckbox.setChecked(settings.video.screenShake);
+    screenShakeCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
+    audioHBox2.addWidget(&screenShakeCheckbox, 240);
     audioHBox2.addWidget(Spacer::create(), 0.5);
 
     mainVBox.addWidget(&audioHBox2, 0.01);
@@ -300,6 +303,7 @@ void OptionsMenu::onChangeOption(bool bInteractive) {
     bChanged |= ((pPlayerData == nullptr) || (settings.ai.campaignAI != pPlayerData->getPlayerClass()));
     bChanged |= (settings.general.playIntro != introCheckbox.isChecked());
     bChanged |= (settings.general.showTutorialHints != showTutorialHintsCheckbox.isChecked());
+    bChanged |= (settings.video.screenShake != screenShakeCheckbox.isChecked());
 
     int selectedResolution = resolutionDropDownBox.getSelectedEntryIntData();
     if(selectedResolution >= 0) {
@@ -347,6 +351,7 @@ void OptionsMenu::onOptionsOK() {
     settings.general.language = languageFilename.substr(languageFilename.size()-5,2);
     settings.general.playIntro = introCheckbox.isChecked();
     settings.general.showTutorialHints = showTutorialHintsCheckbox.isChecked();
+    settings.video.screenShake = screenShakeCheckbox.isChecked();
 
     const PlayerFactory::PlayerData* pPlayerData = PlayerFactory::getByIndex(aiDropDownBox.getSelectedEntryIntData());
     settings.ai.campaignAI = ((pPlayerData != nullptr) ? pPlayerData->getPlayerClass() : DEFAULTAIPLAYERCLASS);
@@ -411,18 +416,16 @@ void OptionsMenu::onGameOptions() {
 void OptionsMenu::onRestoreDefaults() {
     // Restore config files
     if (restoreDefaultConfigs()) {
-        std::string successMessage = 
-            "Config files restored successfully!\n\n"
+        std::string successMessage = _("Config files restored successfully!\n\n"
             "ObjectData.ini and QuantBot Config.ini have been\n"
             "reset to default values.\n\n"
             "IMPORTANT: Changes will take effect on next game start.\n"
-            "Please restart the game.";
+            "Please restart the game.");
         MsgBox* pMsgBox = MsgBox::create(successMessage);
         openWindow(pMsgBox);
     } else {
-        std::string errorMessage = 
-            "ERROR: Failed to restore config files!\n\n"
-            "Check the log file for details.";
+        std::string errorMessage = _("ERROR: Failed to restore config files!\n\n"
+            "Check the log file for details.");
         MsgBox* pMsgBox = MsgBox::create(errorMessage);
         pMsgBox->setTextColor(COLOR_RED);
         openWindow(pMsgBox);
@@ -434,6 +437,7 @@ void OptionsMenu::saveConfiguration2File() {
 
     myINIFile.setBoolValue("General","Play Intro",settings.general.playIntro);
     myINIFile.setBoolValue("General","Show Tutorial Hints",settings.general.showTutorialHints);
+    myINIFile.setBoolValue("Video","Screen Shake",settings.video.screenShake);
 
     myINIFile.setIntValue("Video","Physical Width",settings.video.physicalWidth);
     myINIFile.setIntValue("Video","Physical Height",settings.video.physicalHeight);

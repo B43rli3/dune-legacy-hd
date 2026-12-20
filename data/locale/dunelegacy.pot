@@ -2973,3 +2973,25 @@ msgstr ""
 
 msgid "Select your House"
 msgstr ""
+
+msgid ""
+"Config files restored successfully!\n"
+"\n"
+"ObjectData.ini and QuantBot Config.ini have been\n"
+"reset to default values.\n"
+"\n"
+"IMPORTANT: Changes will take effect on next game start.\n"
+"Please restart the game."
+msgstr ""
+
+msgid ""
+"ERROR: Failed to restore config files!\n"
+"\n"
+"Check the log file for details."
+msgstr ""
+
+msgid "Default game settings"
+msgstr ""
+
+msgid "Screen shake"
+msgstr ""

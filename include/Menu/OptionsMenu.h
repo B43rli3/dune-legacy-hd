@@ -88,6 +88,7 @@ private:
     Checkbox    fullScreenCheckbox;
     Checkbox    frameLimitCheckbox;
     Checkbox    showTutorialHintsCheckbox;
+    Checkbox    screenShakeCheckbox;
 
     HBox        audioHBox;
     Checkbox    playSFXCheckbox;
