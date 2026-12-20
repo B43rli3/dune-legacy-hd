@@ -45,6 +45,10 @@ struct MapChoice::HDMap {
     std::array<SDL_FRect, 28> rect{};
     std::array<SDL_FPoint, 28> center{};
     SDL_FRect field{ 16.0f, 48.0f, 608.0f, 240.0f };
+    sdl2::texture_ptr arrows;                   ///< optional: rows = arrow number (none, left-up, ..., left), columns = animation frames
+    int arrowColumns = 4;
+    int arrowRows = 9;
+    SDL_FRect arrowCell{ 0.0f, 0.0f, 64.0f, 64.0f };   ///< x, y = tip of the arrow inside the cell; w, h = cell size (virtual)
     std::vector<Uint8> click;                   ///< region number per pixel of regions.png (0 = none)
     int clickW = 0;
     int clickH = 0;
@@ -147,17 +151,36 @@ int MapChoice::showMenu()
     return MenuBase::showMenu();
 }
 
-void MapChoice::drawSpecificStuff() {
-    SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
-    sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
+void MapChoice::draw() {
+    if(getHDMap() != nullptr) {
+        // HD look: the dark menu backdrop also fills the bars around the 640x400 screen
+        HDUI::get()->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+    }
+    MenuBase::draw();
+}
 
+void MapChoice::drawSpecificStuff() {
     if(mapChoiceState != hdLastState) {
         hdLastState = mapChoiceState;
         hdStateStart = SDL_GetTicks();
     }
     HDMap* pHD = getHDMap();
     if(pHD != nullptr) {
+        // HD look: backdrop instead of the golden pixel frame, title in the title font, framed map, ticker field
+        HDUI* pUI = HDUI::get();
+        const SDL_FRect screen = { static_cast<float>(centerAreaRect.x), static_cast<float>(centerAreaRect.y), static_cast<float>(centerAreaRect.w), static_cast<float>(centerAreaRect.h) };
+        pUI->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+        SDL_Color glow = pUI->getGlowColor(house);
+        glow.a = 150;
+        pUI->drawTitle(_("Select your next conquest"), 30.0f, SDL_FRect{ screen.x, screen.y + 4.0f, screen.w, 40.0f }, glow);
+        const SDL_FRect frame = { screen.x + pHD->field.x - 7.0f, screen.y + pHD->field.y - 7.0f, pHD->field.w + 14.0f, pHD->field.h + 14.0f };
+        pUI->drawPart(HDUI::Field, frame, glow);
         drawHDMap(*pHD);
+        glow.a = 90;
+        pUI->drawPart(HDUI::Field, SDL_FRect{ screen.x + 110.0f, screen.y + 322.0f, 420.0f, 40.0f }, glow);
+    } else {
+        SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
+        sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
     }
 
     switch(mapChoiceState) {
@@ -331,6 +354,7 @@ void MapChoice::drawSpecificStuff() {
 
     }
 
+    msgticker.setHDText(pHD != nullptr);
     msgticker.draw(Point(centerAreaRect.x + 110, centerAreaRect.y + 320));
 }
 
@@ -521,6 +545,16 @@ MapChoice::HDMap* MapChoice::getHDMap() {
                     }
                 }
 
+                // HD arrows (optional, otherwise the classic arrows are used)
+                if(pFileManager->exists("hd/ui/map/arrows.png") && pFileManager->exists("hd/ui/map/arrows.ini")) {
+                    INIFile arrowIni(pFileManager->openFile("hd/ui/map/arrows.ini").get());
+                    hd->arrowColumns = std::max(1, arrowIni.getIntValue("Arrows", "Columns", 4));
+                    hd->arrowRows = std::max(1, arrowIni.getIntValue("Arrows", "Rows", 9));
+                    hd->arrowCell = SDL_FRect{ static_cast<float>(arrowIni.getIntValue("Arrows", "TipX", 32)), static_cast<float>(arrowIni.getIntValue("Arrows", "TipY", 32)),
+                                               static_cast<float>(arrowIni.getIntValue("Arrows", "W", 64)), static_cast<float>(arrowIni.getIntValue("Arrows", "H", 64)) };
+                    hd->arrows = HDUI::loadImageTexture("hd/ui/map/arrows.png");
+                }
+
                 // click map: gray value = region number
                 sdl2::RWops_ptr rw = pFileManager->openFile("hd/ui/map/regions.png");
                 ByteBuffer data(static_cast<size_t>(std::max<Sint64>(0, SDL_GetIOSize(rw.get()))));
@@ -648,6 +682,22 @@ void MapChoice::drawArrow(int attackRegionIndex, HDMap* pHD) {
     SDL_Texture* arrow = pGFXManager->getUIGraphic(UI_MapChoiceArrow_None + arrowNum, house);
     const int arrowFrame = (SDL_GetTicks() / 128) % 4;
     SDL_Rect src = calcSpriteSourceRect(arrow, arrowFrame, 4);
+
+    if(pHD != nullptr && pHD->arrows && attackRegion.regionNum > 0 && attackRegion.regionNum < 28 && arrowNum < pHD->arrowRows) {
+        // HD arrow in the house color (Fremen: accent blue), its tip on the region's center
+        float tw = 0.0f, th = 0.0f;
+        SDL_GetTextureSize(pHD->arrows.get(), &tw, &th);
+        const float cw = tw / static_cast<float>(pHD->arrowColumns);
+        const float ch = th / static_cast<float>(pHD->arrowRows);
+        const int frame = static_cast<int>((SDL_GetTicks() / 128) % static_cast<Uint64>(pHD->arrowColumns));
+        const SDL_FRect srcCell = { cw * frame, ch * arrowNum, cw, ch };
+        const SDL_FPoint tip = pHD->center[attackRegion.regionNum];
+        const SDL_FRect dest = { centerAreaRect.x + tip.x - pHD->arrowCell.x, centerAreaRect.y + tip.y - pHD->arrowCell.y, pHD->arrowCell.w, pHD->arrowCell.h };
+        const SDL_Color color = (house == HOUSE_FREMEN) ? FREMEN_ACCENT : HDUI::get()->getGlowColor(house);
+        SDL_SetTextureColorMod(pHD->arrows.get(), color.r, color.g, color.b);
+        SDL_RenderTexture(renderer, pHD->arrows.get(), &srcCell, &dest);
+        return;
+    }
 
     if(pHD != nullptr && attackRegion.regionNum > 0 && attackRegion.regionNum < 28) {
         // HD regions have other shapes: the tip of the arrow points at the region's center from map.ini

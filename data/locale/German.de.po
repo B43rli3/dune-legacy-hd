@@ -3075,3 +3075,7 @@ msgstr "Weiter"
 #, c-format
 msgid "Do you want to fight for House %s?"
 msgstr "Möchtest du für Haus %s kämpfen?"
+
+#: src/Menu/MapChoice.cpp
+msgid "Select your next conquest"
+msgstr "Wähle dein nächstes Eroberungsziel"

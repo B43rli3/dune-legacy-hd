@@ -68,6 +68,7 @@ public:
 
     inline Uint32 getAlreadyPlayedRegions() const { return alreadyPlayedRegions; }
 
+    void draw() override;
     void drawSpecificStuff() override;
     bool doInput(SDL_Event &event) override;
 
