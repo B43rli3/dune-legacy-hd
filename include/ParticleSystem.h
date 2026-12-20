@@ -159,6 +159,23 @@ public:
     */
     void addWormSand(float x, float y, float radius, float scale, int count, Uint32 cycle);
 
+    /**
+        A sandworm burrows here: it leaves a track of moved sand that calms down after a few seconds. Call it once per
+        game cycle while the worm moves under the sand.
+        \param worm   object ID of the worm
+        \param x, y   middle of the worm in world coordinates
+    */
+    void addWormTrack(Uint32 worm, float x, float y, Uint32 cycle);
+
+    /// tracks of sandworms visible on the screen at this game cycle, the youngest first (strength 1 = the worm is here now)
+    std::vector<HeatSpot> getWormTrack(Uint32 cycle) const;
+
+    /**
+        A sandworm comes out of the sand to eat: a fountain of sand and a ring of dust.
+        \param x, y   middle of the mouth in world coordinates
+    */
+    void addSandFountain(float x, float y, Uint32 cycle);
+
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
 
@@ -241,6 +258,13 @@ private:
         int    parts;           ///< explosions in this spot, e.g. the tiles of a structure
     };
     std::vector<Ember>      embers;         ///< oldest first
+    struct TrackPoint {
+        float  x, y;            ///< world pixels
+        Uint32 worm;            ///< object ID
+        Uint32 birth;           ///< game cycle
+    };
+    std::vector<TrackPoint> wormTrack;      ///< oldest first
+    std::vector<TrackPoint> wormHeads;      ///< where each worm was in the last game cycle
     void addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life);
     void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 

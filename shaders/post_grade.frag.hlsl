@@ -1,5 +1,5 @@
 // Last step for the world picture: shock waves of big explosions bend the picture, hot air trembles over rock, spice
-// glitters, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
+// glitters, sandworms push ridges of sand, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
 // color grading and darker corners. Outside the map black stays black.
 // Register spaces: see scene_light.frag.hlsl
 
@@ -16,6 +16,7 @@ SamplerState noiseSampler : register(s3, space2);
 #define MAX_HEAT 8
 #define MAX_DEVILS 4
 #define MAX_EMBERS 12
+#define MAX_WORM 16
 
 cbuffer PostGrade : register(b0, space3) {
     float3 tint;            // color of the sunlight, 1 = unchanged
@@ -25,7 +26,7 @@ cbuffer PostGrade : register(b0, space3) {
     float  saturation;      // 1 = unchanged
     float  contrast;        // 0 = unchanged
     float  vignette;        // how much darker the corners are, 0 = unchanged
-    float  unused;
+    float  wormSand;        // how much the ground moves where a sandworm burrows, 0 = not at all
     float2 firstTile;       // map position of the left upper corner of the picture, in tiles
     float2 tilesPerPicture;
     float2 perMapSize;      // 1 / size of the map in tiles
@@ -46,8 +47,9 @@ cbuffer PostGrade : register(b0, space3) {
     float  emberCount;      // number of glowing embers in use
     float  emberGlow;       // brightness of embers, 0 = none
     float  bloomGlow;       // brightness of the light of spice blooms, 0 = none
-    float  unused2;
+    float  wormCount;       // number of points of sandworm tracks in use
     float4 embers[MAX_EMBERS];      // glowing embers after explosions: center in tiles, radius in tiles, strength 0..1
+    float4 worm[MAX_WORM];          // tracks of burrowing sandworms: center in tiles, radius in tiles, strength 0..1 (1 = the worm is here now)
 };
 
 struct PSInput {
@@ -111,9 +113,32 @@ float4 main(PSInput input) : SV_Target0 {
         float2 turned = float2(away.x * cos(angle) - away.y * sin(angle), away.x * sin(angle) + away.y * cos(angle));
         shift += turned - away;
     }
+    // a sandworm pushes a ridge of sand ahead of it under the surface; behind it the sand sinks back, rough and darker
+    float2 slope = 0.0;
+    float rough = 0.0;
+    int wormPoints = min((int)wormCount, MAX_WORM);
+    for(int w = 0; w < wormPoints; w++) {
+        float2 away = (tile - worm[w].xy) / worm[w].z;
+        float q = dot(away, away);
+        if(q < 4.0) {
+            float bell = exp(-3.0 * q);
+            float height = worm[w].w * worm[w].w;      // the ridge sinks faster than the sand calms down
+            slope += away * (bell * height);
+            rough = max(rough, bell * worm[w].w);
+        }
+    }
+    slope *= wormSand;
+    rough *= wormSand;
+    shift -= slope * 0.10;      // the ridge bulges: the picture moves outwards from it
     float2 uv = input.v_uv + (shift - push) / tilesPerPicture;
     float4 scene = sceneTexture.Sample(sceneSampler, uv) * input.v_color;
     scene.rgb += saturate(flash * 8.0) * 0.12 * onMap;
+    if(rough > 0.0) {
+        // the sun is in the north-west: that side of the ridge is bright, the other side in shadow
+        float light = clamp(dot(slope, float2(-0.6, -0.8)), -0.5, 0.5);
+        float clumps = noiseTexture.Sample(noiseSampler, tile * 3.5).b;      // the moved sand lies in small clumps
+        scene.rgb *= (1.0 + 1.1 * light) * (1.0 - 0.10 * rough) * (1.0 + 0.45 * rough * (clumps - 0.55));
+    }
 
     float pixelSize = fwidth(tile.y);       // in tiles
     // spice glitters in the sun: a few cells of a fine grid flash for a moment, each at its own time

@@ -45,7 +45,7 @@ namespace {
         float saturation;
         float contrast;
         float vignette;
-        float unused;
+        float wormSand;
         float firstTile[2];
         float tilesPerPicture[2];
         float perMapSize[2];
@@ -66,10 +66,11 @@ namespace {
         float emberCount;
         float emberGlow;
         float bloomGlow;
-        float unused2;
+        float wormCount;
         float embers[PostPass::MAX_EMBERS][4];
+        float worm[PostPass::MAX_WORM][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS)),
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS + PostPass::MAX_WORM)),
                   "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
@@ -249,6 +250,10 @@ void PostPass::setEmbers(const std::vector<Wave>& newEmbers) {
     embers.assign(newEmbers.begin(), newEmbers.begin() + std::min(newEmbers.size(), static_cast<size_t>(MAX_EMBERS)));
 }
 
+void PostPass::setWormTrack(const std::vector<Wave>& newTrack) {
+    wormTrack.assign(newTrack.begin(), newTrack.begin() + std::min(newTrack.size(), static_cast<size_t>(MAX_WORM)));
+}
+
 void PostPass::setDustDevils(const std::vector<Wave>& newDevils) {
     devils.assign(newDevils.begin(), newDevils.begin() + std::min(newDevils.size(), static_cast<size_t>(MAX_DEVILS)));
 }
@@ -310,12 +315,12 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
     GradeUniforms gradeUniforms = {
         { look.tint[0], look.tint[1], look.tint[2] }, look.glowStrength,
         { (view.x + view.w * 0.5f) / width, (view.y + view.h * 0.5f) / height }, { 2.0f * width / view.w, 2.0f * height / view.h },
-        look.saturation, look.contrast, look.vignette, 0.0f,
+        look.saturation, look.contrast, look.vignette, look.wormSand,
         { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
         look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
         look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {},
         static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {},
-        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, 0.0f, {}
+        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, static_cast<float>(wormTrack.size()), {}, {}
     };
     const auto copy = [](const std::vector<Wave>& from, float (*to)[4]) {
         for(size_t i = 0; i < from.size(); i++) {
@@ -329,6 +334,7 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
     copy(heatSpots, gradeUniforms.heatSpots);
     copy(devils, gradeUniforms.devils);
     copy(embers, gradeUniforms.embers);
+    copy(wormTrack, gradeUniforms.worm);
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);

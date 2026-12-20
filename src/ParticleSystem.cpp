@@ -17,6 +17,7 @@
 
 #include <ParticleSystem.h>
 
+#include <Game.h>
 #include <Tile.h>
 #include <misc/MemoryLog.h>
 
@@ -397,6 +398,112 @@ std::vector<ParticleSystem::HeatSpot> ParticleSystem::getEmbers(Uint32 cycle) co
     }
     std::sort(visible.begin(), visible.end(), [](const HeatSpot& a, const HeatSpot& b) { return a.strength > b.strength; });
     return visible;
+}
+
+namespace {
+    constexpr float TRACK_SPACING = 0.45f * TILESIZE;   ///< world pixels between the points of a track
+    constexpr float TRACK_RADIUS = 0.65f;               ///< tiles
+    constexpr float HEAD_RADIUS = 0.85f;                ///< tiles: the sand above the worm bulges most
+    constexpr size_t MAX_TRACK = 96;
+    const Uint32 TRACK_CYCLES = MILLI2CYCLES(6000);
+}
+
+void ParticleSystem::addWormTrack(Uint32 worm, float x, float y, Uint32 cycle) {
+    wormHeads.erase(std::remove_if(wormHeads.begin(), wormHeads.end(), [&](const TrackPoint& p) { return (p.worm == worm) || (cycle - p.birth > 2); }),
+                    wormHeads.end());
+    wormHeads.push_back({ x, y, worm, cycle });
+
+    wormTrack.erase(std::remove_if(wormTrack.begin(), wormTrack.end(), [&](const TrackPoint& p) { return cycle - p.birth >= TRACK_CYCLES; }), wormTrack.end());
+    for(auto it = wormTrack.rbegin(); it != wormTrack.rend(); ++it) {
+        if(it->worm == worm) {
+            if(std::hypot(it->x - x, it->y - y) < TRACK_SPACING) {
+                return;
+            }
+            break;
+        }
+    }
+    if(wormTrack.size() >= MAX_TRACK) {
+        wormTrack.erase(wormTrack.begin());
+    }
+    wormTrack.push_back({ x, y, worm, cycle });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getWormTrack(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(!isEnabled() || (getLightQuality() != LightQuality::High)) {
+        return visible;
+    }
+    const auto add = [&](const TrackPoint& p, float radius, float strength) {
+        const int size = static_cast<int>(4.0f * radius * TILESIZE);
+        if(screenborder->isInsideScreen(Coord(static_cast<int>(p.x), static_cast<int>(p.y)), Coord(size, size)) && !Tile::isWorldPosHiddenInHD(p.x, p.y)) {
+            visible.push_back({ p.x / TILESIZE, p.y / TILESIZE, radius, strength });
+        }
+    };
+    for(const TrackPoint& head : wormHeads) {
+        if(cycle - head.birth <= 2) {
+            add(head, HEAD_RADIUS, 1.0f);
+        }
+    }
+    for(auto it = wormTrack.rbegin(); it != wormTrack.rend(); ++it) {
+        const Uint32 age = cycle - it->birth;
+        if(age < TRACK_CYCLES) {
+            add(*it, TRACK_RADIUS, 0.9f * (1.0f - static_cast<float>(age) / TRACK_CYCLES));
+        }
+    }
+    std::stable_sort(visible.begin(), visible.end(), [](const HeatSpot& a, const HeatSpot& b) { return a.strength > b.strength; });
+    return visible;
+}
+
+void ParticleSystem::addSandFountain(float x, float y, Uint32 cycle) {
+    if(!isEnabled() || Tile::isWorldPosHiddenInHD(x, y)) {
+        return;
+    }
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    // clumps of sand fly up in a steep fountain and fall back; each one pulls a veil of sand behind it
+    const int clumps = static_cast<int>(std::lround(16 * strength));
+    for(int i = 0; i < clumps; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(10.0f, 46.0f);
+        const float brightness = random(0.82f, 1.0f);
+        Particle p;
+        p.kind = Kind::Debris;
+        p.cell = static_cast<Uint8>(FIRST_DEBRIS_CELL + static_cast<int>(random(0.0f, NUM_DEBRIS_CELLS - 0.01f)));
+        p.r = static_cast<Uint8>(214 * brightness);
+        p.g = static_cast<Uint8>(176 * brightness);
+        p.b = static_cast<Uint8>(120 * brightness);
+        p.x = x + random(-6.0f, 6.0f);
+        p.y = y + random(-6.0f, 6.0f);
+        p.height = random(45.0f, 110.0f);
+        p.flight = 5.5f * std::sqrt(p.height);
+        p.vx = distance * std::cos(direction) / p.flight;
+        p.vy = 0.75f * distance * std::sin(direction) / p.flight;
+        p.size0 = p.size1 = random(5.0f, 10.0f);
+        p.rotation = random(0.0f, 6.28f);
+        p.spin = random(-0.4f, 0.4f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(p.flight + 2.0f);      // sand does not lie around like stones
+        add(p);
+
+        constexpr int NUM_PUFFS = 5;
+        for(int k = 1; k <= NUM_PUFFS; k++) {
+            const float t = static_cast<float>(k) / (NUM_PUFFS + 1);
+            const float age = t * p.flight;
+            addPuff(p.x + p.vx * age, p.y + p.vy * age - 4.0f * p.height * t * (1.0f - t), 7.0f, 22.0f, SDL_Color{ 236, 208, 160, 255 },
+                    0.45f, 0.05f, cycle + static_cast<Uint32>(age), static_cast<Uint32>(random(30.0f, 55.0f)));
+        }
+    }
+    // the sand falls back as a ring of dust that rolls outwards
+    const int dust = static_cast<int>(std::lround(14 * strength));
+    for(int i = 0; i < dust; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        addPuff(x + 30.0f * std::cos(direction), y + 22.0f * std::sin(direction), 16.0f, random(42.0f, 64.0f), SDL_Color{ 222, 190, 140, 255 },
+                0.5f, 0.06f, cycle + static_cast<Uint32>(random(10.0f, 22.0f)), static_cast<Uint32>(random(60.0f, 100.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(0.6f, 1.1f);
+        p.vx = v * std::cos(direction);
+        p.vy = 0.75f * v * std::sin(direction);
+        p.drag = 0.04f;
+    }
 }
 
 std::vector<ParticleSystem::ShockWave> ParticleSystem::getShockWaves(Uint32 cycle) const {
