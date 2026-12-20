@@ -132,6 +132,14 @@ void Harvester::blitToScreen()
 
         const int sandStep = (currentGame->getGameCycleCount() + (getObjectID() * 10)) / HARVESTERDELAY;
 
+        // HD look: spice dust hangs around the scoop
+        if(bHDBody) {
+            const Uint32 cycle = currentGame->getGameCycleCount();
+            currentGame->getParticleSystem().showWork(getObjectID() * 17, realX.toFloat() + 0.8f * harvesterSandOffset[drawnAngle].x,
+                                                      realY.toFloat() + 0.8f * harvesterSandOffset[drawnAngle].y, 0.8f, 0, cycle,
+                                                      SDL_Color{ 200, 124, 66, 255 }, 0.35f, 0.25f, cycle);
+        }
+
         // HD sand plume: same pivot as the HD body, Frames = HDSANDFRAMES in its sprite.ini, played as a plain loop
         // (only on an HD body: an HD plume next to the classic harvester would not line up)
         if(bHDBody && blitHDGraphic(ObjPic_Harvester_Sand, angle.toFloat(), x, y, sandStep % HDSANDFRAMES)) {

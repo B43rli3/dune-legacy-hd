@@ -941,7 +941,7 @@ void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle
     }
 }
 
-void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, float gray, float alpha) {
+void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, SDL_Color color, float alpha, float rise) {
     if(!isEnabled()) {
         return;
     }
@@ -971,18 +971,62 @@ void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint3
         Particle p;
         p.kind = Kind::Smoke;
         p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
-        p.r = p.g = p.b = static_cast<Uint8>(std::min(255.0f, gray + 30.0f * part(0)));
+        const float lighter = 30.0f * part(0);
+        p.r = static_cast<Uint8>(std::min(255.0f, color.r + lighter));
+        p.g = static_cast<Uint8>(std::min(255.0f, color.g + lighter));
+        p.b = static_cast<Uint8>(std::min(255.0f, color.b + lighter));
         p.alpha = alpha;
         p.x = x + (part(8) - 0.5f) * 7.0f * scale;
         p.y = y + (part(16) - 0.5f) * 5.0f * scale;
         p.vx = (0.10f + 0.12f * part(4)) * scale;           // a light wind from the west
-        p.rise = (0.42f + 0.14f * part(12)) * scale;
+        p.rise = (0.42f + 0.14f * part(12)) * scale * rise;
         p.size0 = 12.0f * scale;
         p.size1 = (38.0f + 16.0f * part(20)) * scale;
         p.rotation = 6.28f * part(2);
         p.birth = birth;
         p.life = LIFE;
         flashes.push_back(p);
+    }
+}
+
+void ParticleSystem::showWork(Uint32 seed, float x, float y, float scale, Uint32 from, Uint32 to, SDL_Color color, float alpha, float rise, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength > 0.0f) {
+        showSmoke(seed, x, y, scale, from, to + 1, cycle, color, alpha * strength, rise);
+    }
+}
+
+void ParticleSystem::addDownwash(float x, float y, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (strength <= 0.0f) || (cycle % 3 != 0) || Tile::isWorldPosHiddenInHD(x, y)) {
+        return;
+    }
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    if((currentGameMap == nullptr) || !currentGameMap->tileExists(tileX, tileY)) {
+        return;
+    }
+    const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+    SDL_Color color = { 150, 140, 128, 255 };       // rock and concrete: only a little dust
+    float alpha = 0.3f;
+    if(pTile->isSpice()) {
+        color = { 200, 124, 66, 255 };
+        alpha = 0.5f;
+    } else if(pTile->isSand() || pTile->isDunes()) {
+        color = { 226, 196, 146, 255 };
+        alpha = 0.5f;
+    }
+    // the wind of the rotors pushes the dust outwards in a ring
+    for(int i = 0; i < 2; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(14.0f, 30.0f);
+        addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 10.0f, random(30.0f, 46.0f), color,
+                alpha * strength, 0.02f, cycle, static_cast<Uint32>(random(30.0f, 50.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(1.0f, 1.8f);
+        p.vx = v * std::cos(direction);
+        p.vy = 0.75f * v * std::sin(direction);
+        p.drag = 0.06f;
     }
 }
 
@@ -1009,7 +1053,7 @@ void ParticleSystem::showDamage(Uint32 seed, float x, float y, int sizeX, int si
     for(int i = 0; i < columns; i++) {
         float spotX = 0.0f, spotY = 0.0f;
         spot(static_cast<Uint32>(i), spotX, spotY);
-        showSmoke(seed * 7 + i, spotX, spotY, burning ? 1.25f : 0.9f, 0, cycle + 1, cycle, burning ? 22.0f : 70.0f, (burning ? 0.8f : 0.5f) * strength);
+        showSmoke(seed * 7 + i, spotX, spotY, burning ? 1.25f : 0.9f, 0, cycle + 1, cycle, burning ? SDL_Color{ 22, 22, 22, 255 } : SDL_Color{ 70, 70, 70, 255 }, (burning ? 0.8f : 0.5f) * strength);
     }
     if(burning) {
         const int fires = big ? 2 : 1;
