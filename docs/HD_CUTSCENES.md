@@ -31,6 +31,9 @@ Inside a folder (all optional, but at least `base` or `frame_000`):
 [Clip]
 Map=0,0,1,1,2,1,0      ; optional: HD frame for every classic frame (lip sync); missing = spread evenly
 Blend=1                ; cross fade between neighboring HD frames (key frames)
+Loop=1                 ; frames loop on their own clock (drifting sand, flicker) instead of following the classic frames
+FPS=8                  ; speed of that loop
+                       ; ([Playback] is accepted as another name of [Clip])
 
 [Overlay]              ; frames only cover this part of the base picture (picture pixels), e.g. a mouth
 X=960
