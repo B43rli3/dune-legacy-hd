@@ -47,6 +47,12 @@ def copy_data(target):
         shutil.copyfile(ROOT / "config" / name, target / "config" / name)
 
 
+def write_text(file, text, encoding, newline):
+    # Path.write_text() knows newline only since Python 3.10, the Mac brings 3.9
+    with open(file, "w", encoding=encoding, newline=newline) as stream:
+        stream.write(text)
+
+
 def copy_texts(target, system):
     for name in ("COPYING", "AUTHORS"):
         shutil.copyfile(ROOT / name, target / f"{name}.txt")
@@ -54,7 +60,7 @@ def copy_texts(target, system):
         text = (Path(__file__).parent / f"{name}-{system}.txt").read_text(encoding="utf-8")
         text = text.replace("@VERSION@", version()).replace("@SOURCE@", SOURCE)
         newline = "\r\n" if system == "windows" else "\n"
-        (target / f"{name}.txt").write_text(text, encoding="utf-8-sig" if system == "windows" else "utf-8", newline=newline)
+        write_text(target / f"{name}.txt", text, "utf-8-sig" if system == "windows" else "utf-8", newline)
 
 
 def check(folder):
@@ -119,7 +125,7 @@ def windows_licenses(dlls, msys, target):
                 shutil.copyfile(msys / line, file)
     text = "Libraries in this package, built by the MSYS2 project (https://packages.msys2.org has their source code)\n\n"
     target.mkdir(exist_ok=True)
-    (target / "libraries.txt").write_text(text + "\n".join(sorted(rows)), encoding="utf-8", newline="\r\n")
+    write_text(target / "libraries.txt", text + "\n".join(sorted(rows)), "utf-8", "\r\n")
 
 
 def windows(args):
@@ -302,7 +308,8 @@ def mac(args):
     target = ROOT / "dist" / f"{name}.zip"
     target.parent.mkdir(exist_ok=True)
     target.unlink(missing_ok=True)
-    run("ditto", "-c", "-k", "--keepParent", stage, target)
+    # without extended attributes, otherwise every file gets a second one that starts with "._"
+    run("ditto", "-c", "-k", "--norsrc", "--noextattr", "--keepParent", stage, target)
     return target
 
 
