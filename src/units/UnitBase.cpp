@@ -316,7 +316,7 @@ bool UnitBase::isOnStructure() const {
 }
 
 void UnitBase::castHDShadow() const {
-    const HDSprite* pHDSprite = (graphicID >= 0) ? pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID)) : nullptr;
+    const HDSprite* pHDSprite = getHDHullSprite();
     if((pHDSprite == nullptr) || isOnStructure()) {
         return;
     }

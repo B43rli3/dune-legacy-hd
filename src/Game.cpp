@@ -1302,18 +1302,49 @@ std::vector<StructureBase*> Game::getVisibleStructures() const
         }
     }
 
-    // Shadows fall to the right and down, roofs reach up: of two neighbors the left one and the upper one must be
-    // drawn first. Sorting by x+y of the centers does this because no structure is higher than wide or more than
-    // one tile wider than high; on a tie (only possible for structures above each other) the upper one comes first.
+    // Roofs reach up beyond the structure's tiles: of two structures above each other the upper one must be drawn first
     const auto drawnBefore = [](const StructureBase* a, const StructureBase* b) {
-        const int ay = 2*a->getY() + a->getStructureSizeY();
-        const int by = 2*b->getY() + b->getStructureSizeY();
-        const int aSum = 2*a->getX() + a->getStructureSizeX() + ay;
-        const int bSum = 2*b->getX() + b->getStructureSizeX() + by;
-        return (aSum != bSum) ? (aSum < bSum) : (ay < by);
+        return (a->getY() != b->getY()) ? (a->getY() < b->getY()) : (a->getX() < b->getX());
     };
     std::sort(visibleStructures.begin(), visibleStructures.end(), drawnBefore);
     return visibleStructures;
+}
+
+void Game::drawStructuresAndUnits(const std::vector<StructureBase*>& structures, std::vector<UnitBase*> units, const HDShadowScene* pShadowScene)
+{
+    constexpr float STRUCTURE_HEIGHT = 0.35f;       // in tiles
+    constexpr float UNIT_HEIGHT = 0.12f;
+
+    const auto row = [](const UnitBase* pUnit) { return static_cast<int>(std::floor(pUnit->getRealY().toFloat() / TILESIZE)); };
+    std::stable_sort(units.begin(), units.end(), [&row](const UnitBase* a, const UnitBase* b) { return row(a) < row(b); });
+
+    auto nextUnit = units.begin();
+    const auto drawUnitsAbove = [&](int y) {
+        HDSprite::setShadowScene(pShadowScene, UNIT_HEIGHT);
+        for(; (nextUnit != units.end()) && (row(*nextUnit) < y); ++nextUnit) {
+            (*nextUnit)->drawHDSelectionRing();
+            HDSprite::setShadowsSeparate(!(*nextUnit)->isOnStructure());
+            (*nextUnit)->blitToScreen();
+        }
+        HDSprite::setShadowsSeparate(true);
+    };
+
+    for(StructureBase* pStructure : structures) {
+        drawUnitsAbove(pStructure->getY());
+        HDSprite::setShadowScene(pShadowScene, STRUCTURE_HEIGHT);
+        pStructure->blitToScreen();
+
+        // wrecks that fell on the roof
+        HDSprite::setShadowScene(pShadowScene, UNIT_HEIGHT);
+        for(int y = pStructure->getY(); y < pStructure->getY() + pStructure->getStructureSizeY(); y++) {
+            for(int x = pStructure->getX(); x < pStructure->getX() + pStructure->getStructureSizeX(); x++) {
+                if(currentGameMap->tileExists(x, y)) {
+                    currentGameMap->getTile(x, y)->blitDeadUnits(screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE));
+                }
+            }
+        }
+    }
+    drawUnitsAbove(currentGameMap->getSizeY() + 1);
 }
 
 void Game::drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units)
@@ -1627,8 +1658,8 @@ void Game::drawWorld()
 
     /* draw the shadows on the ground (HD graphics only) */
     const std::vector<StructureBase*> visibleStructures = getVisibleStructures();
+    std::vector<UnitBase*> visibleUnits;
     if(settings.video.hdGraphics) {
-        std::vector<UnitBase*> visibleUnits;
         currentGameMap->for_each(x1, y1, x2, y2, [&visibleUnits](Tile& t) { t.getVisibleGroundUnits(visibleUnits); });
         drawShadows(visibleStructures, visibleUnits);
         HDSprite::setShadowsSeparate(true);
@@ -1637,15 +1668,15 @@ void Game::drawWorld()
     // after the ground: the light treats everything below the structures and units as flat
     particleSystem.beginFrame();
 
+    // HD roofs and units reach beyond their tiles, there the one that stands further down covers the other
+    const bool bSortedByRow = settings.video.hdGraphics && settings.video.hdUnits;
+
     /* draw structures */
-    constexpr float STRUCTURE_HEIGHT = 0.35f;       // in tiles
-    constexpr float UNIT_HEIGHT = 0.12f;
-    const bool bShadowScene = settings.video.hdGraphics && !shadowScene.empty();
-    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, STRUCTURE_HEIGHT);
-    for(StructureBase* pStructure : visibleStructures) {
-        pStructure->blitToScreen();
+    if(!bSortedByRow) {
+        for(StructureBase* pStructure : visibleStructures) {
+            pStructure->blitToScreen();
+        }
     }
-    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, UNIT_HEIGHT);
 
     /* draw underground units */
     currentGameMap->for_each(x1, y1, x2, y2,
@@ -1656,24 +1687,31 @@ void Game::drawWorld()
 
     /* draw dead objects */
     currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
+        [bSortedByRow](Tile& t) {
+            if(bSortedByRow && t.hasAStructure()) {
+                return;     // together with the structure
+            }
             t.blitDeadUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
 
-    /* draw infantry */
-    currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
-            t.blitInfantry(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
-        });
+    if(bSortedByRow) {
+        drawStructuresAndUnits(visibleStructures, visibleUnits, shadowScene.empty() ? nullptr : &shadowScene);
+    } else {
+        /* draw infantry */
+        currentGameMap->for_each(x1, y1, x2, y2,
+            [](Tile& t) {
+                t.blitInfantry(screenborder->world2screenX(t.getLocation().x*TILESIZE),
+                    screenborder->world2screenY(t.getLocation().y*TILESIZE));
+            });
 
-    /* draw non-infantry ground units */
-    currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
-            t.blitNonInfantryGroundUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
-        });
+        /* draw non-infantry ground units */
+        currentGameMap->for_each(x1, y1, x2, y2,
+            [](Tile& t) {
+                t.blitNonInfantryGroundUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
+                    screenborder->world2screenY(t.getLocation().y*TILESIZE));
+            });
+    }
 
     HDSprite::setShadowScene(nullptr);
     HDSprite::setShadowsSeparate(false);
