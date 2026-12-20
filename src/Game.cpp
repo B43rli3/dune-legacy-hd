@@ -1543,6 +1543,10 @@ void Game::updatePostGround() {
 
 void Game::drawWorld()
 {
+    // a big explosion moves the picture only while it is drawn: the mouse keeps pointing at the same place
+    const Coord oldShakingOffset = screenborder->getShakingOffset();
+    screenborder->setShakingOffset(oldShakingOffset + particleSystem.getShake(gameCycleCount));
+
     Coord TopLeftTile = screenborder->getTopLeftTile();
     Coord BottomRightTile = screenborder->getBottomRightTile();
 
@@ -1730,6 +1734,7 @@ void Game::drawWorld()
         }
     }
 
+    screenborder->setShakingOffset(oldShakingOffset);
 }
 
 void Game::drawScreen()

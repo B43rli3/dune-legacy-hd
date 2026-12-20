@@ -34,8 +34,11 @@
 
 namespace {
     constexpr int CELL_SIZE = 64;           ///< pixels per cell of the texture atlas
-    constexpr int NUM_CELLS = 4;            ///< cell 0 = soft dot, the others = smoke puffs
-    constexpr int NUM_SMOKE_CELLS = NUM_CELLS - 1;
+    constexpr int NUM_SMOKE_CELLS = 3;
+    constexpr int NUM_DEBRIS_CELLS = 3;
+    constexpr int FIRST_DEBRIS_CELL = 1 + NUM_SMOKE_CELLS;
+    constexpr int NUM_CELLS = FIRST_DEBRIS_CELL + NUM_DEBRIS_CELLS;     ///< cell 0 = soft dot, then smoke puffs, then broken pieces
+    constexpr Uint32 SHAKE_CYCLES = 26;
 
     /// smooth random field, repeats every 8 units
     float valueNoise(float x, float y, Uint32 seed) {
@@ -243,6 +246,105 @@ void ParticleSystem::addDust(float x, float y, float scale, int count, Uint32 cy
     }
 }
 
+void ParticleSystem::addDebris(float x, float y, float scale, int count, Uint32 cycle) {
+    for(int i = 0; i < count; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(18.0f, 85.0f) * scale;
+        const auto gray = random(58.0f, 120.0f);
+        Particle p;
+        p.kind = Kind::Debris;
+        p.cell = static_cast<Uint8>(FIRST_DEBRIS_CELL + static_cast<int>(random(0.0f, NUM_DEBRIS_CELLS - 0.01f)));
+        p.r = static_cast<Uint8>(gray);
+        p.g = static_cast<Uint8>(gray * 0.94f);
+        p.b = static_cast<Uint8>(gray * 0.86f);
+        p.x = x + random(-8.0f, 8.0f) * scale;
+        p.y = y + random(-8.0f, 8.0f) * scale;
+        p.height = random(20.0f, 75.0f) * scale;
+        p.flight = 5.5f * std::sqrt(p.height);      // higher = longer, all fall equally fast
+        p.vx = distance * std::cos(direction) / p.flight;
+        p.vy = 0.75f * distance * std::sin(direction) / p.flight;
+        p.size0 = p.size1 = random(6.0f, 13.0f) * std::sqrt(scale);
+        p.rotation = random(0.0f, 6.28f);
+        p.spin = random(-0.3f, 0.3f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(p.flight + random(90.0f, 190.0f));
+        add(p);
+
+        if(i % 3 == 0) {    // burning pieces leave a trail of smoke
+            constexpr int NUM_PUFFS = 6;
+            for(int k = 1; k <= NUM_PUFFS; k++) {
+                const float t = static_cast<float>(k) / (NUM_PUFFS + 1);
+                const float age = t * p.flight;
+                addPuff(p.x + p.vx * age, p.y + p.vy * age - 4.0f * p.height * t * (1.0f - t), 5.0f * scale, 17.0f * scale, SDL_Color{ 70, 64, 60, 255 },
+                        0.42f, 0.08f, cycle + static_cast<Uint32>(age), static_cast<Uint32>(random(24.0f, 42.0f)));
+            }
+        }
+    }
+}
+
+void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, int house, Uint32 cycle) {
+    if(getLightQuality() == LightQuality::Off) {
+        return;
+    }
+    const float x = static_cast<float>(position.x);
+    const float y = static_cast<float>(position.y);
+    float shake = 0.0f;
+    switch(explosionID) {
+        case Explosion_SmallUnit: {
+            addDebris(x, y, 0.75f, 7, cycle);
+        } break;
+
+        case Explosion_Medium1:
+        case Explosion_Medium2:
+        case Explosion_Flames: {
+            addDebris(x, y, 1.0f, 12, cycle);
+            addDust(x, y, 1.5f, 10, cycle);
+            if(explosionID == Explosion_Flames) {       // the burning wreck has no explosion of its own
+                addAnimation(Explosion_Medium1, position, house, cycle, 1.25f);
+                addLight(x, y, 230.0f, 0.55f, cycle, 26);
+                addSparks(x, y, 20, 7.0f, cycle);
+            }
+            shake = 2.5f;
+        } break;
+
+        case Explosion_Large1:
+        case Explosion_Large2: {
+            // a structure has one of these on each of its tiles
+            addDebris(x, y, 1.25f, 9, cycle);
+            addDust(x, y, 2.0f, 8, cycle);
+            if(random(0.0f, 1.0f) < 0.6f) {
+                const Coord second(position.x + static_cast<int>(random(-26.0f, 26.0f)), position.y + static_cast<int>(random(-26.0f, 26.0f)));
+                const Uint32 later = cycle + static_cast<Uint32>(random(10.0f, 34.0f));
+                addAnimation(Explosion_Medium2, second, house, later, random(0.8f, 1.1f));
+                addLight(static_cast<float>(second.x), static_cast<float>(second.y), 200.0f, 0.5f, later, 22);
+            }
+            shake = 5.0f;
+        } break;
+
+        default: return;
+    }
+
+    // only what the player can see shakes the view, everything else would give away a hidden fight
+    if(screenborder->isInsideScreen(position, Coord(TILESIZE, TILESIZE)) && !Tile::isWorldPosHiddenInHD(x, y)) {
+        const Uint32 age = cycle - shakeStart;
+        const float rest = (age < SHAKE_CYCLES) ? shakeStrength * (1.0f - static_cast<float>(age) / SHAKE_CYCLES) : 0.0f;
+        if(shake > rest) {
+            shakeStart = cycle;
+            shakeStrength = shake;
+        }
+    }
+}
+
+Coord ParticleSystem::getShake(Uint32 cycle) const {
+    const Uint32 age = cycle - shakeStart;
+    if(!isEnabled() || !settings.video.screenShake || (age >= SHAKE_CYCLES)) {
+        return Coord(0, 0);
+    }
+    const float rest = 1.0f - static_cast<float>(age) / SHAKE_CYCLES;
+    const float way = shakeStrength * rest * rest;
+    return Coord(static_cast<int>(std::lround(way * std::cos(1.9f * age))), static_cast<int>(std::lround(way * std::sin(2.5f * age + 1.0f))));
+}
+
 namespace {
     constexpr struct { Uint32 explosionID; unsigned int objPicID; } animationTable[] = {
         { Explosion_Small,          ObjPic_ExplosionSmall },
@@ -311,15 +413,15 @@ void ParticleSystem::loadAnimations() {
     SDL_Log("HD effects: %d explosion animations loaded in %d ms", count, static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
 }
 
-void ParticleSystem::addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth) {
-    animations.push_back({ explosionID, position, house, birth, animationCycles(explosionID) });
+void ParticleSystem::addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth, float scale) {
+    animations.push_back({ explosionID, position, house, scale, birth, animationCycles(explosionID) });
 }
 
 void ParticleSystem::drawAnimations(Uint32 cycle) {
     loadAnimations();
 
     animations.erase(std::remove_if(animations.begin(), animations.end(),
-                                    [cycle](const Animation& a) { return cycle - a.birth >= a.life; }),
+                                    [cycle](const Animation& a) { return static_cast<Sint32>(cycle - a.birth) >= static_cast<Sint32>(a.life); }),
                      animations.end());
 
     constexpr float GLOW_STRENGTH = 0.25f;      // the fire is already bright in the color atlas
@@ -328,11 +430,11 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
     const int tilePixels = world2zoomedWorld(TILESIZE);
     for(const Animation& a : animations) {
         const HDSprite* pSprite = getAnimation(a.explosionID);
-        if(pSprite == nullptr) {
+        if((pSprite == nullptr) || (static_cast<Sint32>(cycle - a.birth) < 0)) {
             continue;
         }
         const HDSpriteInfo& info = pSprite->getInfo();
-        const int size = static_cast<int>(std::ceil(info.worldScale * TILESIZE));
+        const int size = static_cast<int>(std::ceil(info.worldScale * TILESIZE * a.scale));
         if(!screenborder->isInsideScreen(a.position, Coord(size, size))
            || Tile::isWorldPosHiddenInHD(static_cast<float>(a.position.x), static_cast<float>(a.position.y))) {
             continue;
@@ -347,7 +449,7 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
         }
         const int x = screenborder->world2screenX(a.position.x);
         const int y = screenborder->world2screenY(a.position.y);
-        pSprite->draw(renderer, 0.0f, x, y, tilePixels, a.house, frame, alpha, GLOW_STRENGTH);
+        pSprite->draw(renderer, 0.0f, x, y, static_cast<int>(std::lround(tilePixels * a.scale)), a.house, frame, alpha, GLOW_STRENGTH);
     }
 }
 
@@ -360,8 +462,12 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
     loadAnimations();
     const bool animated = (getAnimation(explosionID) != nullptr);
     if(animated) {
-        addAnimation(explosionID, position, house, cycle);
+        // things that blow up look bigger than the classic explosion, hits do not
+        const bool destruction = (explosionID == Explosion_SmallUnit) || (explosionID == Explosion_Medium1) || (explosionID == Explosion_Medium2)
+                                 || (explosionID == Explosion_Large1) || (explosionID == Explosion_Large2);
+        addAnimation(explosionID, position, house, cycle, (destruction && (getLightQuality() != LightQuality::Off)) ? 1.25f : 1.0f);
     }
+    addDestruction(explosionID, position, house, cycle);
 
     const float x = static_cast<float>(position.x);
     const float y = static_cast<float>(position.y);
@@ -648,7 +754,26 @@ bool ParticleSystem::createTexture() {
                 const float falloff = std::max(0.0f, 1.0f - std::sqrt(nx*nx + ny*ny) * 1.06f);
 
                 float a = falloff * falloff;
-                if(cell > 0) {
+                if(cell >= FIRST_DEBRIS_CELL) {
+                    // a piece with five uneven corners; every side has its own brightness, as if it were bent
+                    const Uint32 seed = static_cast<Uint32>(cell) * 104729u;
+                    constexpr int SIDES = 5;
+                    float edge = 1.0f;
+                    float shade = 1.0f;
+                    for(int side = 0; side < SIDES; side++) {
+                        const float angle = (side + 0.7f * valueNoise(static_cast<float>(side), 1.0f, seed)) * 6.2831853f / SIDES;
+                        const float size = 0.34f + 0.5f * valueNoise(static_cast<float>(side), 3.0f, seed);
+                        const float inside = size - (nx * std::cos(angle) + ny * std::sin(angle));
+                        if(inside < edge) {
+                            edge = inside;
+                            shade = 0.55f + 0.45f * valueNoise(static_cast<float>(side), 5.0f, seed);
+                        }
+                    }
+                    a = std::min(1.0f, std::max(0.0f, edge * 12.0f));
+                    for(int channel = 0; channel < 3; channel++) {
+                        pixels[(static_cast<size_t>(py) * width + cell * CELL_SIZE + px) * 4 + channel] = toByte(shade);
+                    }
+                } else if(cell > 0) {
                     const Uint32 seed = static_cast<Uint32>(cell) * 7919u;
                     const float noise = 0.65f * valueNoise(px / 11.0f, py / 11.0f, seed) + 0.35f * valueNoise(px / 5.0f, py / 5.0f, seed + 101u);
                     a = std::min(1.0f, falloff * 2.0f) * std::min(1.0f, std::max(0.0f, noise * 1.9f - 0.45f + falloff * 0.35f));
@@ -669,6 +794,28 @@ bool ParticleSystem::createTexture() {
     return true;
 }
 
+void ParticleSystem::appendDebris(const Particle& p, float age, float originX, float originY, float zoom) {
+    const float t = std::min(1.0f, age / p.flight);
+    const float height = 4.0f * p.height * t * (1.0f - t);
+    Particle piece = p;
+    piece.x += p.vx * t * p.flight;
+    piece.y += p.vy * t * p.flight;
+    piece.rotation += p.spin * t * p.flight;
+    piece.vx = piece.vy = 0.0f;
+    piece.alpha = std::min(1.0f, (p.life - age) / 40.0f);       // it fades away at the end
+
+    // the shadow falls to the right like all others and is further away the higher the piece flies
+    Particle shadow = piece;
+    shadow.r = shadow.g = shadow.b = 0;
+    shadow.alpha *= 0.45f;
+    shadow.x += 2.0f + 0.35f * height;
+    shadow.y += 1.0f + 0.15f * height;
+    appendQuad(debrisQuads, shadow, age, originX, originY, zoom);
+
+    piece.y -= height;
+    appendQuad(debrisQuads, piece, age, originX, originY, zoom);
+}
+
 void ParticleSystem::appendQuad(std::vector<SDL_Vertex>& target, const Particle& p, float age, float originX, float originY, float zoom) const {
     const float t = age / p.life;                                                       // 0 = birth, 1 = end
     const float way = (p.drag > 0.0f) ? (1.0f - std::exp(-p.drag * age)) / p.drag : age;
@@ -685,7 +832,7 @@ void ParticleSystem::appendQuad(std::vector<SDL_Vertex>& target, const Particle&
 
     if(p.kind == Kind::Smoke) {
         alpha *= std::min(1.0f, t * 8.0f) * (1.0f - t);
-    } else {
+    } else if(p.kind != Kind::Debris) {
         alpha *= (1.0f - t) * (1.0f - t);
         if(p.kind == Kind::Flash) {
             halfLength = halfSize * 2.0f;
@@ -751,6 +898,10 @@ bool ParticleSystem::prepareLight() {
 }
 
 void ParticleSystem::addToPicture(const Particle& p, float age, float originX, float originY, float zoom) {
+    if(p.kind == Kind::Debris) {
+        appendDebris(p, age, originX, originY, zoom);
+        return;
+    }
     if((p.kind != Kind::Light) || !lightPass.isActive()) {
         appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, age, originX, originY, zoom);
         return;
@@ -790,6 +941,7 @@ void ParticleSystem::draw(Uint32 cycle) {
 
     const Uint64 start = SDL_GetPerformanceCounter();
 
+    debrisQuads.clear();
     smokeQuads.clear();
     glowQuads.clear();
     const bool lit = prepareLight();
@@ -825,6 +977,7 @@ void ParticleSystem::draw(Uint32 cycle) {
     flashes.clear();
 
     if((alive > 0) && ((texture != nullptr) || createTexture())) {
+        render(debrisQuads, SDL_BLENDMODE_BLEND);
         render(smokeQuads, SDL_BLENDMODE_BLEND);
         double lightMsNow = 0.0;
         if(lit) {

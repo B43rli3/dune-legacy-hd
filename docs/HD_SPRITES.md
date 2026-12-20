@@ -143,6 +143,11 @@ used for HD units: bake the turret position into the turret sheet.
 Particles (sparks, smoke, light, dust), rocket trails, muzzle flashes, the dust of vehicles and the smoke of damaged units and buildings live in `src/ParticleSystem.cpp`. They are only
 drawn: nothing is saved and the simulation never reads them. Switch off with `HD Effects = false` in `[Video]`.
 
+Vehicles and structures that blow up also throw broken pieces and dust, and the explosion is larger than the classic one
+(`ParticleSystem::addDestruction()`, not with `Light Quality = off`). Big explosions in view shake the picture for less
+than half a second; only the drawing moves, not the mouse. `Screen Shake = false` in `[Video]` turns off this and the
+classic shaking (death hand, devastator, ...).
+
 `data/hd/fx/<ObjPicName>/` replaces a classic explosion with an HD animation: `sprite.ini` as for units (`Directions=1`),
 `color.png` and `glow.png` (fire on black, added weakly). The names are `Hit_Gas`, `Hit_ShellSmall`, `Hit_ShellMedium`,
 `Hit_ShellLarge`, `ExplosionSmall`, `ExplosionMedium1`, `ExplosionMedium2`, `ExplosionLarge1`, `ExplosionLarge2`,

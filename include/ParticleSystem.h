@@ -76,7 +76,10 @@ public:
     void addExplosion(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
 
     /// adds only the HD animation of an explosion that started at the given cycle, without light and particles
-    void addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth);
+    void addAnimation(Uint32 explosionID, const Coord& position, int house, Uint32 birth, float scale = 1.0f);
+
+    /// how far the view is moved by the last big explosion (world pixels); only for drawing
+    Coord getShake(Uint32 cycle) const;
 
     /// HD animation that replaces the classic graphic of this explosion, or nullptr
     static const HDSprite* getAnimation(Uint32 explosionID);
@@ -137,7 +140,7 @@ public:
     void draw(Uint32 cycle);
 
 private:
-    enum class Kind : Uint8 { None, Smoke, Fire, Spark, Light, Flash };
+    enum class Kind : Uint8 { None, Smoke, Fire, Spark, Light, Flash, Debris };
 
     struct Particle {
         Kind   kind = Kind::None;
@@ -151,6 +154,9 @@ private:
         float  size0 = 1.0f;            ///< diameter at birth (world units)
         float  size1 = 1.0f;            ///< diameter at the end of its life
         float  rotation = 0.0f;         ///< radians
+        float  spin = 0.0f;             ///< Debris: radians per game cycle until it lands
+        float  height = 0.0f;           ///< Debris: highest point of its flight (world units)
+        float  flight = 1.0f;           ///< Debris: game cycles until it lands
         Uint32 birth = 0;               ///< game cycle, may be in the future
         Uint32 life = 1;                ///< game cycles
     };
@@ -160,7 +166,8 @@ private:
         Uint32 explosionID;
         Coord  position;
         int    house;
-        Uint32 birth;                   ///< game cycle
+        float  scale;                   ///< 1 = size of the picture
+        Uint32 birth;                   ///< game cycle, may be in the future
         Uint32 life;                    ///< game cycles
     };
 
@@ -175,10 +182,13 @@ private:
     void addSparks(float x, float y, int count, float speed, Uint32 cycle);
     void addPuff(float x, float y, float size0, float size1, SDL_Color color, float alpha, float rise, Uint32 birth, Uint32 life);
     void addDust(float x, float y, float scale, int count, Uint32 cycle);
+    void addDebris(float x, float y, float scale, int count, Uint32 cycle);
+    void addDestruction(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
 
     bool createTexture();
     bool prepareLight();
     void addToPicture(const Particle& particle, float age, float originX, float originY, float zoom);
+    void appendDebris(const Particle& particle, float age, float originX, float originY, float zoom);
     void appendQuad(std::vector<SDL_Vertex>& target, const Particle& particle, float age, float originX, float originY, float zoom) const;
     void render(const std::vector<SDL_Vertex>& quads, SDL_BlendMode blendMode);
 
@@ -190,11 +200,14 @@ private:
     std::vector<Particle>   particles;      ///< ring buffer
     size_t                  nextParticle = 0;
     Uint32                  randomState = 0x9E3779B9u;
+    Uint32                  shakeStart = 0;
+    float                   shakeStrength = 0.0f;   ///< world pixels
 
     sdl2::texture_ptr       texture;
     sdl2::texture_ptr       shimmerTexture;     ///< copy of the part of the screen that shimmers
     bool                    textureFailed = false;
     LightPass               lightPass;      ///< lights the world; without it lights are drawn as glowing dots
+    std::vector<SDL_Vertex> debrisQuads;
     std::vector<SDL_Vertex> smokeQuads;
     std::vector<SDL_Vertex> glowQuads;
     std::vector<int>        indices;
