@@ -154,7 +154,7 @@ void HDSpriteManager::preloadUnits() {
     for(const std::string& name : ObjPicNames) {
         names.push_back("units/" + name);
     }
-    for(const char* name : { "Concrete", "Deviator_Gun", "ConstructionSite_1x1", "ConstructionSite_2x2", "ConstructionSite_3x2", "ConstructionSite_3x3" }) {
+    for(const char* name : { "Concrete", "Deviator_Gun", "RaiderTrike", "ConstructionSite_1x1", "ConstructionSite_2x2", "ConstructionSite_3x2", "ConstructionSite_3x3" }) {
         names.push_back(std::string("units/") + name);
     }
 
