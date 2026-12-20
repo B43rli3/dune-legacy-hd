@@ -151,17 +151,36 @@ int MapChoice::showMenu()
     return MenuBase::showMenu();
 }
 
-void MapChoice::drawSpecificStuff() {
-    SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
-    sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
+void MapChoice::draw() {
+    if(getHDMap() != nullptr) {
+        // HD look: the dark menu backdrop also fills the bars around the 640x400 screen
+        HDUI::get()->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+    }
+    MenuBase::draw();
+}
 
+void MapChoice::drawSpecificStuff() {
     if(mapChoiceState != hdLastState) {
         hdLastState = mapChoiceState;
         hdStateStart = SDL_GetTicks();
     }
     HDMap* pHD = getHDMap();
     if(pHD != nullptr) {
+        // HD look: backdrop instead of the golden pixel frame, title in the title font, framed map, ticker field
+        HDUI* pUI = HDUI::get();
+        const SDL_FRect screen = { static_cast<float>(centerAreaRect.x), static_cast<float>(centerAreaRect.y), static_cast<float>(centerAreaRect.w), static_cast<float>(centerAreaRect.h) };
+        pUI->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+        SDL_Color glow = pUI->getGlowColor(house);
+        glow.a = 150;
+        pUI->drawTitle(_("Select your next conquest"), 30.0f, SDL_FRect{ screen.x, screen.y + 4.0f, screen.w, 40.0f }, glow);
+        const SDL_FRect frame = { screen.x + pHD->field.x - 7.0f, screen.y + pHD->field.y - 7.0f, pHD->field.w + 14.0f, pHD->field.h + 14.0f };
+        pUI->drawPart(HDUI::Field, frame, glow);
         drawHDMap(*pHD);
+        glow.a = 90;
+        pUI->drawPart(HDUI::Field, SDL_FRect{ screen.x + 110.0f, screen.y + 322.0f, 420.0f, 40.0f }, glow);
+    } else {
+        SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
+        sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
     }
 
     switch(mapChoiceState) {
@@ -335,6 +354,7 @@ void MapChoice::drawSpecificStuff() {
 
     }
 
+    msgticker.setHDText(pHD != nullptr);
     msgticker.draw(Point(centerAreaRect.x + 110, centerAreaRect.y + 320));
 }
 

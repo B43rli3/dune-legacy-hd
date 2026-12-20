@@ -17,6 +17,9 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/dune/MessageTicker.h>
+#include <HDUI.h>
+
+#include <algorithm>
 
 #include <globals.h>
 
@@ -39,6 +42,7 @@ MessageTicker::~MessageTicker() = default;
 void MessageTicker::addMessage(const std::string& msg)
 {
     messageTextures.emplace(pFontManager->createTextureWithText(msg, COLOR_BLACK, 14));
+    messageTexts.push(msg);
 }
 
 void MessageTicker::draw(Point position) {
@@ -52,11 +56,28 @@ void MessageTicker::draw(Point position) {
         timer = -MESSAGETIME;
         // delete first message
         messageTextures.pop();
+        if(!messageTexts.empty()) messageTexts.pop();
 
         // if no more messages leave
         if(messageTextures.empty()) {
             return;
         }
+    }
+
+    if(HDUI* pUI = HDUI::get(); bHDText && pUI != nullptr && !messageTexts.empty()) {
+        // HD look: the same scrolling, in the HD body font, clipped to the inner edge of the ticker
+        const int scroll = (timer > 0) ? (timer / MESSAGESCROLLSPEED) : 0;
+        SDL_Rect oldClip;
+        const bool bHadClip = SDL_GetRenderClipRect(renderer, &oldClip) && !SDL_RectEmpty(&oldClip);
+        SDL_Rect clip = { position.x + 10, position.y + 10, std::min(400, std::max(0, getSize().x - 20)), 26 };     // the ticker field is 420 wide
+        if(bHadClip) {
+            SDL_GetRectIntersection(&clip, &oldClip, &clip);
+        }
+        SDL_SetRenderClipRect(renderer, &clip);
+        const SDL_FRect textRect = { static_cast<float>(position.x + 21), static_cast<float>(position.y + 13 - scroll), 380.0f, 20.0f };
+        pUI->drawText(messageTexts.front(), HDUI::Body, 13.0f, pUI->getColor("text"), textRect, HDUI::Align::Left);
+        SDL_SetRenderClipRect(renderer, bHadClip ? &oldClip : nullptr);
+        return;
     }
 
     SDL_Texture *tex = messageTextures.front().get();
