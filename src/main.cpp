@@ -74,6 +74,7 @@
 
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -559,6 +560,8 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "HD Effects = true           # Particles, light and smoke on explosions and rockets\n"
                                 "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow, flying sand and warmer colors)\n"
                                 "Screen Shake = true         # The view shakes for a moment when something big explodes\n"
+                                "Light Mood = auto            # Colors of the daylight with light quality high: auto (each map its own), noon, morning, evening or haze\n"
+                                "Effect Strength = 100       # Sand, hot air, glitter, storms, shock waves and embers with light quality high, 0 to 150 percent\n"
                                 "Sand Storms = true          # Now and then a sand storm or a dust devil blows over the map, only a picture (light quality high)\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
@@ -936,6 +939,8 @@ int main(int argc, char *argv[]) {
             settings.video.lightQuality = static_cast<int>(LightPass::qualityFromName(myINIFile.getStringValue("Video","Light Quality","auto")));
             settings.video.screenShake = myINIFile.getBoolValue("Video","Screen Shake",true);
             settings.video.sandStorms = myINIFile.getBoolValue("Video","Sand Storms",true);
+            settings.video.lightMood = myINIFile.getStringValue("Video","Light Mood","auto");
+            settings.video.effectStrength = std::clamp(myINIFile.getIntValue("Video","Effect Strength",100), 0, 150);
             settings.video.hdTerrain = myINIFile.getBoolValue("Video","HD Terrain",true);
             settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");

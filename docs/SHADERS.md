@@ -77,6 +77,15 @@ The same step also draws:
   seconds, flicker and light what stands next to them (`ParticleSystem::getEmbers()`, up to 12 on the screen).
 - **Spice blooms** breathe a warm light (alpha channel of the ground texture: 255 minus bloom). Not in the fog.
 
+**Daylight** (`Light Mood` in `[Video]`, options menu "Daylight"): noon (the default look), morning (cool, fresh),
+evening (low golden sun, deeper colors) or haze (dust in the air, flat light, more veils). `auto` gives every map its own,
+always the same for the same map (campaign: house and mission, otherwise the map file); noon is the most common.
+Only colors, the game is the same.
+
+**Effect strength** (`Effect Strength` in `[Video]`, 0 to 150 percent, options menu "Effects": off, low, normal,
+strong) scales veils, hot air, glitter, storms, dust devils, shock waves and embers together. The colors of the daylight,
+the glow and the darker corners stay.
+
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 
 ## Changing a shader

@@ -3083,3 +3083,43 @@ msgstr "Wähle dein nächstes Eroberungsziel"
 #: src/GameInterface.cpp
 msgid "Power"
 msgstr "Energie"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Effects"
+msgstr "Effekte"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Low"
+msgstr "Schwach"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Normal"
+msgstr "Normal"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Strong"
+msgstr "Stark"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Daylight"
+msgstr "Tageslicht"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Each map"
+msgstr "Je Karte"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Noon"
+msgstr "Mittag"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Morning"
+msgstr "Morgen"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Evening"
+msgstr "Abend"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Haze"
+msgstr "Dunst"
