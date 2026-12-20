@@ -57,15 +57,14 @@ float4 main(PSInput input) : SV_Target0 {
     // a shock wave is a ring that runs outwards and pushes the picture away from the center; it is brighter where it pushes
     float2 push = 0.0;
     float flash = 0.0;
-    for(int i = 0; i < MAX_WAVES; i++) {
-        if(i < (int)waveCount) {
-            float2 away = tile - waves[i].xy;
-            float distance = length(away);
-            float ring = (distance - waves[i].z) * 4.0;      // the ring is half a tile wide
-            float bend = exp(-ring * ring) * ring * -1.6;   // pixels in front come from inside, pixels behind from outside
-            push += away / max(distance, 0.001) * bend * waves[i].w;
-            flash += exp(-ring * ring) * waves[i].w;
-        }
+    int count = min((int)waveCount, MAX_WAVES);
+    for(int i = 0; i < count; i++) {        // usually no wave at all: the loop ends at once
+        float2 away = tile - waves[i].xy;
+        float distance = length(away);
+        float ring = (distance - waves[i].z) * 4.0;      // the ring is half a tile wide
+        float bell = exp(-ring * ring);
+        push += away / max(distance, 0.001) * (bell * ring * -1.6 * waves[i].w);   // pixels in front come from inside, behind from outside
+        flash += bell * waves[i].w;
     }
 
     // hot air rises: the pattern moves up, and it trembles only in patches
@@ -77,13 +76,13 @@ float4 main(PSInput input) : SV_Target0 {
 
     float pixelSize = fwidth(tile.y);       // in tiles
     // spice glitters in the sun: a few cells of a fine grid flash for a moment, each at its own time
-    if(glitter > 0.0) {
-        float2 grid = tile * 3.0;
-        float2 cell = floor(grid);
+    float2 grid = tile * 3.0;
+    float2 cell = floor(grid);
+    float spice = groundTexture.SampleLevel(groundSampler, (cell + 0.5) / 3.0 * perMapSize, 0.0).b * onMap;
+    if((spice > 0.0) && (glitter > 0.0)) {     // most pixels have no spice
         float3 random = hash3(cell);
         float3 more = hash3(cell + 71.0);
         float2 spot = (frac(grid) - (0.2 + 0.6 * random.xy)) / 3.0;        // in tiles
-        float spice = groundTexture.Sample(groundSampler, (cell + 0.5) / 3.0 * perMapSize).b * onMap;
         float life = frac(glitterTime * (0.18 + 0.12 * more.x) + random.z);
         float blink = smoothstep(0.0, 0.05, life) * (1.0 - smoothstep(0.05, 0.16, life)) * (more.y < 0.55 * spice);
         float size = max(0.03, 1.5 * pixelSize);                // a part of the tile, but never smaller than a pixel and a half
@@ -99,6 +98,7 @@ float4 main(PSInput input) : SV_Target0 {
     float grains = noiseTexture.Sample(noiseSampler, wind * float2(0.120, 0.900) - float2(drift.z, 0.0)).b;
     float flying = lerp(ground.g, 1.0, storm) * onMap;
     float sand = saturate((veil + 0.28 * storm) * flying * smoothstep(0.45 - 0.15 * storm, 0.75, cloud) * (0.5 + 0.9 * grains));
+    sand = min(sand, 1.0 - 0.38 * storm);      // in a storm the thickest veils let a third of the picture through: house colors stay visible
     scene.rgb = lerp(scene.rgb, float3(0.96, 0.84, 0.65), sand);
     // dust in the air darkens the sun and turns everything ochre, in moving patches, but units stay easy to see
     float dust = storm * (0.55 + 0.45 * cloud) * onMap;
