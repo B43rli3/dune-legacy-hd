@@ -1604,6 +1604,7 @@ void Game::applyLightMood() {
     postPass.look.emberGlow = moodLook.emberGlow * strength;
     postPass.look.bloomGlow = moodLook.bloomGlow * strength;
     postPass.look.wormSand = moodLook.wormSand * strength;
+    postPass.look.sonic = moodLook.sonic * strength;
     SDL_Log("Light mood: %d, effect strength %d %%", static_cast<int>(mood), settings.video.effectStrength);
 }
 
@@ -1883,6 +1884,11 @@ void Game::drawWorld()
             wormTrack.push_back({ point.x, point.y, point.radius, point.strength });
         }
         postPass.setWormTrack(wormTrack);
+        std::vector<PostPass::Wave> sonicWaves;
+        for(const ParticleSystem::HeatSpot& wave : particleSystem.getSonicWaves(gameCycleCount)) {
+            sonicWaves.push_back({ wave.x, wave.y, wave.radius, wave.strength });       // radius, strength = direction
+        }
+        postPass.setSonicWaves(sonicWaves);
         const float storm = getSandStorm();
         postPass.setStorm(storm);
         postPass.setDustDevils(getDustDevils(std::min(1.0f, getEffectStrength()) * (1.0f - storm)));

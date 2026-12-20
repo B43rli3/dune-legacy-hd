@@ -741,7 +741,23 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
         } return;
 
         case Explosion_Gas: {
-            // the gas cloud has the color of the house, the classic graphic shows it best
+            // the gas cloud has the color of the house, the classic graphic shows it best; a thin veil of it lingers
+            const float strength = std::min(1.0f, currentGame->getEffectStrength());
+            if((strength > 0.0f) && (house >= 0) && (house < NUM_HOUSES)) {
+                const SDL_Color houseColor = getHouseRampColor(houseToPaletteIndex[house] + 3);
+                for(int i = 0; i < 10; i++) {
+                    const float direction = random(0.0f, 6.2832f);
+                    const float distance = random(4.0f, 30.0f);
+                    const SDL_Color color = { static_cast<Uint8>((2 * houseColor.r + 180) / 3), static_cast<Uint8>((2 * houseColor.g + 190) / 3),
+                                              static_cast<Uint8>((2 * houseColor.b + 160) / 3), 255 };
+                    addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 20.0f, random(56.0f, 84.0f), color,
+                            0.32f * strength, 0.04f, cycle + static_cast<Uint32>(random(8.0f, 24.0f)), static_cast<Uint32>(random(150.0f, 230.0f)));
+                    Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+                    p.vx = 0.25f * std::cos(direction);
+                    p.vy = 0.2f * std::sin(direction);
+                    p.drag = 0.02f;
+                }
+            }
         } return;
 
         case Explosion_SpiceBloom: {
@@ -812,7 +828,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
     }
 }
 
-void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle, const SDL_Color* tint) {
     if(!isEnabled()) {
         return;
     }
@@ -821,7 +837,11 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
     for(int i = 0; i < PUFFS_PER_CYCLE; i++) {
         const float f = static_cast<float>(i) / PUFFS_PER_CYCLE;
         const auto gray = static_cast<Uint8>(random(222.0f, 245.0f));
-        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, SDL_Color{ gray, gray, gray, 255 }, 0.75f, 0.08f,
+        SDL_Color color = { gray, gray, gray, 255 };
+        if(tint != nullptr) {       // e.g. the gas of a deviator rocket
+            color = { static_cast<Uint8>((gray + 2 * tint->r) / 3), static_cast<Uint8>((gray + 2 * tint->g) / 3), static_cast<Uint8>((gray + 2 * tint->b) / 3), 255 };
+        }
+        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, color, 0.75f, 0.08f,
                 cycle, static_cast<Uint32>(random(32.0f, 55.0f)));
         addLight(x + f*dx, y + f*dy, 20.0f * scale, 0.7f, cycle, 5);
     }
@@ -913,6 +933,57 @@ void ParticleSystem::addImpact(float x, float y, float scale, Uint32 cycle) {
             addPuff(x + random(-6.0f, 6.0f) * scale, y - random(0.0f, 10.0f) * scale, 10.0f * scale, random(30.0f, 44.0f) * scale, color,
                     0.55f * strength, 0.12f, cycle + static_cast<Uint32>(i * 2), static_cast<Uint32>(random(35.0f, 60.0f)));
         }
+    }
+}
+
+void ParticleSystem::addSonicWave(float x, float y, float dx, float dy, Uint32 cycle) {
+    sonicPoints.erase(std::remove_if(sonicPoints.begin(), sonicPoints.end(), [cycle](const SonicPoint& p) { return p.cycle != cycle; }), sonicPoints.end());
+    sonicPoints.push_back({ x, y, dx, dy, cycle });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getSonicWaves(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(!isEnabled() || (getLightQuality() != LightQuality::High)) {
+        return visible;
+    }
+    for(const SonicPoint& p : sonicPoints) {
+        const float length = std::hypot(p.dx, p.dy);
+        if((p.cycle != cycle) || (length <= 0.0f) || Tile::isWorldPosHiddenInHD(p.x, p.y)
+           || !screenborder->isInsideScreen(Coord(static_cast<int>(p.x), static_cast<int>(p.y)), Coord(8 * TILESIZE, 8 * TILESIZE))) {
+            continue;
+        }
+        visible.push_back({ p.x / TILESIZE, p.y / TILESIZE, p.dx / length, p.dy / length });
+    }
+    return visible;
+}
+
+void ParticleSystem::addContrails(float x, float y, float angle, float speed, float span, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (strength <= 0.0f) || (speed < 1.5f)) {
+        return;     // hovering or landing aircraft leave no trails
+    }
+    if(Tile::isWorldPosHiddenInHD(x, y)) {
+        return;     // nothing at all for an aircraft in the fog, not even a number of the random generator: it would give it away
+    }
+    const float forwardX = std::cos(angle);
+    const float forwardY = -std::sin(angle);
+    const float alpha = 0.26f * strength * std::min(1.0f, (speed - 1.5f) / 2.0f);
+    for(int side = -1; side <= 1; side += 2) {
+        Particle p;
+        p.kind = Kind::Smoke;
+        p.cell = static_cast<Uint8>(1 + static_cast<int>(random(0.0f, NUM_SMOKE_CELLS - 0.01f)));
+        p.r = 248;
+        p.g = 246;
+        p.b = 240;
+        p.alpha = alpha;
+        p.x = x - forwardX * 0.25f * span - forwardY * side * span;
+        p.y = y - forwardY * 0.25f * span + forwardX * side * span;
+        p.size0 = 3.5f;
+        p.size1 = 13.0f;
+        p.rotation = random(0.0f, 6.28f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(random(26.0f, 36.0f));
+        add(p);
     }
 }
 

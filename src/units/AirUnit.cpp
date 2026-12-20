@@ -167,6 +167,10 @@ void AirUnit::move() {
     realX += FixPoint::cos(angleRad)*speed;
     realY += -FixPoint::sin(angleRad)*speed;
 
+    // HD look: trails behind the wing tips of fast aircraft
+    const float span = (itemID == Unit_Frigate) ? 0.55f * TILESIZE : ((itemID == Unit_Carryall) ? 0.42f * TILESIZE : 0.34f * TILESIZE);
+    currentGame->getParticleSystem().addContrails(realX.toFloat(), realY.toFloat(), angleRad.toFloat(), speed.toFloat(), span, currentGame->getGameCycleCount());
+
     Coord newLocation = Coord(realX.lround()/TILESIZE, realY.lround()/TILESIZE);
 
     if(newLocation != location) {

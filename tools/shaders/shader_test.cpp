@@ -382,8 +382,27 @@ namespace {
             }
             SDL_DestroySurface(pHot);
         }
-        SDL_DestroySurface(pCalm);
         postPass.setHeatSpots({});
+        // the wave of a sonic tank ripples the picture in its wake only, not far to its side
+        postPass.setSonicWaves({ PostPass::Wave{ 1.6f, 1.0f, 1.0f, 0.0f } });
+        int sonicNear = 0, sonicSide = 0;
+        SDL_Surface* pSonic = (pCalm != nullptr) ? run(0, 0, 0, &square) : nullptr;
+        for(int y = 0; (pSonic != nullptr) && (y < SIZE); y++) {
+            for(int x = 0; x < SIZE; x++) {
+                Uint8 a1 = 0, a2 = 0, g = 0, b = 0, a = 0;
+                SDL_ReadSurfacePixel(pCalm, x, y, &a1, &g, &b, &a);
+                SDL_ReadSurfacePixel(pSonic, x, y, &a2, &g, &b, &a);
+                if(std::abs(a1 - a2) > 8) {
+                    ((std::abs(y - 64) < 40) ? sonicNear : sonicSide)++;
+                }
+            }
+        }
+        SDL_DestroySurface(pSonic);
+        postPass.setSonicWaves({});
+        const bool sonicOk = (sonicNear > 20) && (sonicSide == 0);
+        SDL_Log("%s: sonic wave %s, rippled pixels in the wake %d, to the side %d", driver, sonicOk ? "ok" : "FAILED", sonicNear, sonicSide);
+        ok = ok && sonicOk;
+        SDL_DestroySurface(pCalm);
         postPass.setDustDevils({ PostPass::Wave{ 1.0f, 1.0f, 0.8f, 1.0f } });
         pPixels = run(0, 0, 0, nullptr);
         int devilMiddle = 0;
