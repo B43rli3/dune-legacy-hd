@@ -370,6 +370,15 @@ public:
     */
     void selectAllOrnithopters();
 
+    /// hotkeys of the unit modes (W, E, S, B, J, V): sets the mode of all selected own units
+    void setAttackModeOfSelection(ATTACKMODE newAttackMode);
+
+    /// hotkey Q: the selected own MCVs build a construction yard where they stand
+    void deploySelectedMCVs();
+
+    /// hotkey Ctrl+K: the selected own devastators self-destruct
+    void destructSelectedDevastators();
+
     /**
         This method unselects all units/structures in the list aList.
         \param aList the list containing all the units/structures to be unselected

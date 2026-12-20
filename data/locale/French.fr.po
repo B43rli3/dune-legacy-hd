@@ -3032,3 +3032,7 @@ msgstr "Voulez-vous combattre pour la Maison %s ?"
 #: src/Menu/MapChoice.cpp
 msgid "Select your next conquest"
 msgstr "Choisissez votre prochaine conquête"
+
+#: src/GameInterface.cpp
+msgid "Power"
+msgstr "Énergie"

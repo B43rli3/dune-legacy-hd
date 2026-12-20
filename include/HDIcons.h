@@ -53,6 +53,12 @@ enum class HDIcon {
     MirrorVertical,
     MirrorBoth,
     MirrorPoint,
+    Guard,          ///< unit modes (HD command grid): shield
+    AreaGuard,      ///< shield in a ring
+    Stop,           ///< octagon with a bar
+    Ambush,         ///< half closed eye
+    Hunt,           ///< three chevrons forward
+    Retreat,        ///< arrow back to a base line
     NUM
 };
 

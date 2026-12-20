@@ -261,6 +261,67 @@ float teamsShape(V2 p) {
     return std::min(capsule(p, V2{ 8.0f, 4.0f }, V2{ 8.0f, 28.5f }, 1.6f), polygon(p, flag) - 0.4f);
 }
 
+/// shield (guard)
+float shieldShape(V2 p, V2 c, float scale) {
+    const auto at = [&](float x, float y) { return V2{ c.x + (x - 16.0f) * scale, c.y + (y - 16.0f) * scale }; };
+    const std::vector<V2> shield = { at(16.0f, 3.5f), at(26.5f, 7.0f), at(25.5f, 17.0f), at(16.0f, 28.5f), at(6.5f, 17.0f), at(5.5f, 7.0f) };
+    const float outer = polygon(p, shield) - 0.3f * scale;
+    // engraved: a hollow line inside the shield
+    return std::max(outer, -(std::abs(outer + 3.2f * scale) - 0.9f * scale));
+}
+
+float guardShape(V2 p) {
+    return shieldShape(p, V2{ 16.0f, 16.0f }, 1.0f);
+}
+
+/// small shield in a ring (area guard)
+float areaGuardShape(V2 p) {
+    return std::min(shieldShape(p, V2{ 16.0f, 16.0f }, 0.55f), ring(p, V2{ 16.0f, 16.0f }, 12.5f, 2.0f));
+}
+
+/// octagon with a bar cut out (stop)
+float stopShape(V2 p) {
+    std::vector<V2> octagon;
+    for(int i = 0; i < 8; i++) {
+        const float a = (i + 0.5f) * 3.14159265f / 4.0f;
+        octagon.push_back(V2{ 16.0f + 12.5f * std::cos(a), 16.0f + 12.5f * std::sin(a) });
+    }
+    return std::max(polygon(p, octagon), -capsule(p, V2{ 10.0f, 16.0f }, V2{ 22.0f, 16.0f }, 1.9f));
+}
+
+/// half closed eye (ambush)
+float ambushShape(V2 p) {
+    const float lens = std::max(disc(p, V2{ 16.0f, 30.0f }, 19.0f), disc(p, V2{ 16.0f, 2.0f }, 19.0f));
+    const float outline = std::abs(lens) - 1.3f;
+    const float lid = capsule(p, V2{ 4.5f, 16.0f }, V2{ 27.5f, 16.0f }, 1.3f);
+    const float pupil = std::max(disc(p, V2{ 16.0f, 17.0f }, 4.2f), -(p.y - 16.0f));
+    float d = std::min(std::min(outline, lid), pupil);
+    // lashes of the lowered lid
+    for(const float x : { 9.0f, 16.0f, 23.0f }) {
+        d = std::min(d, capsule(p, V2{ x, 16.0f }, V2{ x + (x - 16.0f) * 0.15f, 21.0f }, 1.0f));
+    }
+    return d;
+}
+
+/// three chevrons forward (hunt)
+float huntShape(V2 p) {
+    float d = 1e9f;
+    for(const float x : { 6.0f, 13.5f, 21.0f }) {
+        d = std::min(d, capsule(p, V2{ x, 7.0f }, V2{ x + 6.0f, 16.0f }, 1.7f));
+        d = std::min(d, capsule(p, V2{ x + 6.0f, 16.0f }, V2{ x, 25.0f }, 1.7f));
+    }
+    return d;
+}
+
+/// arrow back to a base line (retreat)
+float retreatShape(V2 p) {
+    float d = capsule(p, V2{ 5.0f, 6.0f }, V2{ 5.0f, 26.0f }, 1.6f);
+    d = std::min(d, capsule(p, V2{ 10.0f, 16.0f }, V2{ 27.0f, 16.0f }, 1.8f));
+    d = std::min(d, capsule(p, V2{ 10.0f, 16.0f }, V2{ 16.5f, 9.5f }, 1.8f));
+    d = std::min(d, capsule(p, V2{ 10.0f, 16.0f }, V2{ 16.5f, 22.5f }, 1.8f));
+    return d;
+}
+
 /// mirror modes: a frame with the mirror line(s)
 float mirrorShape(V2 p, int mode) {
     float d = std::abs(box(p, V2{ 16.0f, 16.0f }, V2{ 11.0f, 11.0f })) - 1.3f;
@@ -317,6 +378,12 @@ Style getStyle(HDIcon icon) {
         case HDIcon::MirrorVertical:    return { [](V2 p) { return mirrorShape(p, 2); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
         case HDIcon::MirrorBoth:        return { [](V2 p) { return mirrorShape(p, 3); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
         case HDIcon::MirrorPoint:       return { [](V2 p) { return mirrorShape(p, 4); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
+        case HDIcon::Guard:         return { guardShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::AreaGuard:     return { areaGuardShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Stop:          return { stopShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Ambush:        return { ambushShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Hunt:          return { huntShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Retreat:       return { retreatShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
         default:                    return { arrowShape, SDL_Color{ 255, 255, 255, 255 }, 1.3f };
     }
 }

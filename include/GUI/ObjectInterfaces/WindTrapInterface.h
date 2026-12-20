@@ -43,6 +43,9 @@ protected:
     explicit WindTrapInterface(int objectID) : DefaultStructureInterface(objectID) {
         Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
+        if(HDUI::get() != nullptr) {
+            mainHBox.addWidget(HSpacer::create(8));     // HD: the panel has no indicator column, keep the text off the edge
+        }
         mainHBox.addWidget(&textVBox);
 
         requiredEnergyLabel.setTextFontSize(12);
