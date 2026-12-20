@@ -54,10 +54,9 @@ int CrossBlendVideoEvent::draw()
 
     if(HDCutscene::has(hdPicture) && HDCutscene::has(hdEndPicture)) {
         // HD: soft cross fade over the same number of steps as the classic pixel blend
-        const SDL_Rect dest = calcAlignedDrawingRect(pStreamingTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
         const int alpha = (pBlendBlitter == nullptr) ? 255 : std::min(255, (255 * (currentFrame + 1)) / NUM_BLEND_STEPS);
-        HDCutscene::draw(hdPicture, dest);
-        HDCutscene::draw(hdEndPicture, dest, static_cast<Uint8>(alpha));
+        HDCutscene::draw(hdPicture);
+        HDCutscene::draw(hdEndPicture, static_cast<Uint8>(alpha));
         currentFrame++;
         return 100;
     }

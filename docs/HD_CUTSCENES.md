@@ -19,8 +19,9 @@ One folder per clip below `data/hd/cutscenes/`, named after the first original f
 
 Inside a folder (all optional, but at least `base` or `frame_000`):
 
-- `base.png` or `base.jpg`: the picture, 2560x1600 (16:10). A wider picture (e.g. 2844x1600 = 16:9) is allowed: it keeps
-  the height of the classic picture and fills more of a wide screen. JPEG for pictures without transparency.
+- `base.png` or `base.jpg`: the picture, 2560x1600 (16:10). It always fills the classic 640x400 screen area (even where the
+  original animation is only a low strip). A wider picture (e.g. 2844x1600 = 16:9) is allowed: it keeps the height
+  of 400 and fills more of a wide screen. JPEG for pictures without transparency.
 - `frame_000.png`, `frame_001.png`, ... (or .jpg), numbered without gaps: animation frames drawn on top of `base`
   (full size, or only the part given in `[Overlay]`). The HD frames are spread evenly over the classic frames,
   so 4 key frames for a 60-frame WSA are fine; the clip still lasts as long as the original.
@@ -52,7 +53,7 @@ FPS=12
 Additive=1             ; 1 = glow (added), 0 = normal alpha
 ```
 
-Keep the bottom fifth calm: the subtitles run there. Textures are loaded on first use; at most three clips stay
+Keep the bottom fifth calm: the subtitles run over it (the game adds a soft dark shade there). Textures are loaded on first use; at most three clips stay
 loaded at once. A full-size frame costs 16 MB of video memory, so long animations should use `[Overlay]` or few key frames.
 
 ## Test

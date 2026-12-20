@@ -42,8 +42,9 @@ class Wsafile;
             [Overlay]
             X=, Y=, W=, H=      where the frames are drawn on the base picture (in its pixels); default: the whole picture
 
-    The picture keeps the height of the classic picture (400 logical pixels) and its width follows its aspect ratio,
-    centered, so a wider picture (e.g. 16:9) fills wide screens. Textures are loaded on first use and freed at the end
+    The picture always fills the classic 640x400 screen area (centered, whatever the size of the classic animation,
+    which is often a low strip): its height is 400 logical pixels and its width follows its aspect ratio, so a wider
+    picture (e.g. 16:9) fills wide screens. The subtitles run over its bottom fifth, which gets a soft dark shade. Textures are loaded on first use and freed at the end
     of the cut scene (at most a few clips stay loaded at once).
 */
 struct HDCutsceneRef {
@@ -70,12 +71,11 @@ namespace HDCutscene {
 
     /**
         Draws the HD picture in place of the classic picture.
-        \param  classicDest the rectangle the classic picture would be drawn to
         \param  alpha       opacity of the picture
         \param  bWhiteBehind fill the picture rectangle white first (fades from/to white)
         \return false if there is no HD picture (draw the classic picture then)
     */
-    bool draw(const HDCutsceneRef& ref, const SDL_Rect& classicDest, Uint8 alpha = 255, bool bWhiteBehind = false);
+    bool draw(const HDCutsceneRef& ref, Uint8 alpha = 255, bool bWhiteBehind = false);
 
     /// frees all textures and forgets the registered animations (end of a cut scene)
     void clear();

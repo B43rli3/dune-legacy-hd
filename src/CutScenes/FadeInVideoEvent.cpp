@@ -51,7 +51,7 @@ int FadeInVideoEvent::draw()
     SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
 
     int alpha = std::min(255, (255*currentFrame)/numFrames2FadeIn);
-    if(HDCutscene::draw(hdPicture, dest, static_cast<Uint8>(alpha), bFadeWhite)) {
+    if(HDCutscene::draw(hdPicture, static_cast<Uint8>(alpha), bFadeWhite)) {
         currentFrame++;
         return 100;
     }
