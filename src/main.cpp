@@ -59,6 +59,7 @@
 #include <CursorManager.h>
 #include <Game.h>
 #include <HDUI.h>
+#include <HDItemPictures.h>
 #include <LightPass.h>
 #include <GameInitSettings.h>
 #include <sand.h>
@@ -1212,6 +1213,7 @@ int main(int argc, char *argv[]) {
 
             GUIStyle::destroyGUIStyle();
             HDUI::shutdown();     // its textures belong to the renderer
+            HDItemPictures::shutdown();
 
             // clear everything
             if(bExitGame == true) {

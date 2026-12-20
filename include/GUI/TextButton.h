@@ -138,7 +138,13 @@ public:
 
         // hover keeps the normal text tone (style guide); disabled is dimmed
         const SDL_Color textColor = pUI->getColor(isEnabled() ? "text" : "text_dim");
-        const float fontSize = std::clamp(rect.h * 0.5f, 11.0f, 20.0f);
+        float fontSize = std::clamp(rect.h * 0.5f, 11.0f, 20.0f);
+        // the HD font is wider than the classic one: shrink long texts to the width of the button
+        const float maxTextWidth = rect.w - 10.0f;
+        const float textWidth = pUI->getTextWidth(text, HDUI::Title, fontSize);
+        if(textWidth > maxTextWidth && textWidth > 0.0f) {
+            fontSize = std::max(8.0f, fontSize * maxTextWidth / textWidth);
+        }
         SDL_FRect textRect = rect;
         if(bDown) {
             textRect.y += 1.0f;     // pressed: the label moves down with the button

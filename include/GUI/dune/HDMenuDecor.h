@@ -64,9 +64,11 @@ inline void title(PictureLabel& label) {
     });
 }
 
-/// metal panel instead of the golden border around the menu buttons
-inline void panel(PictureLabel& label) {
-    label.setHDDraw([](const SDL_FRect& rect) {
+/// metal panel instead of the golden border around the menu buttons; extraBottom grows it downwards (the classic
+/// border is a fixed picture, some menus have more buttons than fit into it)
+inline void panel(PictureLabel& label, float extraBottom = 0.0f) {
+    label.setHDDraw([extraBottom](const SDL_FRect& border) {
+        const SDL_FRect rect = { border.x, border.y, border.w, border.h + extraBottom };
         HDUI* pUI = HDUI::get();
         if(pUI == nullptr) {
             return false;

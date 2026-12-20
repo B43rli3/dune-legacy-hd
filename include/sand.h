@@ -41,6 +41,9 @@ Uint32          getItemIDByName(const std::string& name);
 std::string     getItemNameByID(Uint32 itemID);
 SDL_Texture*    resolveItemPicture(int itemID, HOUSETYPE house = HOUSE_HARKONNEN);
 
+/// the picture id (Picture_...) of an item (troopers differ per house)
+int             resolveItemPictureID(int itemID, HOUSETYPE house = HOUSE_HARKONNEN);
+
 HOUSETYPE       getHouseByName(const std::string& name);
 std::string     getHouseNameByNumber(HOUSETYPE house);
 

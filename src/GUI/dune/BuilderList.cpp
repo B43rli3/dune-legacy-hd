@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/dune/BuilderList.h>
+#include <HDItemPictures.h>
 
 #include <HDUI.h>
 
@@ -255,7 +256,8 @@ void BuilderList::drawHD(Point position) {
                 pUI->drawPart(part, slot, glow);
 
                 // the picture inside the slot, a little smaller so the metal edge stays visible
-                if(SDL_Texture* pTexture = resolveItemPicture(buildItem.itemID)) {
+                SDL_Texture* pHDPicture = HDItemPictures::get(buildItem.itemID, pBuilder->getOwner()->getHouseID());
+                if(SDL_Texture* pTexture = (pHDPicture != nullptr) ? pHDPicture : resolveItemPicture(buildItem.itemID)) {
                     const float inset = 3.0f;
                     const SDL_FRect pic = { slot.x + inset, slot.y + inset, slot.w - 2.0f * inset, slot.h - 2.0f * inset };
                     SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
@@ -274,13 +276,31 @@ void BuilderList::drawHD(Point position) {
                 }
 
                 if(isStructure(buildItem.itemID)) {
-                    SDL_Texture* pLattice = pGFXManager->getUIGraphic(UI_StructureSizeLattice);
-                    SDL_Rect destLattice = calcDrawingRect(pLattice, static_cast<int>(slot.x) + 5, static_cast<int>(slot.y) + 5);
-                    sdl3::renderTexture(renderer, pLattice, nullptr, &destLattice);
-                    SDL_Texture* pConcrete = pGFXManager->getUIGraphic(UI_StructureSizeConcrete);
-                    SDL_Rect srcConcrete = { 0, 0, 1 + getStructureSize(buildItem.itemID).x*6, 1 + getStructureSize(buildItem.itemID).y*6 };
-                    SDL_Rect destConcrete = { destLattice.x, destLattice.y, srcConcrete.w, srcConcrete.h };
-                    sdl3::renderTexture(renderer, pConcrete, &srcConcrete, &destConcrete);
+                    // HD size grid: 3 x 3 cells on a dark plate, the cells the structure covers in sand
+                    const Coord size = getStructureSize(buildItem.itemID);
+                    constexpr float CELL = 6.0f;
+                    constexpr float GAP = 1.0f;
+                    const float gridX = slot.x + 6.0f;
+                    const float gridY = slot.y + 6.0f;
+                    const SDL_FRect plate = { gridX - 2.0f, gridY - 2.0f, 3 * CELL + 2 * GAP + 4.0f, 3 * CELL + 2 * GAP + 4.0f };
+                    const SDL_Color field = pUI->getColor("field");
+                    const SDL_Color sandHi = pUI->getColor("sand_hi");
+                    const SDL_Color steel = pUI->getColor("steel");
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                    SDL_SetRenderDrawColor(renderer, field.r, field.g, field.b, 190);
+                    SDL_RenderFillRect(renderer, &plate);
+                    for(int cy = 0; cy < 3; cy++) {
+                        for(int cx = 0; cx < 3; cx++) {
+                            const SDL_FRect cell = { gridX + cx * (CELL + GAP), gridY + cy * (CELL + GAP), CELL, CELL };
+                            if(cx < size.x && cy < size.y) {
+                                SDL_SetRenderDrawColor(renderer, sandHi.r, sandHi.g, sandHi.b, 235);
+                                SDL_RenderFillRect(renderer, &cell);
+                            } else {
+                                SDL_SetRenderDrawColor(renderer, steel.r, steel.g, steel.b, 150);
+                                SDL_RenderRect(renderer, &cell);
+                            }
+                        }
+                    }
                 }
 
                 // dark strip at the bottom with the price (Rajdhani), like the style sample
