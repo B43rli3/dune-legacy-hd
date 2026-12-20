@@ -6,12 +6,14 @@
     shader_test --bench     also measures the light pass in 4K for every quality level
 */
 #include <LightPass.h>
+#include <PostPass.h>
 
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 namespace {
@@ -188,6 +190,147 @@ namespace {
         return ok;
     }
 
+    /// color grading of a pixel without glow, same formula as shaders/post_grade.frag.hlsl
+    void graded(const PostPass::Look& look, const Uint8 scene[3], float x, float y, float result[3]) {
+        const float c[3] = { scene[0] / 255.0f, scene[1] / 255.0f, scene[2] / 255.0f };
+        const float brightness = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2];
+        const float dx = 2.0f * (x + 0.5f) / SIZE - 1.0f;
+        const float dy = 2.0f * (y + 0.5f) / SIZE - 1.0f;
+        const float t = std::min(1.0f, std::max(0.0f, (std::sqrt(dx*dx + dy*dy) - 0.6f) / 0.9f));
+        for(int i = 0; i < 3; i++) {
+            const float v = std::min(1.0f, std::max(0.0f, (brightness + (c[i] - brightness) * look.saturation) * look.tint[i]));
+            result[i] = 255.0f * (v + (v*v*(3.0f - 2.0f*v) - v) * look.contrast) * (1.0f - look.vignette * t*t*(3.0f - 2.0f*t));
+        }
+    }
+
+    /// color grading of even scenes, then a bright square that has to glow evenly in all directions
+    bool testPostPass(SDL_Renderer* renderer, const char* driver) {
+        PostPass postPass;
+        SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
+        const SDL_FRect view = { 0.0f, 0.0f, SIZE, SIZE };
+        bool ok = true;
+        int maxError = 0;
+        const auto run = [&](Uint8 r, Uint8 g, Uint8 b, const SDL_FRect* pSquare) -> SDL_Surface* {
+            SDL_SetRenderTarget(renderer, pScene);
+            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+            SDL_SetRenderDrawColor(renderer, r, g, b, SCENE_ALPHA);
+            SDL_RenderClear(renderer);
+            if(pSquare != nullptr) {
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+                SDL_SetRenderDrawColor(renderer, 255, 255, 255, SCENE_ALPHA);
+                SDL_RenderFillRect(renderer, pSquare);
+            }
+            SDL_SetRenderScale(renderer, 2.0f, 2.0f);
+            const bool changed = postPass.render(renderer, pScene, view);
+            float scaleX = 0.0f;
+            SDL_GetRenderScale(renderer, &scaleX, nullptr);
+            ok = ok && changed && (SDL_GetRenderTarget(renderer) == pScene) && (scaleX == 2.0f);
+            SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+            return changed ? SDL_RenderReadPixels(renderer, nullptr) : nullptr;
+        };
+
+        constexpr Uint8 black[3] = { 0, 0, 0 };
+        constexpr Uint8 blue[3] = { 30, 60, 220 };
+        for(const Uint8* color : { SCENE, black, blue }) {
+            SDL_Surface* pPixels = run(color[0], color[1], color[2], nullptr);
+            for(int y = 0; (pPixels != nullptr) && (y < SIZE); y++) {
+                for(int x = 0; x < SIZE; x++) {
+                    float want[3];
+                    graded(postPass.look, color, static_cast<float>(x), static_cast<float>(y), want);
+                    Uint8 c[4] = {};
+                    SDL_ReadSurfacePixel(pPixels, x, y, &c[0], &c[1], &c[2], &c[3]);
+                    for(int i = 0; i < 3; i++) {
+                        maxError = std::max(maxError, std::abs(static_cast<int>(c[i]) - static_cast<int>(std::lround(want[i]))));
+                    }
+                    ok = ok && (c[3] == SCENE_ALPHA);
+                }
+            }
+            SDL_DestroySurface(pPixels);
+        }
+
+        const SDL_FRect square = { 56.0f, 56.0f, 16.0f, 16.0f };
+        SDL_Surface* pPixels = run(0, 0, 0, &square);
+        int glow[4] = {};
+        int far = 255;
+        if(pPixels != nullptr) {
+            const auto red = [&](int x, int y) {
+                Uint8 r = 0, g = 0, b = 0, a = 0;
+                SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                return static_cast<int>(r);
+            };
+            glow[0] = red(52, 64);
+            glow[1] = red(75, 64);
+            glow[2] = red(64, 52);
+            glow[3] = red(64, 75);
+            far = red(8, 64);
+            SDL_DestroySurface(pPixels);
+        }
+        const auto range = std::minmax_element(std::begin(glow), std::end(glow));
+        ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
+        SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,
+                ok ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(pScene);
+        return ok;
+    }
+
+    /// effects come and go with every new window size: each one has to get its own shader, not the one of an older effect
+    bool testNewEffects(SDL_Renderer* renderer, const char* driver) {
+        constexpr int ROUNDS = 300;
+        int wrong = 0;
+        SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
+        for(int i = 0; i < ROUNDS; i++) {
+            SDL_SetRenderTarget(renderer, pScene);
+            SDL_SetRenderDrawColor(renderer, SCENE[0], SCENE[1], SCENE[2], SCENE_ALPHA);
+            SDL_RenderClear(renderer);
+            float want = 0.0f;
+            if(i % 2 == 0) {
+                LightPass lightPass;
+                lightPass.prepare(renderer, SIZE, SIZE, (i % 4 == 0) ? LightQuality::High : LightQuality::Medium);
+                lightPass.render(pScene, SDL_FColor{ 0.5f, 0.5f, 0.5f, 1.0f });
+                want = SCENE[0] * 0.5f;
+            } else {
+                PostPass postPass;
+                postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, SIZE, SIZE });
+                float color[3];
+                graded(postPass.look, SCENE, SIZE / 2, SIZE / 2, color);
+                want = color[0];
+            }
+            const SDL_Rect middle = { SIZE / 2, SIZE / 2, 1, 1 };
+            SDL_Surface* pPixel = SDL_RenderReadPixels(renderer, &middle);
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            if((pPixel == nullptr) || !SDL_ReadSurfacePixel(pPixel, 0, 0, &r, &g, &b, &a) || (std::fabs(r - want) > 2.0f)) {
+                wrong++;
+            }
+            SDL_DestroySurface(pPixel);
+        }
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(pScene);
+        SDL_Log("%s: %d new effects in a row %s, %d wrong", driver, ROUNDS, (wrong == 0) ? "ok" : "FAILED", wrong);
+        return (wrong == 0);
+    }
+
+    void benchPostPass(SDL_Renderer* renderer, const char* driver, int w, int h) {
+        constexpr int FRAMES = 300;
+        const SDL_Rect onePixel = { 0, 0, 1, 1 };
+        SDL_Texture* pScene = createTarget(renderer, w, h);
+        PostPass postPass;
+        Uint64 start = 0;
+        for(int i = -FRAMES; i < FRAMES; i++) {     // the first half only warms up
+            if(i == 0) {
+                SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));
+                start = SDL_GetTicksNS();
+            }
+            SDL_SetRenderTarget(renderer, pScene);
+            postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h) });
+            SDL_FlushRenderer(renderer);
+        }
+        SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));
+        SDL_Log("%s: %dx%d, glow and color grading: %.3f ms per frame", driver, w, h, static_cast<double>(SDL_GetTicksNS() - start) / 1e6 / FRAMES);
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(pScene);
+    }
+
     void bench(SDL_Renderer* renderer, const char* driver) {
         constexpr int W = 3840;
         constexpr int H = 2160;
@@ -255,8 +398,12 @@ namespace {
         }
         ok = testLightPass(renderer, driver) && ok;
         ok = testRelief(renderer, driver) && ok;
+        ok = testPostPass(renderer, driver) && ok;
+        ok = testNewEffects(renderer, driver) && ok;
         if(withBench && ok) {
             bench(renderer, driver);
+            benchPostPass(renderer, driver, 2560, 1600);
+            benchPostPass(renderer, driver, 3840, 2160);
         }
         SDL_DestroyRenderer(renderer);      // frees the textures too
         SDL_DestroyWindow(window);

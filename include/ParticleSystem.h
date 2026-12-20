@@ -60,6 +60,9 @@ public:
     */
     bool drawShimmer(float screenX, float screenY, float radius, Uint32 seed, Uint32 cycle);
 
+    /// the level in use, never Auto; correct after the first draw()
+    LightQuality getLightQuality() const { return isEnabled() ? lightPass.getQuality() : LightQuality::Off; }
+
     /// loads the explosion pictures once; otherwise it happens at the first explosion
     void loadAnimations();
 

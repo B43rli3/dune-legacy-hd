@@ -34,6 +34,7 @@
 #include <misc/SDL2pp.h>
 #include <CursorManager.h>
 #include <ParticleSystem.h>
+#include <PostPass.h>
 
 #include <DataTypes.h>
 
@@ -912,6 +913,7 @@ private:
     bool    bSelectionChanged = false;                  ///< Has the selected list changed (and must be retransmitted to other plays in multiplayer games)
     std::set<Uint32> selectedList;                      ///< A set of all selected units/structures
     std::set<Uint32> selectedByOtherPlayerList;         ///< This is only used in multiplayer games where two players control one house
+    PostPass            postPass;                       ///< glow and color grading, only with the light quality High
     ParticleSystem      particleSystem;                 ///< HD effects; only drawn, never saved
     RobustList<Explosion*> explosionList;               ///< A list containing all the explosions that must be drawn
 

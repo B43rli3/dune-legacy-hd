@@ -39,6 +39,18 @@ choice, so the level is Low there unless `SDL_RENDER_DRIVER=gpu` is set. Changes
 Automatic detection measures the full-screen pass once at the real resolution: below 1.5 ms High, below 3 ms Medium,
 otherwise Low.
 
+## Glow and color grading
+
+`PostPass` finishes the picture of the world: what is brighter than sand in the sun (fire, shots, lamps) glows a little,
+the colors become warmer, the corners a bit darker. It runs only with the light quality High, after the aircraft and
+before selection marks, fog and user interface, so those keep their colors and unexplored land stays black.
+
+1. `post_bright.frag.hlsl` shrinks the scene to 360 rows and keeps the bright parts.
+2. `post_blur.frag.hlsl` blurs rows and columns, twice.
+3. `post_grade.frag.hlsl` adds the glow and changes the colors, every pixel of the screen once.
+
+The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
+
 ## Changing a shader
 
 Needs [dxc](https://github.com/microsoft/DirectXShaderCompiler/releases) and `spirv-cross` (MSYS2, Homebrew or apt):
@@ -59,4 +71,4 @@ the formula on the CPU. It needs only SDL 3.4:
     cmake --build build-shaders
     build-shaders/shader_test --bench
 
-APIs the computer does not have are skipped. Exit code 0 = all others are right; `--bench` also prints the time of the light pass in 4K.
+APIs the computer does not have are skipped. Exit code 0 = all others are right; `--bench` also prints the time of the light pass and of the glow in 4K.

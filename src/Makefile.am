@@ -7,6 +7,7 @@ dunelegacy_SOURCES =	AStarSearch.cpp\
 						Explosion.cpp\
 						ParticleSystem.cpp\
 						LightPass.cpp\
+						PostPass.cpp\
 						ShaderEffect.cpp\
 						Game.cpp\
 						GameInitSettings.cpp\
