@@ -17,6 +17,7 @@
 
 #include <Game.h>
 #include <HDUI.h>
+#include <GUI/dune/HDHotkeyHelp.h>
 #include <main.h>
 #include <misc/MemoryLog.h>
 #include <cstdarg>
@@ -2097,6 +2098,11 @@ void Game::drawScreen()
 ///////////draw game bar
     pInterface->draw(Point(0,0));
     pInterface->drawOverlay(Point(0,0));
+
+    // HD hotkey overview (F9) over the map
+    if(bShowHotkeys && HDUI::get() != nullptr) {
+        HDHotkeyHelp::draw(SDL_FRect{ 0.0f, static_cast<float>(topBarPos.h), static_cast<float>(sideBarPos.x), HDUI::getLogicalScreenSize().y - static_cast<float>(topBarPos.h) });
+    }
 
     // draw chat message currently typed
     if(chatMode) {
@@ -4347,6 +4353,13 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             // a held key must not switch back and forth (and rewrite the config file every time)
             if(keyboardEvent.repeat == 0) {
                 toggleHDGraphics();
+            }
+        } break;
+
+        case SDLK_F9: {
+            // HD look: overview of all hotkeys (labelled after the keyboard layout)
+            if(HDUI::get() != nullptr) {
+                bShowHotkeys = !bShowHotkeys;
             }
         } break;
 
