@@ -52,6 +52,13 @@ void RaiderTrike::init() {
 
 RaiderTrike::~RaiderTrike() = default;
 
+const HDSprite* RaiderTrike::getHDHullSprite() const {
+    // own pack "RaiderTrike" if there is one, else the trike it shares classically
+    static const std::string hdName = "RaiderTrike";
+    const HDSprite* pHDSprite = pGFXManager->getHDSprite(hdName);
+    return (pHDSprite != nullptr) ? pHDSprite : GroundUnit::getHDHullSprite();
+}
+
 void RaiderTrike::destroy() {
     if(currentGameMap->tileExists(location) && isVisible()) {
         Coord realPos(lround(realX), lround(realY));

@@ -294,6 +294,9 @@ protected:
     /// HD sprite of the turret, nullptr = no turret or no pack
     virtual const class HDSprite* getHDTurretSprite() const { return nullptr; }
 
+    /// HD pack of the hull, or of the whole unit if it has no turret: the one of graphicID, unless the unit has a pack of its own
+    virtual const class HDSprite* getHDHullSprite() const;
+
     /// angle of the turret in the simulation (8 = 360 degrees); most turrets point like the hull
     virtual float getHDTurretAngle() const { return angle.toFloat(); }
 

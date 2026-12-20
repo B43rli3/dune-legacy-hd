@@ -316,7 +316,7 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     // pixel-art turret on an HD hull looks wrong, so both packs must exist.
     // Hull and turret are both centered on the unit's pivot: the turret offset is baked into
     // the HD sheets, the classic offset tables are not applied here.
-    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pHull = getHDHullSprite();
     const HDSprite* pTurret = getHDTurretSprite();
     if((pHull == nullptr) || (pTurret == nullptr)) {
         return false;
@@ -334,8 +334,12 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     return true;
 }
 
+const HDSprite* UnitBase::getHDHullSprite() const {
+    return (graphicID >= 0) ? pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID)) : nullptr;
+}
+
 const HDSprite* UnitBase::getHDWeaponSprite() const {
-    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pHull = getHDHullSprite();
     const HDSprite* pTurret = getHDTurretSprite();
     return ((pHull != nullptr) && (pTurret != nullptr)) ? pTurret : pHull;
 }
@@ -390,7 +394,8 @@ void UnitBase::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
-    if(blitHDGraphic(graphicID, angle.toFloat(), x, y, drawnFrame)) {
+    if(const HDSprite* pHDSprite = getHDHullSprite()) {
+        pHDSprite->draw(renderer, angle.toFloat(), x, y, world2zoomedWorld(TILESIZE), getOwner()->getHouseID(), drawnFrame);
         drawHDMuzzleFlash();
         if(isBadlyDamaged()) {
             drawSmoke(x, y);
@@ -533,7 +538,7 @@ SDL_Rect UnitBase::getSelectionRect(SDL_Texture* selectionBox) const {
     const int centerY = screenborder->world2screenY(realY);
     int w = getWidth(selectionBox);
     int h = getHeight(selectionBox);
-    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+    if(const HDSprite* pHD = getHDHullSprite()) {
         const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
         w = std::max(w, hdSize);
         h = std::max(h, hdSize);
@@ -592,7 +597,7 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
     // (about 3/4 of the frame, the rest is shadow and padding) by moving the four corners apart
     int w = boxW;
     int h = boxH;
-    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+    if(const HDSprite* pHD = getHDHullSprite()) {
         const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
         w = std::max(w, hdSize);
         h = std::max(h, hdSize);

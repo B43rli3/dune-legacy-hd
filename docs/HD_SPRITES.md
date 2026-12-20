@@ -37,6 +37,7 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Rocket launcher | `Tank_Base` + `Launcher_Gun` | shares the battle tank hull |
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
+| Raider trike | `RaiderTrike` (falls back to `Trike`) | |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
 | Sandworm | `Sandworm` | only the mouth while it eats, see below |
 | Structures except walls and turrets | their ObjPic | e.g. `ConstructionYard`, see below |
