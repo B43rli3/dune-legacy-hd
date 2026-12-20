@@ -144,7 +144,17 @@ public:
         \param start       game cycle when it began to smoke
         \param end         game cycle when the source stops
     */
-    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle);
+    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, float gray = 24.0f, float alpha = 0.85f);
+
+    /**
+        Shows the damage of a structure in the next draw() only: below half of its health it smokes, below a quarter it
+        burns. Call it in every frame; the picture depends only on the arguments, so it is the same after loading a game.
+        \param seed        e.g. the object ID: where the smoke and fire come from
+        \param x, y        left upper corner of the structure in world coordinates
+        \param sizeX, sizeY size of the structure in tiles
+        \param health      0..1
+    */
+    void showDamage(Uint32 seed, float x, float y, int sizeX, int sizeY, float health, Uint32 cycle);
 
     /// visual test: muzzle flashes stay for a second
     void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
@@ -276,6 +286,12 @@ private:
     };
     std::vector<TrackPoint> wormTrack;      ///< oldest first
     std::vector<TrackPoint> wormHeads;      ///< where each worm was in the last game cycle
+    struct ShownFlame {
+        Coord  position;        ///< world pixels
+        float  scale;
+        Uint32 seed;
+    };
+    std::vector<ShownFlame> shownFlames;    ///< fires of damaged structures for the next draw()
     void addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life);
     void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 

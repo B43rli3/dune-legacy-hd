@@ -232,6 +232,10 @@ void StructureBase::blitToScreen() {
     }
 
     if(!fogged && ParticleSystem::isEnabled()) {
+        if(isActive()) {
+            currentGame->getParticleSystem().showDamage(getObjectID(), realX.toFloat(), realY.toFloat(), getStructureSizeX(), getStructureSizeY(),
+                                                        getHealth().toFloat() / getMaxHealth(), currentGame->getGameCycleCount());
+        }
         constexpr Uint32 SOURCE_CYCLES = MILLI2CYCLES(6*1000);     // the classic smoke ends after 8 s, the last puffs need some time to fade
         for(const StructureSmoke& structureSmoke : smoke) {
             const Coord& pos = structureSmoke.realPos;

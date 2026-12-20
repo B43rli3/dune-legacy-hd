@@ -649,6 +649,54 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
                                   0.55f * info.worldScale * a.scale, strength });
         }
     }
+
+    // fires of damaged structures burn as long as they are damaged
+    const HDSprite* pFlames = getAnimation(Explosion_Flames);
+    for(const ShownFlame& flame : shownFlames) {
+        const float x = static_cast<float>(flame.position.x);
+        const float y = static_cast<float>(flame.position.y);
+        if(Tile::isWorldPosHiddenInHD(x, y)) {
+            continue;
+        }
+        if(pFlames != nullptr) {
+            const HDSpriteInfo& info = pFlames->getInfo();
+            const int size = static_cast<int>(std::ceil(info.worldScale * TILESIZE * flame.scale));
+            if(!screenborder->isInsideScreen(flame.position, Coord(size, size))) {
+                continue;
+            }
+            const int frame = static_cast<int>((cycle / FLAMES_FRAME_CYCLES + flame.seed) % static_cast<Uint32>(info.frames));
+            pFlames->draw(renderer, 0.0f, screenborder->world2screenX(flame.position.x), screenborder->world2screenY(flame.position.y),
+                          static_cast<int>(std::lround(tilePixels * flame.scale)), HOUSE_INVALID, frame, 1.0f, GLOW_STRENGTH);
+            heatSpots.push_back({ x / TILESIZE, y / TILESIZE, 0.55f * info.worldScale * flame.scale, 0.8f });
+        } else {
+            // without the HD animation: tongues of fire, the same after loading a game
+            constexpr Uint32 INTERVAL = 3;
+            constexpr Uint32 LIFE = 18;
+            for(Uint32 k = 0; (k < LIFE / INTERVAL) && (k <= cycle / INTERVAL); k++) {
+                const Uint32 number = cycle / INTERVAL - k;
+                Uint32 hash = (flame.seed * 2654435761u) ^ (number * 2246822519u);
+                hash ^= hash >> 15;
+                hash *= 3266489917u;
+                Particle p;
+                p.kind = Kind::Fire;
+                p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
+                p.r = 255;
+                p.g = 205;
+                p.b = 120;
+                p.alpha = 0.65f;
+                p.x = x + (((hash >> 8) & 0xFF) / 255.0f - 0.5f) * 16.0f * flame.scale;
+                p.y = y;
+                p.rise = 0.6f;
+                p.size0 = 14.0f * flame.scale;
+                p.size1 = 30.0f * flame.scale;
+                p.birth = number * INTERVAL;
+                p.life = LIFE;
+                flashes.push_back(p);
+            }
+            heatSpots.push_back({ x / TILESIZE, y / TILESIZE, 0.5f, 0.8f });
+        }
+    }
+    shownFlames.clear();
     std::sort(heatSpots.begin(), heatSpots.end(), [](const HeatSpot& p, const HeatSpot& q) { return p.strength > q.strength; });
 }
 
@@ -887,7 +935,7 @@ void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle
     }
 }
 
-void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle) {
+void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, float gray, float alpha) {
     if(!isEnabled()) {
         return;
     }
@@ -917,8 +965,8 @@ void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint3
         Particle p;
         p.kind = Kind::Smoke;
         p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
-        p.r = p.g = p.b = static_cast<Uint8>(24.0f + 30.0f * part(0));
-        p.alpha = 0.85f;
+        p.r = p.g = p.b = static_cast<Uint8>(std::min(255.0f, gray + 30.0f * part(0)));
+        p.alpha = alpha;
         p.x = x + (part(8) - 0.5f) * 7.0f * scale;
         p.y = y + (part(16) - 0.5f) * 5.0f * scale;
         p.vx = (0.10f + 0.12f * part(4)) * scale;           // a light wind from the west
@@ -929,6 +977,55 @@ void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint3
         p.birth = birth;
         p.life = LIFE;
         flashes.push_back(p);
+    }
+}
+
+void ParticleSystem::showDamage(Uint32 seed, float x, float y, int sizeX, int sizeY, float health, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (health >= 0.5f) || (strength <= 0.0f)) {
+        return;
+    }
+    // the same places as long as the structure stands
+    const auto spot = [&](Uint32 number, float& spotX, float& spotY) {
+        Uint32 hash = (seed * 2654435761u) ^ (number * 2246822519u);
+        hash ^= hash >> 15;
+        hash *= 3266489917u;
+        hash ^= hash >> 13;
+        const float tileX = static_cast<float>(hash % static_cast<Uint32>(std::max(1, sizeX)));
+        const float tileY = static_cast<float>((hash >> 8) % static_cast<Uint32>(std::max(1, sizeY)));
+        spotX = x + (tileX + 0.3f + 0.4f * ((hash >> 16) & 0xFF) / 255.0f) * TILESIZE;
+        spotY = y + (tileY + 0.3f + 0.4f * ((hash >> 24) & 0xFF) / 255.0f) * TILESIZE;
+    };
+    const bool big = sizeX * sizeY >= 6;
+    const bool burning = (health < 0.25f);
+    // more damage, more and darker smoke
+    const int columns = burning ? (big ? 3 : 2) : 1;
+    for(int i = 0; i < columns; i++) {
+        float spotX = 0.0f, spotY = 0.0f;
+        spot(static_cast<Uint32>(i), spotX, spotY);
+        showSmoke(seed * 7 + i, spotX, spotY, burning ? 1.25f : 0.9f, 0, cycle + 1, cycle, burning ? 22.0f : 70.0f, (burning ? 0.8f : 0.5f) * strength);
+    }
+    if(burning) {
+        const int fires = big ? 2 : 1;
+        for(int i = 0; i < fires; i++) {
+            float spotX = 0.0f, spotY = 0.0f;
+            spot(static_cast<Uint32>(i), spotX, spotY);
+            shownFlames.push_back({ Coord(static_cast<int>(spotX), static_cast<int>(spotY) + 4), 0.55f + 0.15f * strength, seed * 7 + i });
+            // the fire lights its surroundings and flickers
+            const float flicker = 0.8f + 0.2f * std::sin(0.9f * cycle + 1.7f * i + seed) * std::sin(0.37f * cycle + i);
+            Particle light;
+            light.kind = Kind::Light;
+            light.r = 255;
+            light.g = 150;
+            light.b = 70;
+            light.alpha = 0.35f * flicker * strength;
+            light.x = spotX;
+            light.y = spotY;
+            light.size0 = light.size1 = 150.0f;
+            light.birth = cycle;
+            light.life = 1000;      // only this frame: it does not fade
+            flashes.push_back(light);
+        }
     }
 }
 
@@ -1218,6 +1315,7 @@ static double milliseconds(Uint64 from, Uint64 to) {
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
         heatSpots.clear();
+        shownFlames.clear();
         HDSprite::recordSurfaces(nullptr);
         flashes.clear();
         return;
