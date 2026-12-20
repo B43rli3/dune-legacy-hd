@@ -314,6 +314,7 @@ target_sources(dunelegacy
         misc/format.cpp
         misc/IFileStream.cpp
         misc/md5.cpp
+        misc/MemoryLog.cpp
         misc/MixCompat.cpp
         misc/OFileStream.cpp
         misc/Random.cpp
@@ -396,6 +397,7 @@ if(WIN32)
             imm32
             version
             dbghelp     # CrashHandler.cpp
+            dxgi        # misc/MemoryLog.cpp
     )
 endif()
 
@@ -404,6 +406,7 @@ if(APPLE)
     target_link_libraries(dunelegacy
         PRIVATE
             "-framework Cocoa"
+            "-framework Metal"
             "-framework Foundation"
             "-framework CoreFoundation"
     )

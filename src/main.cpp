@@ -47,6 +47,7 @@
 #include <misc/Scaler.h>
 #include <misc/string_util.h>
 #include <misc/exceptions.h>
+#include <misc/MemoryLog.h>
 #include <misc/format.h>
 #include <misc/SDL2pp.h>
 
@@ -1179,6 +1180,7 @@ int main(int argc, char *argv[]) {
                     THROW(std::runtime_error, "Failed to create renderer during video mode initialization");
                 }
 
+                MemoryLog::write("window and renderer");
                 SDL_Log("Loading fonts...");
                 pFontManager = std::make_unique<FontManager>();
 
@@ -1196,6 +1198,7 @@ int main(int argc, char *argv[]) {
                 pSFXManager = std::make_unique<SFXManager>();
 #endif
 
+                MemoryLog::write("pictures and sounds of Dune II");
                 GUIStyle::setGUIStyle(std::make_unique<DuneStyle>());
                 CursorManager::showNormalCursor();
 

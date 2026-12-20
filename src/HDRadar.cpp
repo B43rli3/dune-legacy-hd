@@ -18,6 +18,7 @@
 #include <HDRadar.h>
 
 #include <globals.h>
+#include <misc/MemoryLog.h>
 #include <Colors.h>
 
 #include <algorithm>
@@ -49,7 +50,7 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     const int texW = std::min(mapSizeX, MAX_TEXTURE_SIZE);
     const int texH = std::min(mapSizeY, MAX_TEXTURE_SIZE);
     if(!terrainTexture || texW != textureWidth || texH != textureHeight) {
-        terrainTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, texW, texH) };
+        terrainTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, texW, texH)) };
         if(!terrainTexture) {
             return;
         }

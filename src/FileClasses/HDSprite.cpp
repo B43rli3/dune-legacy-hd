@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <FileClasses/HDSprite.h>
+#include <misc/MemoryLog.h>
 
 #include <structures/Wall.h>
 
@@ -411,8 +412,8 @@ void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize, 
     }
 }
 
-static sdl2::texture_ptr createTextureFromImage(SDL_Renderer* renderer, const HDImage& img) {
-    sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height) };
+static sdl2::texture_ptr createTextureFromImage(SDL_Renderer* renderer, const HDImage& img, MemoryLog::Category category) {
+    sdl2::texture_ptr tex{ MemoryLog::track(category, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height)) };
     if(tex == nullptr) {
         throw std::runtime_error(std::string("HDSprite: SDL_CreateTexture failed: ") + SDL_GetError());
     }
@@ -428,9 +429,12 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     if(texturesCreated) {
         return;
     }
-    for(const Layer* pLayer : { &color, &paint, &accent, &emissive, &normal }) {
+    using MemoryLog::Category;
+    const std::pair<const Layer*, Category> layers[] = { { &color, Category::SpriteColor }, { &paint, Category::SpritePaint }, { &accent, Category::SpriteAccent },
+                                                         { &emissive, Category::SpriteEmissive }, { &normal, Category::SpriteNormal } };
+    for(const auto& [pLayer, category] : layers) {
         if(pLayer->used) {
-            pLayer->texture = createTextureFromImage(renderer, pLayer->image);
+            pLayer->texture = createTextureFromImage(renderer, pLayer->image, category);
             pLayer->image = HDImage{};          // the pixels live on the GPU now
             if(pLayer == &emissive) {
                 SDL_SetTextureBlendMode(pLayer->texture.get(), SDL_BLENDMODE_ADD);

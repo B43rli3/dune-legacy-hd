@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <misc/draw_util.h>
+#include <misc/MemoryLog.h>
 #include <misc/exceptions.h>
 
 #include <globals.h>
@@ -227,11 +228,11 @@ void updateScreenTexture() {
         screenTexture = nullptr;
     }
 
-    screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, texW, texH);
+    screenTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, texW, texH));
     if(screenTexture == nullptr && (texW != logicalW || texH != logicalH)) {
         SDL_Log("Warning: Cannot create a %dx%d screen texture (%s), falling back to %dx%d", texW, texH, SDL_GetError(), logicalW, logicalH);
         scale = 1.0f;
-        screenTexture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, logicalW, logicalH);
+        screenTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, logicalW, logicalH));
     }
     if(screenTexture == nullptr) {
         fprintf(stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError());
@@ -444,7 +445,7 @@ sdl2::texture_ptr convertSurfaceToTexture(SDL_Surface* inSurface) {
         SDL_Log("Warning: Size of texture created in convertSurfaceToTexture is %dx%d; may exceed hardware limits on older GPUs!", inSurface->w, inSurface->h);
     }
 
-    sdl2::texture_ptr pTexture{ SDL_CreateTextureFromSurface(renderer, inSurface) };
+    sdl2::texture_ptr pTexture{ MemoryLog::track(MemoryLog::Category::ClassicPictures, SDL_CreateTextureFromSurface(renderer, inSurface)) };
 
     if( pTexture == nullptr) {
         SDL_Log("Error: SDL_CreateTextureFromSurface() failed: %s", SDL_GetError());

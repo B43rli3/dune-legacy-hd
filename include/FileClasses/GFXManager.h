@@ -535,6 +535,9 @@ public:
     const HDSprite*  getHDSprite(unsigned int id) { return hdSpriteManager.getSprite(id); }
     const HDSprite*  getHDSprite(const std::string& name) { return hdSpriteManager.getSprite(name); }
     void preloadHDEffects(const std::vector<unsigned int>& ids) { hdSpriteManager.preloadEffects(ids); }
+    /// writes the memory of the classic pictures that are kept as surfaces to the log
+    void logSurfaceMemory() const;
+
     void preloadHDUnits() { hdSpriteManager.preloadUnits(); }
     const HDSprite*  getHDEffect(unsigned int id) { return hdSpriteManager.getEffect(id); }
 

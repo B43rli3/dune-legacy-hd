@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <FileClasses/GFXManager.h>
+#include <misc/MemoryLog.h>
 
 #include <globals.h>
 
@@ -847,9 +848,9 @@ SDL_Texture* GFXManager::getZoomedObjPic(unsigned int id, int house, unsigned in
             // Windtrap uses palette animation on PALCOLOR_WINDTRAP_COLORCYCLE; fake this
             objPicTex[id][house][z] = convertSurfaceToTexture(generateWindtrapAnimationFrames(objPic[id][house][z].get()));
         } else if(id == ObjPic_Bullet_SonicTemp) {
-            objPicTex[id][house][z] = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, objPic[id][house][z]->w, objPic[id][house][z]->h) };
+            objPicTex[id][house][z] = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::ClassicPictures, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, objPic[id][house][z]->w, objPic[id][house][z]->h)) };
         } else if(id == ObjPic_SandwormShimmerTemp) {
-            objPicTex[id][house][z] = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, objPic[id][house][z]->w, objPic[id][house][z]->h) };
+            objPicTex[id][house][z] = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::ClassicPictures, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, objPic[id][house][z]->w, objPic[id][house][z]->h)) };
         } else {
             objPicTex[id][house][z] = convertSurfaceToTexture(objPic[id][house][z].get());
         }
@@ -1256,4 +1257,28 @@ sdl2::surface_ptr GFXManager::generateTripledObjPic(unsigned int id, int h) cons
     }
 
     return pSurface;
+}
+
+void GFXManager::logSurfaceMemory() const {
+    const auto size = [](const sdl2::surface_ptr& pSurface) { return pSurface ? static_cast<double>(pSurface->pitch) * pSurface->h / 1e6 : 0.0; };
+    double pictures = 0.0;
+    double userInterface = 0.0;
+    for(const auto& houses : objPic) {
+        for(const auto& zooms : houses) {
+            for(const auto& pSurface : zooms) {
+                pictures += size(pSurface);
+            }
+        }
+    }
+    for(const auto& houses : uiGraphic) {
+        for(const auto& pSurface : houses) {
+            userInterface += size(pSurface);
+        }
+    }
+    for(const auto& houses : mapChoicePieces) {
+        for(const auto& pSurface : houses) {
+            userInterface += size(pSurface);
+        }
+    }
+    SDL_Log("Memory:   %7.1f MB in surfaces of classic pictures, %.1f MB in surfaces of the user interface", pictures, userInterface);
 }

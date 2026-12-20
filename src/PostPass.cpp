@@ -18,6 +18,7 @@
 #include <PostPass.h>
 
 #include <shaders/post_blur.frag.h>
+#include <misc/MemoryLog.h>
 #include <shaders/post_bright.frag.h>
 #include <shaders/post_grade.frag.h>
 
@@ -90,7 +91,7 @@ namespace {
     }
 
     SDL_Texture* createTarget(SDL_Renderer* renderer, SDL_PixelFormat format, int w, int h) {
-        SDL_Texture* texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_TARGET, w, h);
+        SDL_Texture* texture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_TARGET, w, h));
         if(texture != nullptr) {
             SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
             SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
@@ -151,8 +152,8 @@ bool PostPass::createPatterns() {
             pixels.push_back({ toByte(fractalNoise(u, v, 4, 4, 11)), toByte(fractalNoise(u, v, 4, 4, 47)), toByte(fractalNoise(u, v, 32, 2, 83)), 255 });
         }
     }
-    noise = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, NOISE_SIZE, NOISE_SIZE);
-    groundTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, groundWidth, groundHeight);
+    noise = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, NOISE_SIZE, NOISE_SIZE));
+    groundTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, groundWidth, groundHeight));
     groundChanged = true;
     return (noise != nullptr) && (groundTexture != nullptr) && SDL_UpdateTexture(noise, nullptr, pixels.data(), NOISE_SIZE * 4);
 }
