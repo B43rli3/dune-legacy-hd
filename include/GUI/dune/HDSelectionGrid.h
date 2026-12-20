@@ -56,6 +56,7 @@ public:
     }
 
     void draw(Point position) override {
+        lastDrawPosition = position;
         HDUI* pUI = HDUI::get();
         if(pUI == nullptr || !isVisible()) {
             return;
@@ -64,7 +65,8 @@ public:
         const int capacity = COLUMNS * ROWS;
         const bool bOverflow = static_cast<int>(units.size()) > capacity;
         const int shown = bOverflow ? capacity - 1 : static_cast<int>(units.size());
-        const int hovered = getCellAt(lastMouse.x, lastMouse.y);
+        const Point mouse = toLocal();
+        const int hovered = getCellAt(mouse.x, mouse.y);
 
         // HUD variant A: the cards lie on a leather card in a brass frame (Grafik)
         pUI->drawHud("card_frame", SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
@@ -106,7 +108,8 @@ public:
         if(pUI == nullptr || !isVisible()) {
             return;
         }
-        const int cellIndex = getCellAt(lastMouse.x, lastMouse.y);
+        const Point mouse = toLocal();
+        const int cellIndex = getCellAt(mouse.x, mouse.y);
         const std::vector<ObjectBase*> units = getSortedSelection();
         const int capacity = COLUMNS * ROWS;
         const int shown = (static_cast<int>(units.size()) > capacity) ? capacity - 1 : static_cast<int>(units.size());
@@ -122,15 +125,12 @@ public:
         pUI->drawTooltip(text, static_cast<float>(position.x) - 6.0f, cell.y + cell.h / 2.0f, 1.0f, 0.5f, screen.x, screen.y);
     }
 
-    void handleMouseMovement(Sint32 x, Sint32 y, bool insideOverlay) override {
-        lastMouse = Point(x, y);
-    }
-
     bool handleMouseLeft(Sint32 x, Sint32 y, bool pressed) override {
-        if(!pressed) {
+        if(!pressed || !isVisible() || HDUI::get() == nullptr) {
             return false;
         }
-        const int cellIndex = getCellAt(x, y);
+        const Point local = toLocal();
+        const int cellIndex = getCellAt(local.x, local.y);
         const std::vector<ObjectBase*> units = getSortedSelection();
         const int capacity = COLUMNS * ROWS;
         const int shown = (static_cast<int>(units.size()) > capacity) ? capacity - 1 : static_cast<int>(units.size());
@@ -158,6 +158,18 @@ public:
     }
 
 private:
+    /**
+        The mouse relative to where the grid was drawn last. The grid sits in a container that is moved around
+        for the HD layout; the coordinates handed down by the containers did not always match the drawn place
+        (QS on the Mac), so hover and clicks go by the drawn place, like the drawing does.
+    */
+    Point toLocal() const {
+        if(lastDrawPosition.x < 0) {
+            return Point(-1, -1);
+        }
+        return Point(drawnMouseX - lastDrawPosition.x, drawnMouseY - lastDrawPosition.y);
+    }
+
     /// the selected objects that still exist, grouped by type (same order as the build lists), then by id
     std::vector<ObjectBase*> getSortedSelection() const {
         std::vector<ObjectBase*> units;
@@ -193,7 +205,7 @@ private:
     }
 
     int width;
-    Point lastMouse = Point(-1, -1);
+    Point lastDrawPosition = Point(-1, -1);
 };
 
 #endif // HDSELECTIONGRID_H
