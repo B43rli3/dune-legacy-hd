@@ -51,6 +51,15 @@ public:
     /// the only place that decides whether HD effects are shown
     static bool isEnabled();
 
+    /**
+        Lets a round area of the world that is already drawn shimmer like hot air (sandworm, sonic bullet).
+        \param screenX, screenY  center (screen coordinates)
+        \param radius            the effect fades out towards it (screen pixels)
+        \param seed              different for each shimmering object
+        \return false if it is not possible, then the classic shimmer has to be drawn
+    */
+    bool drawShimmer(float screenX, float screenY, float radius, Uint32 seed, Uint32 cycle);
+
     /// loads the explosion pictures once; otherwise it happens at the first explosion
     void loadAnimations();
 
@@ -180,6 +189,7 @@ private:
     Uint32                  randomState = 0x9E3779B9u;
 
     sdl2::texture_ptr       texture;
+    sdl2::texture_ptr       shimmerTexture;     ///< copy of the part of the screen that shimmers
     bool                    textureFailed = false;
     LightPass               lightPass;      ///< lights the world; without it lights are drawn as glowing dots
     std::vector<SDL_Vertex> smokeQuads;

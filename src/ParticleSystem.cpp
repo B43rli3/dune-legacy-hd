@@ -571,6 +571,69 @@ void ParticleSystem::showMuzzleFlash(int bulletID, float x, float y, float direc
     addPart(6.0f, 75.0f, 170, 85, 0.4f);        // light on the surroundings
 }
 
+bool ParticleSystem::drawShimmer(float screenX, float screenY, float radius, Uint32 seed, Uint32 cycle) {
+    if(!isEnabled() || (screenTexture == nullptr) || (SDL_GetRenderTarget(renderer) != screenTexture) || (radius < 1.0f)) {
+        return false;
+    }
+
+    // the screen cannot be read while drawing to it: copy the area first, with a border for the moved pixels
+    const float amplitude = 0.055f * radius;
+    const int halfSize = static_cast<int>(std::ceil(radius + 2.0f * amplitude)) + 1;
+    const SDL_Rect area = { static_cast<int>(std::floor(screenX)) - halfSize, static_cast<int>(std::floor(screenY)) - halfSize, 2 * halfSize, 2 * halfSize };
+    const SDL_Rect pixels = scaleToScreenTexture(area);
+    if((shimmerTexture == nullptr) || (shimmerTexture->w < pixels.w) || (shimmerTexture->h < pixels.h)) {
+        shimmerTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, pixels.w, pixels.h) };
+        if(shimmerTexture == nullptr) {
+            return false;
+        }
+        SDL_SetTextureScaleMode(shimmerTexture.get(), SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(shimmerTexture.get(), SDL_BLENDMODE_BLEND);
+    }
+    SDL_SetRenderTarget(renderer, shimmerTexture.get());
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+    SDL_RenderClear(renderer);
+    SDL_SetTextureBlendMode(screenTexture, SDL_BLENDMODE_NONE);
+    const SDL_Rect copy = { 0, 0, pixels.w, pixels.h };
+    sdl3::renderTexture(renderer, screenTexture, &pixels, &copy);
+    setRenderTarget(screenTexture);
+
+    constexpr int Rings = 8;
+    constexpr int Segments = 32;
+    const float time = (cycle + seed * 37u) * 0.11f;
+    const float wave = 7.0f / radius;
+    std::vector<SDL_Vertex> vertices;
+    std::vector<int> mesh;
+    vertices.reserve((Rings + 1) * Segments);
+    mesh.reserve(Rings * Segments * 6);
+    for(int ring = 0; ring <= Rings; ring++) {
+        const float r = static_cast<float>(ring) / Rings;
+        const float fade = std::min(1.0f, (1.0f - r) * 2.5f);
+        const float alpha = fade * fade * (3.0f - 2.0f * fade);
+        for(int segment = 0; segment < Segments; segment++) {
+            const float angle = 6.2831853f * segment / Segments;
+            const float dx = std::cos(angle) * r * radius;
+            const float dy = std::sin(angle) * r * radius;
+            const float x = screenX + dx + amplitude * (std::sin(dy * wave + time) + 0.5f * std::sin(dx * wave * 1.7f - time * 1.3f));
+            const float y = screenY + dy + amplitude * 0.6f * std::sin(dx * wave * 1.3f + time * 0.8f);
+            SDL_Vertex vertex;
+            vertex.position = { screenX + dx, screenY + dy };
+            vertex.color = { 1.0f, 1.0f, 1.0f, alpha };
+            vertex.tex_coord = { (x - area.x) / area.w * pixels.w / shimmerTexture->w, (y - area.y) / area.h * pixels.h / shimmerTexture->h };
+            vertices.push_back(vertex);
+            if(ring < Rings) {
+                const int next = (segment + 1) % Segments;
+                const int a = ring * Segments + segment;
+                const int b = ring * Segments + next;
+                for(const int index : { a, b, b + Segments, a, b + Segments, a + Segments }) {
+                    mesh.push_back(index);
+                }
+            }
+        }
+    }
+    SDL_RenderGeometry(renderer, shimmerTexture.get(), vertices.data(), static_cast<int>(vertices.size()), mesh.data(), static_cast<int>(mesh.size()));
+    return true;
+}
+
 bool ParticleSystem::createTexture() {
     const int width = CELL_SIZE * NUM_CELLS;
     std::vector<Uint8> pixels(static_cast<size_t>(width) * CELL_SIZE * 4, 255);
