@@ -117,6 +117,10 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
 
     // add chat manager
     windowWidget.addWidget(&chatManager, Point(20, 60), Point(getRendererWidth() - sideBar.getSize().x, 360));
+
+    // HD look: control group bar at the bottom left of the map
+    controlGroupBarPosition = Point(12, getRendererHeight() - ControlGroupBar::SLOT_HEIGHT - 12);
+    windowWidget.addWidget(&controlGroupBar, controlGroupBarPosition, controlGroupBar.getMinimumSize());
 }
 
 GameInterface::~GameInterface() {
