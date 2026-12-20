@@ -24,8 +24,7 @@
 #include <array>
 #include <functional>
 #include <string>
-
-class Tile;
+#include <vector>
 
 /**
     HD terrain from data/hd/terrain (see docs/HD_SPRITES.md):
@@ -67,13 +66,22 @@ public:
     }
 
     /**
-        Draws the HD ground of one tile.
-        \return false if HD terrain cannot be used (caller draws the classic tile)
+        Draws the HD ground of a part of any map. All tiles are drawn together, texture by texture: that takes far fewer
+        draw calls than tile by tile, and the picture is the same because the tiles do not overlap.
+        \param area         the tiles
+        \param typeAt       gives the terrain type of a tile, -1 outside the map; also asked for the tiles around the area
+        \param isWanted     tiles for which it returns false are left out
+        \param xPos         where the upper left tile of the area is drawn
+        \param yPos         where the upper left tile of the area is drawn
+        \param tilePixels   size of a tile
+        \return false if HD terrain cannot be used; tiles whose type is not covered (see coversTerrain()) are left out
     */
-    bool draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const;
+    bool drawArea(SDL_Renderer* renderer, const SDL_Rect& area, const std::function<int (int, int)>& typeAt,
+                  const std::function<bool (int, int)>& isWanted, int xPos, int yPos, int tilePixels) const;
 
     /**
-        The same for any map (e.g. the map editor): typeAt(x, y) gives the terrain type of a tile, -1 outside the map.
+        Draws the HD ground of one tile.
+        \return false if HD terrain cannot be used for this tile (caller draws the classic tile)
     */
     bool draw(SDL_Renderer* renderer, int tileX, int tileY, const std::function<int (int, int)>& typeAt,
               int xPos, int yPos, int tilePixels) const;
@@ -103,7 +111,22 @@ private:
         int numLods = 0;
     };
 
+    /// the steps in which a layer is laid over the ones below
+    enum Step {
+        Step_Shade,                                         ///< drop shadow, one per variant
+        Step_ShadeCorners = Step_Shade + MAX_VARIANTS,
+        Step_CornerShade,
+        Step_Darken,
+        Step_Mask,                                          ///< one per variant
+        Step_MaskCorners = Step_Mask + MAX_VARIANTS,
+        Step_Color,
+        NUM_STEPS
+    };
+
     bool createTextures(SDL_Renderer* renderer) const;
+
+    /// draws the collected tiles of one step with one draw call
+    void drawStep(SDL_Renderer* renderer, SDL_Texture* texture, std::vector<SDL_Vertex>& vertices) const;
 
     /// Draws the mound of a spice bloom or a special bloom, which swells a little and sinks again
     void drawBloom(SDL_Renderer* renderer, int tileType, const Coord& loc, const SDL_Rect& dest) const;
@@ -119,6 +142,10 @@ private:
     mutable SDL_BlendMode maxAlphaMode = SDL_BLENDMODE_INVALID;
     mutable SDL_BlendMode dstAlphaBlendMode = SDL_BLENDMODE_INVALID;
     mutable std::array<LayerData, NUM_LAYERS> layers;
+    mutable std::array<std::array<std::vector<SDL_Vertex>, NUM_STEPS>, NUM_LAYERS> steps;       ///< four corners per tile
+    mutable std::array<std::vector<SDL_Vertex>, NUM_LAYERS> opaqueAgain;
+    mutable std::vector<int> indices;
+    mutable std::vector<int> types;                         ///< terrain types of the area and the tiles around it
     mutable std::array<sdl2::texture_ptr, 2> bloomTex;      ///< computed mounds: spice bloom, special bloom
 };
 

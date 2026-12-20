@@ -1707,10 +1707,16 @@ void Game::drawWorld()
     const auto y2 = BottomRightTile.y + 1;
 
     /* draw ground */
+    const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+    const bool bHDTerrainDrawn = (pHDTerrain != nullptr) && pHDTerrain->drawArea(renderer, SDL_Rect{ x1, y1, x2 - x1, y2 - y1 },
+        // fogged tiles: as the player saw them last
+        [](int x, int y) { return currentGameMap->tileExists(x, y) ? currentGameMap->getTile(x, y)->getDrawnType() : -1; },
+        [](int x, int y) { return currentGameMap->getTile(x, y)->isTerrainVisible(); },
+        screenborder->world2screenX(x1*TILESIZE), screenborder->world2screenY(y1*TILESIZE), world2zoomedWorld(TILESIZE));
     currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
+        [bHDTerrainDrawn](Tile& t) {
             t.blitGround(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
+                screenborder->world2screenY(t.getLocation().y*TILESIZE), bHDTerrainDrawn);
         });
 
     /* draw tracks and craters */
