@@ -29,8 +29,6 @@ HoldPictureVideoEvent::HoldPictureVideoEvent(SDL_Surface* pSurface, int numFrame
     } else {
         sdl2::surface_ptr pTmp = convertSurfaceToDisplayFormat(Scaler::defaultDoubleSurface(pSurface).get());
         pTexture = sdl2::texture_ptr{ SDL_CreateTextureFromSurface(renderer, pTmp.get()) };
-        classicW = pTmp->w;
-        classicH = pTmp->h;
     }
     this->numFrames2Hold = numFrames2Hold;
     this->bCenterVertical = bCenterVertical;
@@ -47,9 +45,7 @@ HoldPictureVideoEvent::~HoldPictureVideoEvent() = default;
 
 int HoldPictureVideoEvent::draw()
 {
-    const SDL_Rect screen = getRendererSize();
-    const SDL_Rect hdDest = { screen.w/2 - classicW/2, bCenterVertical ? (screen.h/2 - classicH/2) : 0, classicW, classicH };
-    if(HDCutscene::draw(hdPicture, hdDest)) {
+    if(HDCutscene::draw(hdPicture)) {
         // HD picture drawn
     } else if(pTexture != nullptr) {
         SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);

@@ -60,8 +60,6 @@ private:
     int numFrames2Hold;     ///< the number of frames the picture should be shown
     sdl2::texture_ptr pTexture;  ///< the picture to show
     bool bCenterVertical;   ///< true = center the surface vertically on the screen, false = blit the surface at the top of the screen
-    int classicW = 640;     ///< size of the classic picture (for the black screen, too)
-    int classicH = 400;
 };
 
 #endif // HOLDPICTUREVIDEOEVENT_H

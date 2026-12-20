@@ -34,8 +34,7 @@ WSAVideoEvent::~WSAVideoEvent() = default;
 
 int WSAVideoEvent::draw()
 {
-    const SDL_Rect hdDest = calcAlignedDrawingRect(pStreamingTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
-    if(HDCutscene::draw(HDCutscene::ref(pWsafile, currentFrame), hdDest)) {
+    if(HDCutscene::draw(HDCutscene::ref(pWsafile, currentFrame))) {
         currentFrame++;
         return 170;
     }

@@ -22,6 +22,7 @@
 #include <FileClasses/Wsafile.h>
 #include <HDUI.h>
 #include <misc/string_util.h>
+#include <misc/DrawingRectHelper.h>
 
 #include <globals.h>
 
@@ -37,6 +38,7 @@ namespace {
     constexpr size_t MAX_LOADED_CLIPS = 3;      ///< clips whose textures stay loaded at once
     constexpr int MAX_FRAMES = 1000;
     constexpr int MAX_LOOPS = 8;
+    constexpr int SCREEN_AREA_H = 400;          ///< height of the classic cut scene screen (320x200 doubled)
 
     /// a texture that is loaded on first use
     struct LazyTexture {
@@ -311,7 +313,7 @@ bool has(const HDCutsceneRef& ref) {
     return getClip(ref.clip).bExists;
 }
 
-bool draw(const HDCutsceneRef& ref, const SDL_Rect& classicDest, Uint8 alpha, bool bWhiteBehind) {
+bool draw(const HDCutsceneRef& ref, Uint8 alpha, bool bWhiteBehind) {
     if(!has(ref)) {
         return false;
     }
@@ -323,10 +325,11 @@ bool draw(const HDCutsceneRef& ref, const SDL_Rect& classicDest, Uint8 alpha, bo
         return false;
     }
 
-    // the picture keeps the height of the classic picture, its width follows its aspect ratio
-    const float h = static_cast<float>(classicDest.h);
+    // the picture fills the classic 640x400 screen area in the middle of the screen, its width follows its aspect ratio
+    const SDL_Rect screen = getRendererSize();
+    const float h = static_cast<float>(SCREEN_AREA_H);
     const float w = h * clip.width / clip.height;
-    const SDL_FRect dest = { classicDest.x + 0.5f * (classicDest.w - w), static_cast<float>(classicDest.y), w, h };
+    const SDL_FRect dest = { 0.5f * (screen.w - w), 0.5f * (screen.h - h), w, h };
 
     // visible part of the picture (camera)
     SDL_FRect view = { 0.0f, 0.0f, clip.width, clip.height };
@@ -391,6 +394,19 @@ bool draw(const HDCutsceneRef& ref, const SDL_Rect& classicDest, Uint8 alpha, bo
     for(Loop& loop : clip.loops) {
         const size_t i = static_cast<size_t>(static_cast<float>(now - clip.firstShown) * loop.fps / 1000.0f) % loop.frames.size();
         drawTex(loop.frames[i].get(), loop.rect, alpha, loop.bAdditive ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
+    }
+
+    // soft dark shade under the subtitles (bottom fifth)
+    if(alpha > 0) {
+        const float top = dest.y + dest.h * 0.72f;
+        const float bottom = dest.y + dest.h;
+        const SDL_FColor clear = { 0.0f, 0.0f, 0.0f, 0.0f };
+        const SDL_FColor dark = { 0.0f, 0.0f, 0.0f, 0.55f * alpha / 255.0f };
+        const SDL_Vertex v[4] = { { { dest.x, top }, clear, { 0.0f, 0.0f } }, { { dest.x + dest.w, top }, clear, { 0.0f, 0.0f } },
+                                  { { dest.x + dest.w, bottom }, dark, { 0.0f, 0.0f } }, { { dest.x, bottom }, dark, { 0.0f, 0.0f } } };
+        const int indices[6] = { 0, 1, 2, 0, 2, 3 };
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_RenderGeometry(renderer, nullptr, v, 4, indices, 6);
     }
 
     SDL_SetRenderClipRect(renderer, bHadClip ? &oldClip : nullptr);
