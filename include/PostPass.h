@@ -45,6 +45,7 @@ public:
         float heat = 0.07f;
         float glitter = 0.9f;               ///< sparks on spice
         float storm = 1.0f;                 ///< how strong the strongest sand storm is
+        float fireHeat = 0.05f;             ///< way of the trembling pixels above fire, in tiles
     };
 
     /// a ring that runs away from a big explosion and bends the picture
@@ -54,6 +55,8 @@ public:
         float strength = 0.0f;              ///< how far the pixels move, in tiles
     };
     static constexpr int MAX_WAVES = 8;     ///< same as in the shader
+    static constexpr int MAX_HEAT = 8;      ///< same as in the shader
+    static constexpr int MAX_DEVILS = 4;    ///< same as in the shader
 
     /// where the picture lies on the map
     struct MapView {
@@ -89,6 +92,12 @@ public:
     /// shock waves for the next frames, the first MAX_WAVES count
     void setWaves(const std::vector<Wave>& newWaves);
 
+    /// air that trembles above fires and explosions (strength 0..1), the first MAX_HEAT count
+    void setHeatSpots(const std::vector<Wave>& spots);
+
+    /// small whirls of sand that wander over the desert (strength 0..1), the first MAX_DEVILS count
+    void setDustDevils(const std::vector<Wave>& newDevils);
+
     /// sand storm for the next frames: 0 = none, 1 = strongest; thick dust over the whole map, the sand flies faster
     void setStorm(float newStorm) { storm = newStorm; }
 
@@ -113,6 +122,8 @@ private:
     int             groundHeight = 1;
     std::vector<SDL_Color> ground = { SDL_Color{ 0, 0, 0, 255 } };
     std::vector<Wave> waves;
+    std::vector<Wave> heatSpots;
+    std::vector<Wave> devils;
     float           storm = 0.0f;
     double          lastSeconds = 0.0;
     std::array<double, 4> drift = {};       ///< how far the patterns have moved, see shaders/post_grade.frag.hlsl
