@@ -272,6 +272,21 @@ ObjectInterface* StructureBase::getInterfaceContainer() {
     }
 }
 
+void StructureBase::drawHDHover() {
+    HDUI* pUI = HDUI::get();
+    if(pUI == nullptr) {
+        return;
+    }
+    // HD look: faint brackets and the health bar of the structure under the mouse
+    const SDL_FRect rect = { static_cast<float>(screenborder->world2screenX(realX)), static_cast<float>(screenborder->world2screenY(realY)),
+                             static_cast<float>(getWidth(graphic[currentZoomlevel]) / numImagesX), static_cast<float>(getHeight(graphic[currentZoomlevel]) / numImagesY) };
+    SDL_Color c = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+    c.a = 110;
+    HDUI::drawSelectionBrackets(rect, c);
+    const float health = (getHealth() / getMaxHealth()).toFloat();
+    pUI->drawStatusBar(SDL_FRect{ rect.x + rect.w * 0.1f, rect.y - 5.0f, rect.w * 0.8f, 3.0f }, health, pUI->getHealthColor(health), pUI->getHealthTrail(getObjectID(), health));
+}
+
 void StructureBase::drawSelectionBox() {
     SDL_Rect dest;
     dest.x = screenborder->world2screenX(realX);
@@ -286,7 +301,7 @@ void StructureBase::drawSelectionBox() {
         c.a = 230;
         HDUI::drawSelectionBrackets(rect, c);
         const float health = (getHealth() / getMaxHealth()).toFloat();
-        pUI->drawStatusBar(SDL_FRect{ rect.x + rect.w * 0.1f, rect.y - 5.0f, rect.w * 0.8f, 3.0f }, health, pUI->getHealthColor(health));
+        pUI->drawStatusBar(SDL_FRect{ rect.x + rect.w * 0.1f, rect.y - 5.0f, rect.w * 0.8f, 3.0f }, health, pUI->getHealthColor(health), pUI->getHealthTrail(getObjectID(), health));
         return;
     }
 

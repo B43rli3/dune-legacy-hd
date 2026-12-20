@@ -568,7 +568,8 @@ SDL_Rect UnitBase::getSelectionRect(SDL_Texture* selectionBox) const {
 }
 
 void UnitBase::drawHDSelectionRing() const {
-    if(!isSelected() && !isSelectedByOtherPlayer()) {
+    const bool bHovered = (HDUI::hoveredObjectID == getObjectID());
+    if(!isSelected() && !isSelectedByOtherPlayer() && !bHovered) {
         return;
     }
     HDUI* pUI = HDUI::get();
@@ -576,8 +577,18 @@ void UnitBase::drawHDSelectionRing() const {
         return;
     }
     const SDL_Rect box = getSelectionRect(pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel0 + std::min(currentZoomlevel, 2)));
-    // ring on the ground: wider than the hull all around, flattened like the 62 degree camera
-    const float rx = box.w * 0.62f;
+    if(!isSelected() && !isSelectedByOtherPlayer()) {
+        // under the mouse: a faint ring in the owner's relation color (own green, others red)
+        SDL_Color hover = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+        hover.a = 110;
+        const float rx = box.w * 0.62f;
+        HDUI::drawSelectionRing(box.x + box.w / 2.0f, box.y + box.h / 2.0f + rx * 0.66f * 0.15f, rx, rx * 0.66f, hover);
+        return;
+    }
+    // ring on the ground: wider than the hull all around, flattened like the 62 degree camera;
+    // when the unit gets selected the ring starts a little larger and settles (StarCraft-like)
+    const float pop = isSelected() ? pUI->getSelectionPop(getObjectID()) : 1.0f;
+    const float rx = box.w * 0.62f * pop;
     const float ry = rx * 0.66f;
     const float cx = box.x + box.w / 2.0f;
     const float cy = box.y + box.h / 2.0f + ry * 0.15f;
@@ -600,7 +611,7 @@ bool UnitBase::drawHDSelection(bool bOwnSelection, float extraBar) const {
         const float health = (getHealth() / getMaxHealth()).toFloat();
         const float barW = std::max(12.0f, box.w * 0.7f);
         const SDL_FRect bar = { cx - barW / 2.0f, static_cast<float>(box.y) - 4.0f, barW, 2.5f };
-        pUI->drawStatusBar(bar, health, pUI->getHealthColor(health));
+        pUI->drawStatusBar(bar, health, pUI->getHealthColor(health), pUI->getHealthTrail(getObjectID(), health));
         if(extraBar >= 0.0f) {
             pUI->drawStatusBar(SDL_FRect{ bar.x, bar.y - 4.5f, bar.w, 2.0f }, extraBar, pUI->getColor("sand_hi"));
         }
@@ -642,6 +653,11 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
         sdl3::renderTexture(renderer, selectionBox, &corner[0], &corner[1]);
     }
     return dest;
+}
+
+void UnitBase::drawHDHover() {
+    // HD look: health bar of the unit under the mouse, like a selected one
+    drawHDSelection(true);
 }
 
 void UnitBase::drawSelectionBox() {

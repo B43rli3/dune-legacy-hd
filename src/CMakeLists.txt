@@ -145,6 +145,7 @@ target_sources(dunelegacy
         FileClasses/INIFile.cpp
         FileClasses/LoadSavePNG.cpp
         FileClasses/lodepng.cpp
+        FileClasses/stb_image_jpeg.cpp
         FileClasses/MentatTextFile.cpp
         FileClasses/Pakfile.cpp
         FileClasses/Palfile.cpp

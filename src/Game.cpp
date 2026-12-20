@@ -16,6 +16,7 @@
  */
 
 #include <Game.h>
+#include <HDUI.h>
 #include <main.h>
 #include <misc/MemoryLog.h>
 #include <cstdarg>
@@ -1879,6 +1880,23 @@ void Game::drawWorld()
 void Game::drawScreen()
 {
     const bool zooming = (zoomStart != 0);
+
+    // HD look: the object under the mouse gets a faint highlight (ring or brackets) and its health bar
+    HDUI::hoveredObjectID = 0;
+    if(!zooming && HDUI::get() != nullptr && currentCursorMode != CursorMode_Placing && screenborder->isScreenCoordInsideMap(drawnMouseX, drawnMouseY)) {
+        const int mapX = screenborder->screen2MapX(drawnMouseX);
+        const int mapY = screenborder->screen2MapY(drawnMouseY);
+        if(currentGameMap->tileExists(mapX, mapY)) {
+            const Tile* pTile = currentGameMap->getTile(mapX, mapY);
+            if(!pTile->isFoggedByTeam(pLocalHouse->getTeamID())) {
+                if(const ObjectBase* pObject = pTile->getObjectAt(screenborder->screen2worldX(drawnMouseX), screenborder->screen2worldY(drawnMouseY))) {
+                    if(pObject->isVisible(pLocalHouse->getTeamID())) {
+                        HDUI::hoveredObjectID = pObject->getObjectID();
+                    }
+                }
+            }
+        }
+    }
     if(zooming) {
         drawWorldZooming();
     } else {
