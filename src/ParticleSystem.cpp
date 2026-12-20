@@ -459,6 +459,9 @@ void ParticleSystem::addSandFountain(float x, float y, Uint32 cycle) {
         return;
     }
     const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength <= 0.0f) {
+        return;
+    }
     // clumps of sand fly up in a steep fountain and fall back; each one pulls a veil of sand behind it
     const int clumps = static_cast<int>(std::lround(16 * strength));
     for(int i = 0; i < clumps; i++) {
@@ -854,6 +857,9 @@ void ParticleSystem::addImpact(float x, float y, float scale, Uint32 cycle) {
         return;
     }
     const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength <= 0.0f) {
+        return;     // nothing at all: no invisible particles, the other effects stay as they were
+    }
     const Tile* pTile = currentGameMap->getTile(tileX, tileY);
     if(pTile->hasAStructure() || pTile->hasANonInfantryGroundObject()) {
         // metal: a short burst of bright sparks
