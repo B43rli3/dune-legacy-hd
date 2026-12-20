@@ -282,8 +282,9 @@ void StructureBase::showHDWork() {
 
     bool working = false;
     const Chimney* chimneys = nullptr;
-    SDL_Color color = { 110, 104, 98, 255 };
-    float alpha = 0.45f;
+    SDL_Color color = { 156, 150, 142, 255 };     // light enough to be seen over rock
+    float alpha = 0.55f;
+    float scale = 0.8f;
     float rise = 1.0f;
     switch(itemID) {
         case Structure_Refinery: {
@@ -292,6 +293,7 @@ void StructureBase::showHDWork() {
             color = { 220, 218, 210, 255 };     // steam, while spice is unloaded
             alpha = 0.32f;
             rise = 0.8f;
+            scale = 0.55f;
         } break;
         case Structure_HeavyFactory:
         case Structure_LightFactory: {
@@ -316,7 +318,7 @@ void StructureBase::showHDWork() {
     for(int i = 0; i < 2; i++) {
         const Uint32 seed = static_cast<Uint32>(location.x) * 7919u + static_cast<Uint32>(location.y) * 104729u + 1u;     // not the object ID: see blitToScreen()
         currentGame->getParticleSystem().showWork(seed * 13 + i, realX.toFloat() + chimneys[i].x * TILESIZE, realY.toFloat() + chimneys[i].y * TILESIZE,
-                                                  0.55f, hdWorkFrom, hdWorkTo, color, alpha, rise, cycle);
+                                                  scale, hdWorkFrom, hdWorkTo, color, alpha, rise, cycle);
     }
 }
 
