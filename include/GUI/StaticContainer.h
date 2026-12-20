@@ -130,6 +130,8 @@ protected:
         return widgetData.position;
     }
 
+public:
+    /// moves and resizes a widget that is already in this container
     void setWidgetGeometry(Widget* pWidget, Point position, Point size) {
         StaticContainer_WidgetData* pWidgetData = getWidgetDataFromWidget(pWidget);
         if(pWidgetData != 0) {

@@ -99,6 +99,13 @@ public:
 private:
     void removeOldContainer();
 
+    /// where the object interface (build list, unit commands) sits: in the HD look it uses the whole side bar width
+    /// below the credits and power rows, in the classic look the original place beside the two indicator bars
+    SDL_Rect getObjectContainerRect() const;
+
+    /// places the widgets that move between the classic and the HD layout; called whenever F8 switched the look
+    void applyLayout();
+
 
     ObjectInterface*    pObjectContainer;       ///< The container holding information about the currently selected unit/structure
     Uint32              objectID;               ///< The id of the currently selected object
@@ -125,5 +132,6 @@ private:
     float               hdShownCredits = -1.0f; ///< HD look: the credits counter rolls toward the real value
     float               hdCreditsFlash = 0.0f;  ///< HD look: > 0 after a gain (green), < 0 after a payment (warn), fades to 0
     Uint64              hdLastDrawTicks = 0;
+    int                 layoutHD = -1;              ///< look the layout was made for: -1 none yet, 0 classic, 1 HD
 };
     #endif // GAMEINTERFACE_H
