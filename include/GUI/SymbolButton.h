@@ -74,9 +74,17 @@ public:
 
         const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
                                  static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
-        SDL_Color glow = pUI->getGlowColor();
-        glow.a = (part == HDUI::ButtonDisabled) ? 0 : (part == HDUI::ButtonNormal) ? 110 : 255;
-        pUI->drawPart(part, rect, glow);
+        // HUD variant A: the command grid (buttons with a hotkey) uses the brass slot frames; the current mode carries the house color
+        std::string frameArt;
+        if(!hdHotkey.empty()) {
+            frameArt = !isEnabled() ? "slot_frame_disabled" : bToggleState ? "slot_frame_active_" + HDUI::getHudHouseName()
+                       : bPressed ? "slot_frame_pressed" : (bHover || isActive()) ? "slot_frame_hover" : "slot_frame_normal";
+        }
+        if(frameArt.empty() || !pUI->drawHud(frameArt, rect, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) {
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = (part == HDUI::ButtonDisabled) ? 0 : (part == HDUI::ButtonNormal) ? 110 : 255;
+            pUI->drawPart(part, rect, glow);
+        }
 
         const float inset = std::max(3.0f, std::min(rect.w, rect.h) * 0.12f);
         SDL_FRect iconRect = { rect.x + inset, rect.y + inset + (bDown ? 1.0f : 0.0f), rect.w - 2 * inset, rect.h - 2 * inset };
@@ -99,7 +107,7 @@ public:
         if(!hdHotkey.empty()) {
             const float textW = pUI->getTextWidth(hdHotkey, HDUI::Title, 7.0f);
             const SDL_FRect plate = { rect.x + rect.w - textW - 6.0f, rect.y + 1.0f, textW + 5.0f, 9.0f };
-            pUI->drawPart(HDUI::PlateSand, plate);
+            if(!pUI->drawHud("hotkey_plate", plate, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) pUI->drawPart(HDUI::PlateSand, plate);
             pUI->drawText(hdHotkey, HDUI::Title, 7.0f, pUI->getColor("text_sand"), plate, HDUI::Align::Center);
         }
     }

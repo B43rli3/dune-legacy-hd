@@ -111,6 +111,9 @@ public:
     /// draw the HD panel this much taller than the widget (the classic top bar has a decorative edge below the widget)
     void setHDExtraHeight(int extra) { extraHeight = extra; }
 
+    /// HUD art (data/hd/ui/hud/<name>.png) drawn instead of the metal panel if it exists; borderScale shrinks its 9-slice border
+    void setHDHudArt(const std::string& name, float borderScale = 1.0f) { hudArt = name; hudBorderScale = borderScale; }
+
     void draw(Point position) override {
         lastPosition = position;
         HDUI* pUI = HDUI::get();
@@ -118,10 +121,14 @@ public:
             PictureLabel::draw(position);
             return;
         }
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y + extraHeight) };
+        if(!hudArt.empty() && pUI->drawHud(hudArt, rect, SDL_Color{ 255, 255, 255, 255 }, hudBorderScale)) {
+            return;
+        }
         SDL_Color glow = pUI->getGlowColor();
         glow.a = glowAlpha;
-        pUI->drawPart(HDUI::Panel, SDL_FRect{ static_cast<float>(position.x), static_cast<float>(position.y),
-                                              static_cast<float>(getSize().x), static_cast<float>(getSize().y + extraHeight) }, glow);
+        pUI->drawPart(HDUI::Panel, rect, glow);
     }
 
     /// where this label was drawn last
@@ -130,6 +137,8 @@ public:
 private:
     Uint8 glowAlpha = 160;
     int extraHeight = 0;
+    std::string hudArt;
+    float hudBorderScale = 1.0f;
     Point lastPosition;
 };
 

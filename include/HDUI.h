@@ -131,6 +131,43 @@ public:
     */
     bool drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs);
 
+    /**
+        HUD art of HUD variant A (Grafik package DuneHD_hud_v1): data/hd/ui/hud/<name>.png, painted at Scale times the
+        logical size, with an optional <name>.ini: [NineSlice] Scale=4, Border=b (logical pixels), Content=c, Tile=0|1
+        (1 = edges and middle are repeated instead of stretched); [Animation] Scale, Frames, Columns, FPS, Loop.
+        Everything is optional: without the file the callers draw their own HD look.
+    */
+    struct HudArt {
+        sdl2::texture_ptr tex;
+        float w = 0, h = 0;             ///< logical size (texture size / scale)
+        float scale = 4.0f;
+        float border = 0.0f;
+        float content = 0.0f;
+        bool tile = false;
+        int frames = 1, columns = 1;
+        float fps = 8.0f;
+        bool loop = true;
+    };
+
+    /// the HUD art with this name (e.g. "slot_frame_normal", "icons/move"), loaded on first use; nullptr if missing
+    const HudArt* getHudArt(const std::string& name);
+
+    /**
+        Draws HUD art into rect: as 9-slice if its ini gives a border (borderScale shrinks the border, 1 = as painted),
+        otherwise stretched. color tints it (color and alpha modulation).
+        \return false if the art is missing (draw the own HD look then)
+    */
+    bool drawHud(const std::string& name, const SDL_FRect& rect, SDL_Color color = SDL_Color{ 255, 255, 255, 255 }, float borderScale = 1.0f);
+
+    /// draws the current frame of an animated HUD art (radar noise) into rect; false if missing
+    bool drawHudAnimation(const std::string& name, const SDL_FRect& rect, SDL_Color color = SDL_Color{ 255, 255, 255, 255 });
+
+    /// HUD art name of a command icon ("icons/move", ...), nullptr if the icon has none
+    static const char* getHudIconName(HDIcon icon);
+
+    /// file name part of a house for HUD art (crest_<house>, slot_frame_active_<house>); house < 0 = the local player's house
+    static std::string getHudHouseName(int house = -1);
+
     /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
     SDL_Texture* getMenuPlanet();
     SDL_Texture* getMenuBackground();
@@ -220,6 +257,7 @@ private:
 
     struct HDAnimation { sdl2::texture_ptr tex; int frames = 1; int columns = 1; float fps = 8.0f; bool loop = true; };
     std::unordered_map<std::string, std::unique_ptr<HDAnimation>> animations;  ///< nullptr = no HD version
+    std::unordered_map<std::string, std::unique_ptr<HudArt>> hudArt;          ///< nullptr = missing
 
     std::array<sdl2::mix_chunk_ptr, static_cast<int>(UISound::NUM)> sounds;
     std::array<bool, static_cast<int>(UISound::NUM)> soundLoaded{};

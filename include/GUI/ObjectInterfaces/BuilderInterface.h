@@ -41,6 +41,10 @@ public:
         return tmp;
     }
 
+    bool handleBuildHotkey(int column, int row) override {
+        return (pBuilderList != nullptr) && pBuilderList->isVisible() && pBuilderList->activateHotkeySlot(column, row);
+    }
+
 protected:
     explicit BuilderInterface(int objectID) : DefaultStructureInterface(objectID) {
         Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
