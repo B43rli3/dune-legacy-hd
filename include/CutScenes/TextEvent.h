@@ -62,6 +62,10 @@ private:
     bool bFadeOut;          ///< true = fade out the text (see TEXT_FADE_TIME for the number of frames it takes), false = text simply disapears
     bool bCenterVertical;   ///< true = center the text vertically on the screen, false = draw the text near the bottom of the screen
     sdl2::texture_ptr pTexture;  ///< a texture containing the rendered text
+    static constexpr int HD_MIN_BRIGHTNESS = 235;   ///< HD look: the brightest channel of the text color is lifted to at least this
+    static constexpr int HD_BOTTOM_MARGIN = 8;      ///< HD look: distance of the text from the bottom of the picture (logical pixels)
+    sdl2::texture_ptr pHDTexture;                   ///< HD look: the text in a brighter color
+    sdl2::texture_ptr pOutlineTexture;              ///< HD look: the text in black for the outline
 };
 
 #endif // TEXTEVENT_H
