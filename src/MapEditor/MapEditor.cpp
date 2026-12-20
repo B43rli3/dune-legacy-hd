@@ -22,6 +22,7 @@
 #include <MapEditor/MapMirror.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDSprite.h>
 #include <FileClasses/TextManager.h>
 #include <FileClasses/INIFile.h>
 #include <FileClasses/LoadSavePNG.h>
@@ -1367,6 +1368,119 @@ TERRAINTYPE MapEditor::getTerrain(int x, int y) {
     return terrainType;
 }
 
+bool MapEditor::drawHDStructure(const Structure& structure, const SDL_Rect& dest) const {
+    const char* gunName = nullptr;
+    const char* baseName = nullptr;
+    if(structure.itemID == Structure_GunTurret) {
+        gunName = "GunTurret_Gun";
+        baseName = "GunTurret_Base";
+    } else if(structure.itemID == Structure_RocketTurret) {
+        gunName = "RocketTurret_Gun";
+        baseName = "RocketTurret_Base";
+    }
+
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const int centerX = dest.x + dest.w/2;
+    const int centerY = dest.y + dest.h/2;
+
+    if(gunName != nullptr) {
+        // turrets in the editor point up like the classic frame 2
+        const HDSprite* pGun = pGFXManager->getHDSprite(gunName);
+        const HDSprite* pBase = (pGun != nullptr) ? pGFXManager->getHDSprite(baseName) : nullptr;
+        if(pBase == nullptr) {
+            return false;
+        }
+        pBase->draw(renderer, 0.0f, centerX, centerY, tilePixels, structure.house, HDSpriteUtil::structureFrame(pBase->getInfo(), 2));
+        pGun->draw(renderer, 2.0f, centerX, centerY, tilePixels, structure.house);
+        return true;
+    }
+
+    int objectPic = -1;
+    switch(structure.itemID) {
+        case Structure_Barracks:            objectPic = ObjPic_Barracks;            break;
+        case Structure_ConstructionYard:    objectPic = ObjPic_ConstructionYard;    break;
+        case Structure_HeavyFactory:        objectPic = ObjPic_HeavyFactory;        break;
+        case Structure_HighTechFactory:     objectPic = ObjPic_HighTechFactory;     break;
+        case Structure_IX:                  objectPic = ObjPic_IX;                  break;
+        case Structure_LightFactory:        objectPic = ObjPic_LightFactory;        break;
+        case Structure_Palace:              objectPic = ObjPic_Palace;              break;
+        case Structure_Radar:               objectPic = ObjPic_Radar;               break;
+        case Structure_Refinery:            objectPic = ObjPic_Refinery;            break;
+        case Structure_RepairYard:          objectPic = ObjPic_RepairYard;          break;
+        case Structure_Silo:                objectPic = ObjPic_Silo;                break;
+        case Structure_StarPort:            objectPic = ObjPic_Starport;            break;
+        case Structure_WindTrap:            objectPic = ObjPic_Windtrap;            break;
+        case Structure_WOR:                 objectPic = ObjPic_WOR;                 break;
+        default:                            return false;
+    }
+    const HDSprite* pHD = pGFXManager->getHDSprite(static_cast<unsigned int>(objectPic));
+    if(pHD == nullptr) {
+        return false;
+    }
+    // the same frame as the classic editor: 2, the windtrap 9
+    const int classicFrame = (structure.itemID == Structure_WindTrap) ? 9 : 2;
+    pHD->draw(renderer, 0.0f, centerX, centerY, tilePixels, structure.house, HDSpriteUtil::structureFrame(pHD->getInfo(), classicFrame));
+    return true;
+}
+
+bool MapEditor::drawHDUnit(const Unit& unit, int centerX, int centerY) const {
+    int hull = -1;
+    int turret = -1;
+    const char* turretName = nullptr;
+    switch(unit.itemID) {
+        case Unit_Carryall:         hull = ObjPic_Carryall;                                         break;
+        case Unit_Devastator:
+        case Unit_Special:          hull = ObjPic_Devastator_Base;  turret = ObjPic_Devastator_Gun; break;
+        case Unit_Deviator:         hull = ObjPic_Tank_Base;        turret = ObjPic_Launcher_Gun;   turretName = "Deviator_Gun";    break;
+        case Unit_Frigate:          hull = ObjPic_Frigate;                                          break;
+        case Unit_Harvester:        hull = ObjPic_Harvester;                                        break;
+        case Unit_Soldier:          hull = ObjPic_Soldier;                                          break;
+        case Unit_Launcher:         hull = ObjPic_Tank_Base;        turret = ObjPic_Launcher_Gun;   break;
+        case Unit_MCV:              hull = ObjPic_MCV;                                              break;
+        case Unit_Ornithopter:      hull = ObjPic_Ornithopter;                                      break;
+        case Unit_Quad:             hull = ObjPic_Quad;                                             break;
+        case Unit_Saboteur:         hull = ObjPic_Saboteur;                                         break;
+        case Unit_Sandworm:         hull = ObjPic_Sandworm;                                         break;
+        case Unit_SiegeTank:        hull = ObjPic_Siegetank_Base;   turret = ObjPic_Siegetank_Gun;  break;
+        case Unit_SonicTank:        hull = ObjPic_Tank_Base;        turret = ObjPic_Sonictank_Gun;  break;
+        case Unit_Tank:             hull = ObjPic_Tank_Base;        turret = ObjPic_Tank_Gun;       break;
+        case Unit_Trike:
+        case Unit_RaiderTrike:      hull = ObjPic_Trike;                                            break;
+        case Unit_Trooper:          hull = ObjPic_Trooper;                                          break;
+        default:                    return false;       // groups of infantry stay classic
+    }
+
+    const HDSprite* pHull = pGFXManager->getHDSprite(static_cast<unsigned int>(hull));
+    if(pHull == nullptr) {
+        return false;
+    }
+    const HDSprite* pTurret = nullptr;
+    if(turret >= 0) {
+        pTurret = (turretName != nullptr) ? pGFXManager->getHDSprite(turretName) : nullptr;
+        if(pTurret == nullptr) {
+            pTurret = pGFXManager->getHDSprite(static_cast<unsigned int>(turret));
+        }
+        if(pTurret == nullptr) {
+            return false;   // like in the game: no HD hull with a classic turret
+        }
+    }
+
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const float angle8 = static_cast<float>(unit.angle);
+    pHull->draw(renderer, angle8, centerX, centerY, tilePixels, unit.house);
+    if(pTurret != nullptr) {
+        pTurret->draw(renderer, angle8, centerX, centerY, tilePixels, unit.house);
+    }
+
+    if(unit.itemID == Unit_RaiderTrike || unit.itemID == Unit_Deviator || unit.itemID == Unit_Special) {
+        SDL_Texture* pStarSprite = pGFXManager->getZoomedObjPic(ObjPic_Star, currentZoomlevel);
+        const int half = static_cast<int>(pHull->getInfo().worldScale * tilePixels * 0.3f);
+        SDL_Rect drawLocation = calcDrawingRect(pStarSprite, centerX + half, centerY + half, HAlign::Right, VAlign::Bottom);
+        sdl3::renderTexture(renderer, pStarSprite, nullptr, &drawLocation);
+    }
+    return true;
+}
+
 void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
     int zoomedTilesize = world2zoomedWorld(TILESIZE);
 
@@ -1564,13 +1678,18 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                 maketile = Wall::Wall_Standalone; //missing left and right
             }
 
-            // Load Wall texture
-            SDL_Texture* WallSprite = pGFXManager->getZoomedObjPic(ObjPic_Wall, currentZoomlevel);
-
-            SDL_Rect source = { maketile * zoomedTilesize, 0, zoomedTilesize, zoomedTilesize };
             SDL_Rect dest = { pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE), zoomedTilesize, zoomedTilesize };
 
-            sdl3::renderTexture(renderer, WallSprite, &source, &dest);
+            if(const HDSprite* pHDWall = pGFXManager->getHDSprite(ObjPic_Wall)) {
+                pHDWall->draw(renderer, 0.0f, dest.x + zoomedTilesize/2, dest.y + zoomedTilesize/2, zoomedTilesize, structure.house, HDSpriteUtil::wallFrame(maketile));
+            } else {
+                // Load Wall texture
+                SDL_Texture* WallSprite = pGFXManager->getZoomedObjPic(ObjPic_Wall, currentZoomlevel);
+
+                SDL_Rect source = { maketile * zoomedTilesize, 0, zoomedTilesize, zoomedTilesize };
+
+                sdl3::renderTexture(renderer, WallSprite, &source, &dest);
+            }
 
             selectionDest = dest;
         } else {
@@ -1597,14 +1716,16 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
                 default:                            objectPic = 0;                          break;
             }
 
-            SDL_Texture* ObjectSprite = pGFXManager->getZoomedObjPic(objectPic, structure.house, currentZoomlevel);
-
             Coord frameSize = world2zoomedWorld(getStructureSize(structure.itemID)*TILESIZE);
-
-            SDL_Rect source = { frameSize.x*(structure.itemID == Structure_WindTrap ? 9 : 2), 0, frameSize.x, frameSize.y };
             SDL_Rect dest = { pScreenborder->world2screenX(position.x*TILESIZE), pScreenborder->world2screenY(position.y*TILESIZE), frameSize.x, frameSize.y };
 
-            sdl3::renderTexture(renderer, ObjectSprite, &source, &dest);
+            if(!drawHDStructure(structure, dest)) {
+                SDL_Texture* ObjectSprite = pGFXManager->getZoomedObjPic(objectPic, structure.house, currentZoomlevel);
+
+                SDL_Rect source = { frameSize.x*(structure.itemID == Structure_WindTrap ? 9 : 2), 0, frameSize.x, frameSize.y };
+
+                sdl3::renderTexture(renderer, ObjectSprite, &source, &dest);
+            }
 
             selectionDest = dest;
         }
@@ -1725,6 +1846,10 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
             case Unit_Special:          objectPicBase = ObjPic_Devastator_Base; objectPicGun = ObjPic_Devastator_Gun;   gunOffset = devastatorTurretOffset;     break;
             case Unit_Infantry:         objectPicBase = ObjPic_Infantry;         framesX = 4;    framesY = 4;                                                   break;
             case Unit_Troopers:         objectPicBase = ObjPic_Troopers;         framesX = 4;    framesY = 4;                                                   break;
+        }
+
+        if(drawHDUnit(unit, pScreenborder->world2screenX((position.x*TILESIZE)+(TILESIZE/2)), pScreenborder->world2screenY((position.y*TILESIZE)+(TILESIZE/2)))) {
+            continue;
         }
 
         SDL_Texture* pObjectSprite = pGFXManager->getZoomedObjPic(objectPicBase, unit.house, currentZoomlevel);
