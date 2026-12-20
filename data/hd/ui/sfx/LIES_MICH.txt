@@ -1,0 +1,1 @@
+Selbst erzeugt (pipeline/klaenge.py), keine fremden Aufnahmen, frei mit dem Projekt verwendbar.
