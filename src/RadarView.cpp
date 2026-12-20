@@ -163,8 +163,21 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
         Tile* pTile = currentGameMap->getTile(tileX, tileY);
         const Uint32 color = pTile->getRadarColor(pLocalHouse, bRadar);
         ObjectBase* pObject = pTile->getObject();
-        if(pObject == nullptr || color == COLOR_BLACK || (bRadar && pTile->isFoggedByTeam(teamID))) {
-            return color;   // terrain, black, or what is remembered under the fog
+        if(bRadar && pTile->isFoggedByTeam(teamID)) {
+            // under the fog the radar shows what was seen last: a remembered structure gets the same crisp block
+            const Uint32 terrain = getColorByTerrainType(pTile->getType());
+            bool bTerrainColor = (color == COLOR_BLACK);
+            for(int type = Terrain_Slab; type <= Terrain_SpecialBloom && !bTerrainColor; type++) {
+                bTerrainColor = (color == getColorByTerrainType(type));    // remembered terrain (e.g. spice harvested since)
+            }
+            if(!bTerrainColor) {
+                hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, false });
+                return terrain;
+            }
+            return color;
+        }
+        if(pObject == nullptr || color == COLOR_BLACK) {
+            return color;   // terrain or black
         }
         hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit() });
         return (bRadar || debug) ? getColorByTerrainType(pTile->getType()) : COLOR_BLACK;

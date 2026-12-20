@@ -99,7 +99,11 @@ public:
         Backdrop of the full screen menus: dark metal with a warm glow of the desert horizon at the bottom,
         a vignette and a thin frame line. Replaces the golden classic menu background.
     */
-    void drawMenuBackdrop(const SDL_FRect& rect);
+    void drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed = false);
+
+    /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
+    SDL_Texture* getMenuPlanet();
+    SDL_Texture* getMenuBackground();
 
     /// big title text with a soft glow (menus); returns its width
     float drawTitle(const std::string& text, float sizePx, const SDL_FRect& rect, SDL_Color glow);
@@ -136,6 +140,11 @@ private:
     std::array<PartInfo, NUM_PARTS> parts;
     std::array<sdl2::texture_ptr, 3> grainMetal;
     std::array<sdl2::texture_ptr, 3> grainSand;
+    sdl2::texture_ptr menuPlanet;
+    sdl2::texture_ptr menuBackground;
+    bool bMenuPlanetLoaded = false;
+    bool bMenuBackgroundLoaded = false;
+    SDL_Texture* loadOptional(sdl2::texture_ptr& tex, bool& bLoaded, const std::string& filename);
     std::unordered_map<std::string, SDL_Color> colors;
     std::array<SDL_Color, 6> houseGlow{};
 

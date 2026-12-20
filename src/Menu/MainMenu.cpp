@@ -49,6 +49,7 @@ MainMenu::MainMenu()
     dest1.y = dest1.y - getHeight(pPlanetBackground)/2 + 10;
     windowWidget.addWidget(&planetPicture, dest1);
     HDMenuDecor::framedPicture(planetPicture, pPlanetBackground);
+    setHDBackdropDimmed(false);     // few widgets: the painted background stays bright
 
     SDL_Texture* pDuneLegacy = pGFXManager->getUIGraphic(UI_DuneLegacy);
     duneLegacy.setTexture(pDuneLegacy);

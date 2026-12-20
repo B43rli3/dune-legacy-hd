@@ -263,9 +263,13 @@ public:
     /// a dark field on the HD backdrop where the classic background picture has a frame; rect relative to the window
     void addHDField(const SDL_FRect& rect) { hdFields.push_back(rect); }
 
+    /// HD look: the painted menu background is darkened so texts stay readable; menus with little on it (main menu) turn this off
+    void setHDBackdropDimmed(bool bDimmed) { bHDBackdropDimmed = bDimmed; }
+
 protected:
     std::string hdTitle;                                            ///< title of the HD dialog
     std::vector<std::pair<std::string, SDL_FRect>> hdCaptions;      ///< extra texts of the HD dialog
+    bool bHDBackdropDimmed = true;
     std::vector<SDL_FRect> hdFields;                                ///< fields on the HD backdrop
 
 
