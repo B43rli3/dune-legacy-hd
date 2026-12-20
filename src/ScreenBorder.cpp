@@ -21,6 +21,12 @@
 
 #include <algorithm>
 
+void ScreenBorder::shakeScreen(int newShakingCycles) {
+    if(settings.video.screenShake) {
+        numShakingCycles = std::min(numShakingCycles + newShakingCycles, 2*newShakingCycles);
+    }
+}
+
 void ScreenBorder::setNewScreenCenter(const Coord& newPosition) {
     Coord currentBorderSize = bottomRightCorner - topLeftCorner;
 

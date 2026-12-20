@@ -357,12 +357,12 @@ public:
     void adjustScreenBorderToMapsize(int newMapSizeX, int newMapSizeY);
 
 
-    void shakeScreen(int numShakingCycles) {
-        this->numShakingCycles += numShakingCycles;
-        if(this->numShakingCycles > 2*numShakingCycles) {
-            this->numShakingCycles = 2*numShakingCycles;
-        }
-    }
+    /// does nothing if the player has turned it off
+    void shakeScreen(int numShakingCycles);
+
+    /// moves everything that is drawn until the offset is set back, without any effect on the mouse
+    Coord getShakingOffset() const { return shakingOffset; }
+    void setShakingOffset(const Coord& offset) { shakingOffset = offset; }
 
     void update() {
         if(numShakingCycles > 0) {

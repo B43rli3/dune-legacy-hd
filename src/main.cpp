@@ -552,7 +552,8 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "HD Graphics = true          # Classic/HD switch (F8 in game): false = original graphics everywhere\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
                                 "HD Effects = true           # Particles, light and smoke on explosions and rockets\n"
-                                "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow and warmer colors)\n"
+                                "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow, flying sand and warmer colors)\n"
+                                "Screen Shake = true         # The view shakes for a moment when something big explodes\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"
@@ -920,6 +921,7 @@ int main(int argc, char *argv[]) {
             settings.video.hdUnits = myINIFile.getBoolValue("Video","HD Units",true);
             settings.video.hdEffects = myINIFile.getBoolValue("Video","HD Effects",true);
             settings.video.lightQuality = static_cast<int>(LightPass::qualityFromName(myINIFile.getStringValue("Video","Light Quality","auto")));
+            settings.video.screenShake = myINIFile.getBoolValue("Video","Screen Shake",true);
             settings.video.hdTerrain = myINIFile.getBoolValue("Video","HD Terrain",true);
             settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");
