@@ -18,6 +18,7 @@
 #include <ParticleSystem.h>
 
 #include <Tile.h>
+#include <misc/MemoryLog.h>
 
 #include <globals.h>
 
@@ -693,7 +694,7 @@ bool ParticleSystem::drawShimmer(float screenX, float screenY, float radius, Uin
     const SDL_Rect area = { static_cast<int>(std::floor(screenX)) - halfSize, static_cast<int>(std::floor(screenY)) - halfSize, 2 * halfSize, 2 * halfSize };
     const SDL_Rect pixels = scaleToScreenTexture(area);
     if((shimmerTexture == nullptr) || (shimmerTexture->w < pixels.w) || (shimmerTexture->h < pixels.h)) {
-        shimmerTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, pixels.w, pixels.h) };
+        shimmerTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, pixels.w, pixels.h)) };
         if(shimmerTexture == nullptr) {
             return false;
         }
@@ -787,7 +788,7 @@ bool ParticleSystem::createTexture() {
         }
     }
 
-    texture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, CELL_SIZE) };
+    texture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, CELL_SIZE)) };
     if((texture == nullptr) || !SDL_UpdateTexture(texture.get(), nullptr, pixels.data(), width * 4)) {
         SDL_Log("Warning: HD effects are off, the particle texture cannot be created: %s", SDL_GetError());
         texture.reset();

@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <FileClasses/HDSprite.h>
+#include <misc/MemoryLog.h>
 
 #include <FileClasses/FileManager.h>
 #include <FileClasses/GFXManager.h>
@@ -175,7 +176,7 @@ void HDSpriteManager::preloadUnits() {
 
 void HDSpriteManager::finishUploads() {
     // SDL keeps a copy of all new pixels until the commands are sent; reading a pixel sends them and waits
-    sdl2::texture_ptr target{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 1, 1) };
+    sdl2::texture_ptr target{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 1, 1)) };
     if(target == nullptr) {
         return;
     }

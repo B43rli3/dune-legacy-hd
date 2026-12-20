@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <FileClasses/HDTerrain.h>
+#include <misc/MemoryLog.h>
 
 #include <FileClasses/FileManager.h>
 #include <FileClasses/INIFile.h>
@@ -91,7 +92,7 @@ namespace {
     }
 
     sdl2::texture_ptr createTexture(SDL_Renderer* renderer, const HDImage& img) {
-        sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height) };
+        sdl2::texture_ptr tex{ MemoryLog::track(MemoryLog::Category::Terrain, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height)) };
         if(tex == nullptr) {
             throw std::runtime_error(std::string("HDTerrain: SDL_CreateTexture failed: ") + SDL_GetError());
         }

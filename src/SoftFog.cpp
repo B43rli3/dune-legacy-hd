@@ -9,6 +9,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <SoftFog.h>
+#include <misc/MemoryLog.h>
 
 #include <globals.h>
 
@@ -107,7 +108,7 @@ bool SoftFog::createCloudTexture() {
             pixels[y * CLOUD_SIZE + x] = 0xFF000000u | (static_cast<Uint32>(r) << 16) | (static_cast<Uint32>(g) << 8) | static_cast<Uint32>(b);
         }
     }
-    pCloudTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, CLOUD_SIZE, CLOUD_SIZE);
+    pCloudTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, CLOUD_SIZE, CLOUD_SIZE));
     if((pCloudTexture == nullptr) || !SDL_UpdateTexture(pCloudTexture, nullptr, pixels.data(), CLOUD_SIZE * 4)) {
         return false;
     }
@@ -135,7 +136,7 @@ bool SoftFog::drawHaze(const SDL_Rect& dest) {
         if(pLayerTexture != nullptr) {
             SDL_DestroyTexture(pLayerTexture);
         }
-        pLayerTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        pLayerTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h));
         if(pLayerTexture == nullptr) {
             SDL_Log("Warning: soft fog haze is off, the layer texture cannot be created: %s", SDL_GetError());
             hazeFailed = true;
@@ -210,7 +211,7 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
         if(pTexture != nullptr) {
             SDL_DestroyTexture(pTexture);
         }
-        pTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+        pTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h));
         if(pTexture == nullptr) {
             return;
         }

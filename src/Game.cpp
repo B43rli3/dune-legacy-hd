@@ -17,6 +17,7 @@
 
 #include <Game.h>
 #include <main.h>
+#include <misc/MemoryLog.h>
 #include <cstdarg>
 #include <ctime>
 #include <chrono>
@@ -2281,8 +2282,12 @@ void Game::runMainLoop() {
     }
 
     // load the HD graphics now, not when they are drawn for the first time
+    MemoryLog::write("game starts");
     preloadHDGraphics();
     preloadTime = 0;
+    MemoryLog::write("HD graphics loaded");
+    const Uint64 memoryLogTime = SDL_GetTicks() + 3000;
+    bool memoryLogged = false;
 
     int frameStart = SDL_GetTicks();
     int frameTime = 0;
@@ -2319,6 +2324,12 @@ void Game::runMainLoop() {
         preloadTime = 0;
         frameTime += actualFrameTime;
         frameStart = frameEnd;  // Reset for next frame's game logic timing
+
+        if(!memoryLogged && (SDL_GetTicks() >= memoryLogTime)) {
+            memoryLogged = true;
+            MemoryLog::write("game running", true);
+            pGFXManager->logSurfaceMemory();
+        }
 
         if(bShowFPS) {
             // FPS display uses actual frame time
@@ -2588,7 +2599,7 @@ void Game::copyScreen(SDL_Texture*& texture) {
         }
     }
     if(texture == nullptr) {
-        texture = SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h);
+        texture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h));
     }
     if(texture == nullptr) {
         return;

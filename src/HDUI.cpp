@@ -18,6 +18,7 @@
 #include <HDUI.h>
 
 #include <globals.h>
+#include <misc/MemoryLog.h>
 #include <Game.h>
 #include <House.h>
 
@@ -56,7 +57,7 @@ namespace {
         if(img.empty()) {
             throw std::runtime_error("cannot decode " + filename);
         }
-        sdl2::texture_ptr tex{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height) };
+        sdl2::texture_ptr tex{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, img.width, img.height)) };
         if(!tex || !SDL_UpdateTexture(tex.get(), nullptr, img.pixels.data(), img.width * 4)) {
             throw std::runtime_error(std::string("cannot create a texture for ") + filename + ": " + SDL_GetError());
         }
@@ -280,7 +281,7 @@ float HDUI::drawText(const std::string& text, Font font, float sizePx, SDL_Color
             return 0.0f;
         }
         CachedText cached;
-        cached.tex.reset(SDL_CreateTextureFromSurface(renderer, pSurface.get()));
+        cached.tex.reset(MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTextureFromSurface(renderer, pSurface.get())));
         if(!cached.tex) {
             return 0.0f;
         }
@@ -428,7 +429,7 @@ void HDUI::drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed) {
     auto iter = iconCache.find(key);
     if(iter == iconCache.end()) {
         sdl2::surface_ptr surface = renderHDIcon(icon, pixelSize);
-        sdl2::texture_ptr tex{ surface ? SDL_CreateTextureFromSurface(renderer, surface.get()) : nullptr };
+        sdl2::texture_ptr tex{ surface ? MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTextureFromSurface(renderer, surface.get())) : nullptr };
         if(tex) {
             SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
             SDL_SetTextureScaleMode(tex.get(), SDL_SCALEMODE_LINEAR);

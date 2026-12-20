@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <RadarView.h>
+#include <misc/MemoryLog.h>
 
 #include <HDUI.h>
 
@@ -49,7 +50,7 @@ RadarView::RadarView()
     }
     SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
-    radarTexture = sdl2::texture_ptr{ SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, 128, 128) };
+    radarTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, 128, 128)) };
 }
 
 

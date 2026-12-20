@@ -18,6 +18,7 @@
 #include <LightPass.h>
 
 #include <shaders/scene_light.frag.h>
+#include <misc/MemoryLog.h>
 #include <shaders/scene_light_relief.frag.h>
 
 #include <algorithm>
@@ -114,7 +115,7 @@ bool LightPass::create(LightQuality newQuality) {
         const int divisor = (newQuality == LightQuality::High) ? 2 : 4;
         const int mapWidth = std::max(1, width / divisor);
         const int mapHeight = std::max(1, height / divisor);
-        lightMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, mapWidth, mapHeight);
+        lightMap = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, mapWidth, mapHeight));
         if((newQuality == LightQuality::High) && (lightMap != nullptr) && createRelief(mapWidth, mapHeight)) {
             quality = newQuality;
             return true;
@@ -176,7 +177,7 @@ bool LightPass::createRelief(int mapWidth, int mapHeight) {
             }
         }
     }
-    directionShape = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
+    directionShape = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE));
     // 16 bits per channel: 8 are too coarse to calculate a direction, and many strong lights may overlap
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA64_FLOAT);
@@ -184,9 +185,9 @@ bool LightPass::createRelief(int mapWidth, int mapHeight) {
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, mapWidth);
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, mapHeight);
     SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, SDL_COLORSPACE_SRGB);   // no conversion of the numbers
-    directionMap = SDL_CreateTextureWithProperties(renderer, properties);
+    directionMap = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTextureWithProperties(renderer, properties));
     SDL_DestroyProperties(properties);
-    normalMap = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    normalMap = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height));
     if((directionShape != nullptr) && (directionMap != nullptr) && (normalMap != nullptr)
        && SDL_UpdateTexture(directionShape, nullptr, pixels.data(), SIZE * 4)
        && effect.create(renderer, SHADER_CODE(scene_light_relief_frag), { lightMap, directionMap, normalMap }, 1)) {
@@ -215,7 +216,7 @@ bool LightPass::createShape() {
             std::fill_n(&pixels[(static_cast<size_t>(y) * SIZE + x) * 4], 3, value);
         }
     }
-    shape = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
+    shape = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE));
     if((shape == nullptr) || !SDL_UpdateTexture(shape, nullptr, pixels.data(), SIZE * 4)) {
         return false;
     }
@@ -334,7 +335,7 @@ bool LightPass::renderDirect(SDL_Texture* scene, const SDL_FColor& ambient) {
 
 bool LightPass::renderWithShader(SDL_Texture*& scene, const SDL_FColor& ambient) {
     if(spareScene == nullptr) {
-        spareScene = SDL_CreateTexture(renderer, scene->format, SDL_TEXTUREACCESS_TARGET, width, height);
+        spareScene = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, scene->format, SDL_TEXTUREACCESS_TARGET, width, height));
         if(spareScene == nullptr) {
             return false;
         }
@@ -379,7 +380,7 @@ bool LightPass::renderWithShader(SDL_Texture*& scene, const SDL_FColor& ambient)
 
 double LightPass::measure() {
     SDL_Texture* oldTarget = SDL_GetRenderTarget(renderer);
-    SDL_Texture* scene = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+    SDL_Texture* scene = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height));
     if(scene == nullptr) {
         return -1.0;
     }
