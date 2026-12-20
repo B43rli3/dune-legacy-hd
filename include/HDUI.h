@@ -224,6 +224,7 @@ public:
 private:
     HDUI() = default;
     bool load();
+    bool drawDucalPart(Part part, const SDL_FRect& rect);
     bool drawAnimationFile(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs);
     int pickLevel() const;
     float physicalScale() const;

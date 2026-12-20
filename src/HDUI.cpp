@@ -192,6 +192,12 @@ void HDUI::drawPart(Part part, const SDL_FRect& rect, SDL_Color glow) {
     if(part < 0 || part >= NUM_PARTS || rect.w <= 0.0f || rect.h <= 0.0f) {
         return;
     }
+    // ducal style (HUD art from Grafik): leather, sandstone and brass replace the dark metal parts wherever they are used
+    // (menus, dialogs, tooltips, buttons), so the menus match the side bar; without the art the metal parts are drawn
+    if(drawDucalPart(part, rect)) {
+        return;
+    }
+
     PartInfo& p = parts[part];
     const int level = pickLevel();
     const float f = static_cast<float>(LEVEL_FACTOR[level]);
@@ -884,4 +890,49 @@ std::string HDUI::getHudHouseName(int house) {
         case HOUSE_HARKONNEN:
         default:                return "harkonnen";
     }
+}
+
+bool HDUI::drawDucalPart(Part part, const SDL_FRect& rect) {
+    const char* name = nullptr;
+    float borderScale = 0.5f;
+    SDL_Color tint = { 255, 255, 255, 255 };    // big list fields: darker leather, so light text stays readable
+    switch(part) {
+        case Panel:             name = "sidebar_frame"; break;
+        case Field:
+            // small fields (text boxes, counters) in the field frame; big ones (lists, previews) on the leather card, whose middle stretches better
+            if(rect.h > 60.0f) { name = "card_frame"; borderScale = 0.4f; tint = SDL_Color{ 120, 105, 92, 255 }; } else { name = "field_frame"; }
+            break;
+        case Tooltip:           name = "card_frame"; borderScale = 0.4f; break;
+        case PlateSand:         name = "hotkey_plate"; break;
+        case ButtonNormal:      name = "slot_frame_normal"; break;
+        case ButtonHover:       name = "slot_frame_hover"; break;
+        case ButtonPressed:     name = "slot_frame_pressed"; break;
+        case ButtonDisabled:    name = "slot_frame_disabled"; break;
+        case SlotNormal:        name = "slot_frame_normal"; break;
+        case SlotHover:         name = "slot_frame_hover"; break;
+        case SlotDisabled:      name = "slot_frame_disabled"; break;
+        case SlotReady: {
+            static std::string active;
+            active = "slot_frame_active_" + getHudHouseName((pLocalHouse != nullptr) ? -1 : HOUSE_HARKONNEN);
+            name = active.c_str();
+        } break;
+        default:                return false;
+    }
+    if(!drawHud(name, rect, tint, borderScale)) {
+        return false;
+    }
+    if(part == Panel && rect.w >= 160.0f && rect.h >= 100.0f) {
+        // big panels (menus, dialogs) get the brass corner ornaments
+        if(const HudArt* pCorner = getHudArt("ornament_corner")) {
+            const float size = std::min(22.0f, std::min(rect.w, rect.h) / 6.0f);
+            const float in = 2.0f;
+            const SDL_FRect corners[4] = { { rect.x + in, rect.y + in, size, size }, { rect.x + rect.w - in - size, rect.y + in, size, size },
+                                           { rect.x + in, rect.y + rect.h - in - size, size, size }, { rect.x + rect.w - in - size, rect.y + rect.h - in - size, size, size } };
+            const SDL_FlipMode flips[4] = { SDL_FLIP_NONE, SDL_FLIP_HORIZONTAL, SDL_FLIP_VERTICAL, static_cast<SDL_FlipMode>(SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL) };
+            for(int i = 0; i < 4; i++) {
+                SDL_RenderTextureRotated(renderer, pCorner->tex.get(), nullptr, &corners[i], 0.0, nullptr, flips[i]);
+            }
+        }
+    }
+    return true;
 }
