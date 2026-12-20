@@ -137,8 +137,8 @@ public:
 
     /**
         Plays data/hd/ui/sfx/hover.wav, click.wav or ready.wav at the sfx volume, if the file exists.
-        
-eturn false if there is no such file (the caller then plays its classic sound, or nothing)
+
+        \return false if there is no such file (the caller then plays its classic sound, or nothing)
     */
     bool playSound(UISound sound);
 
@@ -182,10 +182,10 @@ private:
     std::list<std::string> textCacheOrder;
     TTF_Font* getFont(Font font, int pixelSize);
 
-    std::unordered_map<int, sdl2::texture_ptr> iconCache;
+    std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
 
     std::array<sdl2::mix_chunk_ptr, static_cast<int>(UISound::NUM)> sounds;
-    std::array<bool, static_cast<int>(UISound::NUM)> soundLoaded{};   ///< key: icon * 10000 + size in physical pixels
+    std::array<bool, static_cast<int>(UISound::NUM)> soundLoaded{};
 };
 
 #endif // HDUI_H
