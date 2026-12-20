@@ -26,6 +26,9 @@
 #include <structures/Palace.h>
 #include <HDUI.h>
 #include <HDIcons.h>
+#include <FileClasses/FileManager.h>
+#include <FileClasses/HDSprite.h>
+#include <FileClasses/INIFile.h>
 
 #include <algorithm>
 #include <cmath>
@@ -167,24 +170,93 @@ SDL_Cursor* createCenteredCursor(unsigned int uiGraphicID, float scale) {
     return (surface != nullptr) ? createScaledCursor(surface, SDL_Point{ surface->w / 2, surface->h / 2 }, scale) : nullptr;
 }
 
-/// HD cursor of `points` window units; on high density displays (Retina) with a sharper alternate image in real pixels
+/// file name of the Grafik cursor art for an HD cursor icon (data/hd/ui/hud/cursors/<name>.png)
+const char* getCursorArtName(HDIcon icon) {
+    switch(icon) {
+        case HDIcon::Arrow:         return "arrow";
+        case HDIcon::Move:          return "move";
+        case HDIcon::Attack:        return "attack";
+        case HDIcon::Capture:       return "capture";
+        case HDIcon::CarryallDrop:  return "carryalldrop";
+        default:                    return nullptr;
+    }
+}
+
+/// Grafik cursor art: the decoded picture and its click point as a fraction of the picture size
+struct CursorArt {
+    HDImage image;
+    SDL_FPoint hotspot = { 0.0f, 0.0f };
+};
+
+/// loads hd/ui/hud/cursors/<name>.png; the click point comes from cursors.ini [<name>] HotX/HotY in pixels of the picture
+/// (default: the fallback icon's click point). Returns false if there is no art.
+bool loadCursorArt(HDIcon icon, CursorArt& art) {
+    const char* name = getCursorArtName(icon);
+    const std::string file = std::string("hd/ui/hud/cursors/") + (name != nullptr ? name : "") + ".png";
+    if((name == nullptr) || !pFileManager->exists(file)) {
+        return false;
+    }
+    try {
+        sdl2::RWops_ptr rw = pFileManager->openFile(file);
+        ByteBuffer data;
+        const Sint64 size = SDL_GetIOSize(rw.get());
+        if(size > 0) {
+            data.resize(static_cast<size_t>(size));
+            if(sdl3::readIO(rw.get(), data.data(), data.size(), 1) != 1) {
+                data.clear();
+            }
+        }
+        art.image = HDSpriteUtil::decodePNG(data);
+        if(art.image.empty()) {
+            return false;
+        }
+        art.hotspot = getHDIconHotspot(icon);
+        if(pFileManager->exists("hd/ui/hud/cursors/cursors.ini")) {
+            INIFile ini(pFileManager->openFile("hd/ui/hud/cursors/cursors.ini").get());
+            art.hotspot.x = static_cast<float>(ini.getDoubleValue(name, "HotX", art.hotspot.x * art.image.width)) / art.image.width;
+            art.hotspot.y = static_cast<float>(ini.getDoubleValue(name, "HotY", art.hotspot.y * art.image.height)) / art.image.height;
+        }
+        art.hotspot.x = std::clamp(art.hotspot.x, 0.0f, 1.0f);
+        art.hotspot.y = std::clamp(art.hotspot.y, 0.0f, 1.0f);
+        return true;
+    } catch(std::exception& e) {
+        SDL_Log("Warning: cursor art %s could not be loaded: %s", file.c_str(), e.what());
+        return false;
+    }
+}
+
+/// the cursor art smoothly scaled to `size` pixels wide (height keeps the aspect ratio)
+sdl2::surface_ptr scaleCursorArt(const CursorArt& art, int size) {
+    sdl2::surface_ptr source{ SDL_CreateSurfaceFrom(art.image.width, art.image.height, SDL_PIXELFORMAT_RGBA32, const_cast<Uint8*>(art.image.pixels.data()), art.image.width * 4) };
+    if(!source) {
+        return nullptr;
+    }
+    const int height = std::max(1, size * art.image.height / art.image.width);
+    return sdl2::surface_ptr{ SDL_ScaleSurface(source.get(), size, height, SDL_SCALEMODE_LINEAR) };
+}
+
+/// HD cursor of `points` window units; on high density displays (Retina) with a sharper alternate image in real pixels.
+/// Uses the Grafik art from hd/ui/hud/cursors if present, otherwise the drawn icon.
 SDL_Cursor* createHDCursor(HDIcon icon, float points) {
     float density = (window != nullptr) ? SDL_GetWindowPixelDensity(window) : 1.0f;
     if(density <= 0.0f) {
         density = 1.0f;
     }
     const int size = std::max(8, static_cast<int>(std::lround(points)));
-    sdl2::surface_ptr surface = renderHDIcon(icon, size);
+    const int sharpSize = static_cast<int>(std::lround(size * density));
+    CursorArt art;
+    const bool hasArt = loadCursorArt(icon, art);
+    sdl2::surface_ptr surface = hasArt ? scaleCursorArt(art, size) : renderHDIcon(icon, size);
     if(!surface) {
         return nullptr;
     }
     if(density > 1.01f) {
-        if(sdl2::surface_ptr sharp = renderHDIcon(icon, static_cast<int>(std::lround(size * density)))) {
+        if(sdl2::surface_ptr sharp = hasArt ? scaleCursorArt(art, sharpSize) : renderHDIcon(icon, sharpSize)) {
             SDL_AddSurfaceAlternateImage(surface.get(), sharp.get());
         }
     }
-    const SDL_FPoint hotspot = getHDIconHotspot(icon);
-    return SDL_CreateColorCursor(surface.get(), static_cast<int>(hotspot.x * size), static_cast<int>(hotspot.y * size));
+    const SDL_FPoint hotspot = hasArt ? art.hotspot : getHDIconHotspot(icon);
+    return SDL_CreateColorCursor(surface.get(), static_cast<int>(hotspot.x * surface->w), static_cast<int>(hotspot.y * surface->h));
 }
 
 /// (re)creates the cursors if the window scale or the look (classic / HD) has changed
