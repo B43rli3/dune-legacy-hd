@@ -24,6 +24,7 @@
 #include <misc/MemoryLog.h>
 
 #include <functional>
+#include <string>
 
 /// A class for a symbol button
 class SymbolButton : public Button {
@@ -38,6 +39,11 @@ public:
     /// icon for the HD look (F8); without one the button keeps its classic symbol, drawn on the HD plate
     void setHDIcon(HDIcon icon) {
         hdIcon = icon;
+    }
+
+    /// hotkey shown on a small sand plate in the top right corner (HD command grid); empty = none
+    void setHDHotkey(const std::string& key) {
+        hdHotkey = key;
     }
 
     /// own HD content instead of an icon (e.g. a terrain swatch or an HD picture); return false to show the classic symbol
@@ -88,6 +94,13 @@ public:
                                          static_cast<float>(pSymbolSurface->w), static_cast<float>(pSymbolSurface->h) };
                 SDL_RenderTexture(renderer, pHDSymbolTexture.get(), nullptr, &dest);
             }
+        }
+
+        if(!hdHotkey.empty()) {
+            const float textW = pUI->getTextWidth(hdHotkey, HDUI::Title, 7.0f);
+            const SDL_FRect plate = { rect.x + rect.w - textW - 6.0f, rect.y + 1.0f, textW + 5.0f, 9.0f };
+            pUI->drawPart(HDUI::PlateSand, plate);
+            pUI->drawText(hdHotkey, HDUI::Title, 7.0f, pUI->getColor("text_sand"), plate, HDUI::Align::Center);
         }
     }
 
@@ -186,6 +199,7 @@ protected:
 
 private:
     HDIcon hdIcon = HDIcon::NUM;            ///< NUM = no HD icon
+    std::string hdHotkey;                   ///< hotkey plate in the HD look, empty = none
     std::function<bool(const SDL_FRect&)> hdContent;   ///< own HD content
     sdl2::texture_ptr pHDSymbolTexture;     ///< classic symbol as texture for the HD plate
     sdl2::surface_unique_or_nonowning_ptr pSymbolSurface;

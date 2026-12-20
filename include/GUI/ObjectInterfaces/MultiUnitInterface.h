@@ -33,6 +33,7 @@
 
 #include <GUI/TextButton.h>
 #include <GUI/SymbolButton.h>
+#include <GUI/dune/HDCommandGrid.h>
 
 #include <units/UnitBase.h>
 #include <units/MCV.h>
@@ -51,11 +52,11 @@ protected:
     MultiUnitInterface() : ObjectInterface() {
         Uint32 color = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()]+3));
 
-        addWidget(&topBox,Point(0,0),Point(SIDEBARWIDTH - 25,80));
+        addWidget(&topBox,Point(0,0),Point(getInterfaceWidth(),80));
 
-        addWidget(&mainHBox,Point(0,80),Point(SIDEBARWIDTH - 25,getRendererHeight() - 80 - 148));
+        addWidget(&mainHBox,Point(0,80),Point(getInterfaceWidth(),getMainHeight()));
 
-        topBox.addWidget(&topBoxHBox,Point(0,22),Point(SIDEBARWIDTH - 25,58));
+        topBox.addWidget(&topBoxHBox,Point(0,22),Point(getInterfaceWidth(),58));
 
         topBoxHBox.addWidget(Spacer::create());
         topBoxHBox.addWidget(VSpacer::create(56));
@@ -197,7 +198,28 @@ protected:
         mainHBox.addWidget(&buttonVBox);
         mainHBox.addWidget(HSpacer::create(5));
 
+        if(HDUI::get() != nullptr) {
+            setupHDGrid();
+        }
+
         update();
+    }
+
+    /// HD look (HUD variant A): the commands and modes as a grid with hotkey plates instead of the classic button column
+    void setupHDGrid() {
+        mainHBox.removeAllChildWidgets();
+        hdGrid.addCommand(&moveButton, "M");
+        hdGrid.addCommand(&attackButton, "A");
+        hdGrid.addCommand(&captureButton, "C");
+        hdGrid.addCommand(&carryallDropButton, "D");
+        hdGrid.addCommand(&returnButton, "H");
+        hdGrid.addCommand(&deployButton, "Q");
+        hdGrid.addCommand(&destructButton, "^K");
+        hdGrid.addCommand(&sendToRepairButton, "R");
+        deployButton.setTooltipText(std::string(_("Build a new construction yard")) + "  [Q]");
+        destructButton.setTooltipText(std::string(_("Self-destruct this unit")) + "  [Ctrl+K]");
+        hdGrid.addModes([this](ATTACKMODE mode) { setAttackMode(mode); });
+        addWidget(&hdGrid, Point(0, 80), hdGrid.getMinimumSize());     // right below the picture
     }
 
     void onMove() {
@@ -393,6 +415,18 @@ protected:
         huntButton.setToggleState( bHunt );
         retreatButton.setToggleState( bRetreat );
 
+        if(HDUI::get() != nullptr) {
+            int mode = -1;
+            if(bGuard) mode = GUARD;
+            else if(bAreaGuard) mode = AREAGUARD;
+            else if(bStop) mode = STOP;
+            else if(bAmbush) mode = AMBUSH;
+            else if(bHunt) mode = HUNT;
+            else if(bRetreat) mode = RETREAT;
+            hdGrid.setCurrentMode(mode);
+            hdGrid.relayout();
+        }
+
         return true;
     }
 
@@ -420,6 +454,8 @@ protected:
     TextButton      ambushButton;
     TextButton      huntButton;
     TextButton      retreatButton;
+
+    HDCommandGrid   hdGrid{ getInterfaceWidth() };
 };
 
 #endif //MULTIUNITINTERFACE_H

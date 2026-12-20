@@ -28,6 +28,7 @@
 
 #include <GUI/TextButton.h>
 #include <GUI/SymbolButton.h>
+#include <GUI/dune/HDCommandGrid.h>
 #include <GUI/HBox.h>
 #include <GUI/VBox.h>
 
@@ -187,7 +188,28 @@ protected:
         mainHBox.addWidget(&buttonVBox);
         mainHBox.addWidget(HSpacer::create(5));
 
+        if(HDUI::get() != nullptr) {
+            setupHDGrid();
+        }
+
         update();
+    }
+
+    /// HD look (HUD variant A): the commands and modes as a grid with hotkey plates instead of the classic button column
+    void setupHDGrid() {
+        mainHBox.removeAllChildWidgets();
+        hdGrid.addCommand(&moveButton, "M");
+        hdGrid.addCommand(&attackButton, "A");
+        hdGrid.addCommand(&captureButton, "C");
+        hdGrid.addCommand(&carryallDropButton, "D");
+        hdGrid.addCommand(&returnButton, "H");
+        hdGrid.addCommand(&deployButton, "Q");
+        hdGrid.addCommand(&destructButton, "^K");
+        hdGrid.addCommand(&sendToRepairButton, "R");
+        deployButton.setTooltipText(std::string(_("Build a new construction yard")) + "  [Q]");
+        destructButton.setTooltipText(std::string(_("Self-destruct this unit")) + "  [Ctrl+K]");
+        hdGrid.addModes([this](ATTACKMODE mode) { setAttackMode(mode); });
+        addWidget(&hdGrid, Point(0, 80), hdGrid.getMinimumSize());     // right below the picture
     }
 
     void onMove() {
@@ -305,6 +327,10 @@ protected:
             ambushButton.setToggleState( AttackMode == AMBUSH );
             huntButton.setToggleState( AttackMode == HUNT );
             retreatButton.setToggleState( AttackMode == RETREAT );
+            hdGrid.setCurrentMode(AttackMode);
+        }
+        if(HDUI::get() != nullptr) {
+            hdGrid.relayout();
         }
 
         return true;
@@ -330,6 +356,8 @@ protected:
     TextButton      ambushButton;
     TextButton      huntButton;
     TextButton      retreatButton;
+
+    HDCommandGrid   hdGrid{ getInterfaceWidth() };
 
 };
 

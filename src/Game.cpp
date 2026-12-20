@@ -78,6 +78,8 @@ std::mutex Game::performanceLogMutex;
 #include <structures/Palace.h>
 #include <structures/TurretBase.h>
 #include <units/Harvester.h>
+#include <units/MCV.h>
+#include <units/Devastator.h>
 #include <units/InfantryBase.h>
 
 #include <algorithm>
@@ -3708,6 +3710,38 @@ void Game::selectAll(const std::set<Uint32>& aList)
     }
 }
 
+void Game::setAttackModeOfSelection(ATTACKMODE newAttackMode) {
+    UnitBase* pLastUnit = nullptr;
+    for(Uint32 objectID : selectedList) {
+        UnitBase* pUnit = dynamic_cast<UnitBase*>(objectManager.getObject(objectID));
+        if((pUnit != nullptr) && (pUnit->getOwner() == pLocalHouse) && pUnit->isRespondable()) {
+            pUnit->handleSetAttackModeClick(newAttackMode);
+            pLastUnit = pUnit;
+        }
+    }
+    if(pLastUnit != nullptr) {
+        pLastUnit->playConfirmSound();
+    }
+}
+
+void Game::deploySelectedMCVs() {
+    for(Uint32 objectID : selectedList) {
+        MCV* pMCV = dynamic_cast<MCV*>(objectManager.getObject(objectID));
+        if((pMCV != nullptr) && (pMCV->getOwner() == pLocalHouse)) {
+            pMCV->handleDeployClick();
+        }
+    }
+}
+
+void Game::destructSelectedDevastators() {
+    for(Uint32 objectID : selectedList) {
+        Devastator* pDevastator = dynamic_cast<Devastator*>(objectManager.getObject(objectID));
+        if((pDevastator != nullptr) && (pDevastator->getOwner() == pLocalHouse)) {
+            pDevastator->handleStartDevastateClick();
+        }
+    }
+}
+
 void Game::selectAllOrnithopters()
 {
     std::set<Uint32> ornithopterIDs;
@@ -4084,6 +4118,41 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
 
         case SDLK_T: {
             bShowTime = !bShowTime;
+        } break;
+
+        // unit modes and commands of the HD command grid (HUD variant A); they work in the classic look too
+        case SDLK_W: {
+            setAttackModeOfSelection(GUARD);
+        } break;
+
+        case SDLK_E: {
+            setAttackModeOfSelection(AREAGUARD);
+        } break;
+
+        case SDLK_S: {
+            setAttackModeOfSelection(STOP);
+        } break;
+
+        case SDLK_B: {
+            setAttackModeOfSelection(AMBUSH);
+        } break;
+
+        case SDLK_J: {
+            setAttackModeOfSelection(HUNT);
+        } break;
+
+        case SDLK_V: {
+            setAttackModeOfSelection(RETREAT);
+        } break;
+
+        case SDLK_Q: {
+            deploySelectedMCVs();
+        } break;
+
+        case SDLK_K: {
+            if(SDL_GetModState() & SDL_KMOD_CTRL) {
+                destructSelectedDevastators();
+            }
         } break;
 
         case SDLK_ESCAPE: {

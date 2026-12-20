@@ -625,6 +625,8 @@ void BuilderList::resize(Uint32 width, Uint32 height) {
         if(currentProducedItemIter != buildList.end()) {
             const int shiftFromTopPos = 1;
             int biggestLegalPosition = ((int)buildList.size()) - getNumButtons(getSize().y);
+            // the grid scrolls by whole rows: round up, so the last item can still be reached with an odd number of items
+            biggestLegalPosition = ((std::max(0, biggestLegalPosition) + getColumns() - 1) / getColumns()) * getColumns();
             int currentProducedItemPos = std::distance(buildList.begin(), currentProducedItemIter);
             currentListPos = std::max(0, std::min(currentProducedItemPos-shiftFromTopPos*getColumns(),biggestLegalPosition));
             currentListPos -= currentListPos % getColumns();    // the grid scrolls by whole rows
