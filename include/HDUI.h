@@ -104,6 +104,9 @@ public:
     */
     void drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed = false);
 
+    /// loads a PNG from the data files as a texture (linear filtering, alpha blending); throws if it cannot be loaded
+    static sdl2::texture_ptr loadImageTexture(const std::string& filename);
+
     /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
     SDL_Texture* getMenuPlanet();
     SDL_Texture* getMenuBackground();
