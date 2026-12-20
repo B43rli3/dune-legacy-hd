@@ -337,6 +337,11 @@ void Bullet::blitToScreen() const
 
     SDL_Rect dest = calcSpriteDrawingRect(graphic[currentZoomlevel], screenborder->world2screenX(drawnX), screenborder->world2screenY(drawnY), numFrames, 1, HAlign::Center, VAlign::Center);
 
+    if((bulletID == Bullet_Sonic) && currentGame->getParticleSystem().drawShimmer(dest.x + 0.5f * dest.w, dest.y + 0.5f * dest.h, 0.65f * dest.w,
+                                                                                  static_cast<Uint32>(getBulletID()), currentGame->getGameCycleCount())) {
+        return;
+    }
+
     if(bulletID == Bullet_Sonic) {
         static const int shimmerOffset[]  = { 1, 3, 2, 5, 4, 3, 2, 1 };
 

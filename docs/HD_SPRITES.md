@@ -172,7 +172,7 @@ bloom bursts, its animation is followed by spice dust over the new field. Test m
 `Sandworm` (Directions=1, any number of Frames) shows the mouth while the worm eats; without the pack the classic
 picture is drawn. The frames are spread over 90 game cycles, the length of the classic animation. The victim disappears
 after the first 10 cycles, so the mouth should close there for the first time, and the last frame should be almost empty.
-While the worm moves, the classic shimmer stays and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.
+While the worm moves, the ground shimmers (`ParticleSystem::drawShimmer()`, also used for the sonic bullet) and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.
 
 ## Ground: concrete, ruins, craters, tracks, wrecks; shells and rockets
 
