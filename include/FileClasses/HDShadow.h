@@ -31,6 +31,7 @@ struct HDImage;
 enum class HDShadowKind {
     Painted,        ///< stays in the color picture: craters, ruins, dead units, slabs
     Cast,           ///< taken out of the color picture, made longer and softer: structures, ground units
+    CastShort,      ///< like Cast, but not as long: infantry, whose painted shadow is already long for its size
     Silhouette      ///< the picture has none, it is made from the outline: aircraft, guns
 };
 
@@ -56,7 +57,7 @@ namespace HDShadow {
 
     /**
         Makes the shadows of an atlas.
-        \param color        color atlas; with Cast the painted shadow is removed from it
+        \param color        color atlas; with Cast and CastShort the painted shadow is removed from it
         \param columns      frames per row
         \param cells        number of frames
         \param frameSize    size of a frame in color

@@ -632,7 +632,7 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         }
     }
 
-    if(shadow.used && (shadowKind == HDShadowKind::Cast) && !bShadowsSeparate) {
+    if(shadow.used && (shadowKind != HDShadowKind::Silhouette) && !bShadowsSeparate) {
         SDL_SetTextureBlendMode(shadow.texture.get(), SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(shadow.texture.get(), alpha);
         drawLayer(renderer, shadow, shadowPlacement(placement));

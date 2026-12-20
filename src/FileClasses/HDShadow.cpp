@@ -26,6 +26,7 @@
 namespace {
 
 constexpr float LENGTH = 2.2f;              // the shadows become longer than painted: the sun is lower
+constexpr float SHORT_LENGTH = 1.4f;        // a soldier must not throw a longer shadow than a tank
 constexpr float NEAR_SOFTNESS = 0.02f;     // in tiles, where the shadow touches the object
 constexpr float FAR_SOFTNESS = 0.06f;       // in tiles, at the distance FAR
 constexpr float FAR = 0.6f;
@@ -159,7 +160,7 @@ Plane shrink(const std::vector<float>& source, int frameSize, int newSize, int p
 
 /// The light comes from the left: what is dark in a row belongs to the object left of it. Its length is the height of
 /// the object, so stretching it is the same as a lower sun.
-Plane castFrame(const Plane& solid, const Plane& shade, float pixelsPerTile) {
+Plane castFrame(const Plane& solid, const Plane& shade, float pixelsPerTile, float length) {
     const int size = solid.size;
     const int rim = static_cast<int>(std::ceil(3.0f * NEAR_SOFTNESS * pixelsPerTile)) + 2;
     Plane stretched(size);
@@ -185,7 +186,7 @@ Plane castFrame(const Plane& solid, const Plane& shade, float pixelsPerTile) {
                 }
             } else {
                 for(int x = first; x < last; x++) {
-                    const float from = first + (x - first) / LENGTH;
+                    const float from = first + (x - first) / length;
                     const int i = std::min(last - 1, static_cast<int>(from));
                     const int j = std::min(last - 1, i + 1);
                     const float value = strength(i) + (strength(j) - strength(i)) * (from - i);
@@ -272,10 +273,11 @@ HDShadow::Result HDShadow::build(HDImage& color, int columns, int cells, int fra
         const int originX = (cell % columns) * frameSize;
         const int originY = (cell / columns) * frameSize;
         Plane shadow(1);
-        if(kind == HDShadowKind::Cast) {
+        if(kind != HDShadowKind::Silhouette) {
             split(color, originX, originY, frameSize, solid, shade);
             const Plane smallSolid = shrink(solid, frameSize, newSize, padding);
-            shadow = castFrame(smallSolid, shrink(shade, frameSize, newSize, padding), pixelsPerTile);
+            shadow = castFrame(smallSolid, shrink(shade, frameSize, newSize, padding), pixelsPerTile,
+                               (kind == HDShadowKind::CastShort) ? SHORT_LENGTH : LENGTH);
             if(bGrids) {
                 result.grids.push_back(makeGrid(shadow, smallSolid, pixelsPerTile));
             }

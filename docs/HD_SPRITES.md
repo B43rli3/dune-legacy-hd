@@ -66,9 +66,10 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
 
 The packs keep their painted shadow: black (RGB below 25), alpha below 215, light from the left and a little from above, no shadow
 cut off at the edge of the frame. When a pack is loaded, `src/FileClasses/HDShadow.cpp` takes this shadow out of the picture, makes it
-2.2 times as long and softer with the distance. Three kinds, chosen by the name of the pack in `HDSpriteManager.cpp`:
+2.2 times as long and softer with the distance. Four kinds, chosen by the name of the pack in `HDSpriteManager.cpp`:
 
-- `Cast`: structures, ground vehicles and infantry, as described above.
+- `Cast`: structures and ground vehicles, as described above.
+- `CastShort`: infantry. The same, but only 1.4 times as long, otherwise a soldier throws a longer shadow than a tank.
 - `Silhouette`: aircraft and `*_Gun`. The pack has no shadow, the game makes it from the outline.
 - `Painted`: slabs, tracks, craters, ruins, dead units, bullets, the sandworm and the harvester's sand. The picture stays as it is.
 
