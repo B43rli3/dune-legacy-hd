@@ -72,6 +72,10 @@ The same step also draws:
   a sand storm. Only a picture like the storm, and `Sand Storms = false` turns them off too. `--test-devil` puts one in
   the middle of the view.
 
+- **Embers**: where a vehicle or structure was destroyed the ground is scorched and embers glow in cracks for 9 or 14
+  seconds, flicker and light what stands next to them (`ParticleSystem::getEmbers()`, up to 12 on the screen).
+- **Spice blooms** breathe a warm light (alpha channel of the ground texture: 255 minus bloom). Not in the fog.
+
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 
 ## Changing a shader

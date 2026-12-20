@@ -399,6 +399,48 @@ namespace {
             SDL_DestroySurface(pPixels);
         }
         postPass.setDustDevils({});
+
+        // embers glow orange near their center only; a spice bloom lights its tile and nothing far away
+        postPass.setEmbers({ PostPass::Wave{ 1.0f, 1.0f, 0.5f, 1.0f } });
+        int emberMiddle = 0, emberBlue = 255, emberFar = 255;
+        pPixels = run(40, 40, 40, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            int maxR = 0, minB = 255;
+            for(int y = 56; y < 72; y++) {
+                for(int x = 56; x < 72; x++) {
+                    SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                    if(r > maxR) { maxR = r; minB = b; }
+                }
+            }
+            emberMiddle = maxR;
+            emberBlue = minB;
+            SDL_ReadSurfacePixel(pPixels, 64, 2, &r, &g, &b, &a);
+            emberFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setEmbers({});
+        float plain[3];
+        constexpr Uint8 gray[3] = { 40, 40, 40 };
+        graded(postPass.look, gray, 64.0f, 2.0f, plain);
+        postPass.setGround(2, 2, { SDL_Color{ 0, 0, 0, 0 }, SDL_Color{ 0, 0, 0, 255 }, SDL_Color{ 0, 0, 0, 255 }, SDL_Color{ 0, 0, 0, 255 } });
+        int bloomLit = 0, bloomFar = 255;
+        pPixels = run(40, 40, 40, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_ReadSurfacePixel(pPixels, 20, 20, &r, &g, &b, &a);
+            bloomLit = r;
+            SDL_ReadSurfacePixel(pPixels, 110, 110, &r, &g, &b, &a);
+            bloomFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setGround(2, 2, std::vector<SDL_Color>(4, SDL_Color{ 0, 0, 0, 255 }));
+        const int plainRed = static_cast<int>(std::lround(plain[0]));
+        const bool glowOk = (emberMiddle > plainRed + 60) && (emberBlue < emberMiddle / 2) && (std::abs(emberFar - plainRed) <= 2)
+                            && (bloomLit > plainRed + 8) && (std::abs(bloomFar - static_cast<int>(std::lround(plain[0]))) <= 3);
+        SDL_Log("%s: embers and spice bloom %s, ember %d (blue %d), far %d, bloom %d, far %d, without %d", driver, glowOk ? "ok" : "FAILED",
+                emberMiddle, emberBlue, emberFar, bloomLit, bloomFar, plainRed);
+        ok = ok && glowOk;
         const bool fireOk = (trembling > 20) && (trembleFar == 0) && (devilMiddle > 60) && (devilOutside == 0);
         SDL_Log("%s: hot air above fire and dust devil %s, trembling pixels near %d, far %d, devil middle %d, outside %d", driver,
                 fireOk ? "ok" : "FAILED", trembling, trembleFar, devilMiddle, devilOutside);
