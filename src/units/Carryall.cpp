@@ -112,6 +112,11 @@ bool Carryall::update() {
         currentMaxSpeed = std::min(currentMaxSpeed + 0.2_fix, maxSpeed);
     }
 
+    // HD look: hovering low to pick up or drop off, the rotors blow dust over the ground
+    if(active && (dist >= 0) && (dist < TILESIZE)) {
+        currentGame->getParticleSystem().addDownwash(realX.toFloat(), realY.toFloat(), currentGame->getGameCycleCount());
+    }
+
     if(AirUnit::update() == false) {
         return false;
     }

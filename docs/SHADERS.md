@@ -89,6 +89,9 @@ Particles of the HD look (`ParticleSystem`, not in the fog, fewer with a lower e
 - Damaged structures smoke below half of their health and burn below a quarter, with flickering light and hot air
   (`showDamage()`, the HD flames animation). Like the smoke of damaged units it depends only on the object and the game
   cycle, so it looks the same after loading a game. Test map: `tests/maps/hd_damage_test.ini`.
+- Working structures puff from their chimneys (`showWork()`): steam while a refinery unloads spice, smoke while a
+  factory builds; the last puffs fade when the work stops. Harvesters keep a cloud of spice dust at their scoop, and a
+  carryall that hovers to pick up or drop off blows a ring of dust over the ground (`addDownwash()`).
 
 **Daylight** (`Light Mood` in `[Video]`, options menu "Daylight"): noon (the default look), morning (cool, fresh),
 evening (low golden sun, deeper colors) or haze (dust in the air, flat light, more veils). `auto` gives every map its own,
