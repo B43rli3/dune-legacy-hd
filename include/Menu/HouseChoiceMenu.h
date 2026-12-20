@@ -26,12 +26,15 @@
 #include <GUI/DropDownBox.h>
 #include <GUI/PictureLabel.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <DataTypes.h>
 
 class HouseChoiceMenu : public MenuBase {
 public:
     HouseChoiceMenu();
     virtual ~HouseChoiceMenu();
+
+    void draw() override;
 
     void onChildWindowClose(Window* pChildWindow) override;
 
@@ -60,8 +63,8 @@ private:
     PictureButton   house2Button;
     PictureButton   house3Button;
 
-    PictureButton   houseLeftButton;
-    PictureButton   houseRightButton;
+    HDPictureButton houseLeftButton;
+    HDPictureButton houseRightButton;
 
     DropDownBox     supportBotDropDown;
     DropDownBox     enemyAIDropDown;
