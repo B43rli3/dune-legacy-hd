@@ -83,7 +83,7 @@ public:
         Sets the color of the progress bar overlay
         \param  color   the new color (COLOR_DEFAULT = default)
     */
-    /// HD look (F8): draw as a groove with a fill in the house color (opt-in)
+    /// HD look (F8): draw as a groove with a fill in the bar color (opt-in); black (shadow) bars are hidden
     void setHDBar(bool bHD) {
         bHDBar = bHD;
     }
@@ -136,10 +136,14 @@ public:
 
         if(bHDBar) {
             if(HDUI* pUI = HDUI::get()) {
-                // HD look: dark groove with a fill in the house color
+                // HD look: dark groove with a fill in the color of the bar (default: house color);
+                // black bars are the drop shadows of the classic look and are not drawn
+                if(color == COLOR_BLACK) {
+                    return;
+                }
                 const SDL_FRect track = { position.x - 1.0f, position.y - 2.0f, getSize().x + 2.0f, getSize().y + 4.0f };
                 pUI->drawPart(HDUI::Field, track);
-                const SDL_Color c = pUI->getGlowColor();
+                const SDL_Color c = (color == COLOR_DEFAULT) ? pUI->getGlowColor() : RGBA2SDL(color);
                 const SDL_FRect fill = { static_cast<float>(position.x) + 1.0f, static_cast<float>(position.y),
                                          std::max(0.0f, static_cast<float>(percent / 100.0 * (getSize().x - 2))), static_cast<float>(getSize().y) };
                 SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);

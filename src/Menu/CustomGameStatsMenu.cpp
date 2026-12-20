@@ -115,6 +115,7 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
             curHouseStat.houseHBox.addWidget(HSpacer::create(2));
             curHouseStat.progressBar1.setProgress( (maxBuiltValue == 0) ? 0.0f : (pHouse->getBuiltValue() * 100.0f / maxBuiltValue));
             curHouseStat.progressBar1.setDrawShadow(true);
+            curHouseStat.progressBar1.setHDBar(true);
             curHouseStat.progressBar1.setColor(progresscolor);
             curHouseStat.vBox1.addWidget(Spacer::create(), 0.5);
             curHouseStat.vBox1.addWidget(&curHouseStat.progressBar1, 12);
@@ -131,6 +132,7 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
             curHouseStat.houseHBox.addWidget(HSpacer::create(2));
             curHouseStat.progressBar2.setProgress( (maxDestroyedValue == 0) ? 0.0f : (pHouse->getDestroyedValue() * 100.0f / maxDestroyedValue));
             curHouseStat.progressBar2.setDrawShadow(true);
+            curHouseStat.progressBar2.setHDBar(true);
             curHouseStat.progressBar2.setColor(progresscolor);
             curHouseStat.vBox2.addWidget(Spacer::create(), 0.5);
             curHouseStat.vBox2.addWidget(&curHouseStat.progressBar2, 12);
@@ -147,6 +149,7 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
             curHouseStat.houseHBox.addWidget(HSpacer::create(2));
             curHouseStat.progressBar3.setProgress( (maxSpiceHarvested == 0.0f) ? 0.0f : (pHouse->getHarvestedSpice().toFloat() * 100.0f / maxSpiceHarvested));
             curHouseStat.progressBar3.setDrawShadow(true);
+            curHouseStat.progressBar3.setHDBar(true);
             curHouseStat.progressBar3.setColor(progresscolor);
             curHouseStat.vBox3.addWidget(Spacer::create(), 0.5);
             curHouseStat.vBox3.addWidget(&curHouseStat.progressBar3, 12);

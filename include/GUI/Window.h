@@ -260,9 +260,13 @@ public:
     /// extra text on the HD dialog where the classic picture has it baked in; rect relative to the window
     void addHDCaption(const std::string& text, const SDL_FRect& rect) { hdCaptions.emplace_back(text, rect); }
 
+    /// a dark field on the HD backdrop where the classic background picture has a frame; rect relative to the window
+    void addHDField(const SDL_FRect& rect) { hdFields.push_back(rect); }
+
 protected:
     std::string hdTitle;                                            ///< title of the HD dialog
     std::vector<std::pair<std::string, SDL_FRect>> hdCaptions;      ///< extra texts of the HD dialog
+    std::vector<SDL_FRect> hdFields;                                ///< fields on the HD backdrop
 
 
 
