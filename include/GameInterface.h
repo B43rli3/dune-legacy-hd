@@ -122,5 +122,8 @@ private:
 
     /// HD look (F8): metal panels instead of the classic bars; credits, power and spice in the HD style
     void drawHDIndicators();
+    float               hdShownCredits = -1.0f; ///< HD look: the credits counter rolls toward the real value
+    float               hdCreditsFlash = 0.0f;  ///< HD look: > 0 after a gain (green), < 0 after a payment (warn), fades to 0
+    Uint64              hdLastDrawTicks = 0;
 };
     #endif // GAMEINTERFACE_H

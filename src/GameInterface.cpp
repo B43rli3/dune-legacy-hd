@@ -231,28 +231,67 @@ void GameInterface::drawHDIndicators() {
     } else {
         power = 0.5f * static_cast<float>(pLocalHouse->getProducedPower()) / static_cast<float>(pLocalHouse->getPowerRequirement());
     }
-    drawVerticalBar(sideX + 13.0f, power, pUI->getColor((power >= 0.5f) ? "ok" : "bad"));
+    // low power: the red bar pulses, like a warning light
+    SDL_Color powerColor = pUI->getColor((power >= 0.5f) ? "ok" : "bad");
+    if(power < 0.5f) {
+        const float p = 0.55f + 0.45f * HDUI::pulse(0.9f);
+        powerColor = SDL_Color{ static_cast<Uint8>(powerColor.r * p), static_cast<Uint8>(powerColor.g * p), static_cast<Uint8>(powerColor.b * p), 255 };
+    }
+    drawVerticalBar(sideX + 13.0f, power, powerColor);
 
     float spice = 0.0f;
     if(pLocalHouse->getCapacity() > 0) {
         spice = (pLocalHouse->getStoredCredits() / pLocalHouse->getCapacity()).toFloat();
     }
-    drawVerticalBar(sideX + 19.5f, spice, pUI->getColor("sand_hi"));
+    // storage almost full: the spice bar pulses toward white (build silos)
+    SDL_Color spiceColor = pUI->getColor("sand_hi");
+    if(spice >= 0.9f) {
+        const float p = 0.35f * HDUI::pulse(1.1f);
+        spiceColor = SDL_Color{ static_cast<Uint8>(spiceColor.r + (255 - spiceColor.r) * p), static_cast<Uint8>(spiceColor.g + (255 - spiceColor.g) * p),
+                                static_cast<Uint8>(spiceColor.b + (255 - spiceColor.b) * p), 255 };
+    }
+    drawVerticalBar(sideX + 19.5f, spice, spiceColor);
 
-    // credits: dark field, "Credits" label and Rajdhani digits in fixed cells (0.55 em), so the counter does not wobble
+    // credits: the counter rolls toward the real value (fast for big jumps), flashes green on income and warm on payments
+    const auto credits = pLocalHouse->getCredits();
+    const float target = static_cast<float>((credits < 0) ? 0 : credits);
+    const Uint64 now = SDL_GetTicks();
+    const float dt = (hdLastDrawTicks == 0) ? 0.0f : std::clamp(static_cast<float>(now - hdLastDrawTicks) / 1000.0f, 0.0f, 0.1f);
+    hdLastDrawTicks = now;
+    if(hdShownCredits < 0.0f || dt == 0.0f) {
+        hdShownCredits = target;
+    } else if(hdShownCredits != target) {
+        const float diff = target - hdShownCredits;
+        const float step = std::max(std::abs(diff) * 8.0f, 60.0f) * dt;
+        hdShownCredits = (std::abs(diff) <= step) ? target : hdShownCredits + std::copysign(step, diff);
+        // strength by the size of the change: a harvester's trickle tints a little, a big payment flashes fully
+        const float strength = std::max((diff > 0.0f) == (hdCreditsFlash > 0.0f) ? std::abs(hdCreditsFlash) : 0.0f, std::min(1.0f, 0.3f + std::abs(diff) / 200.0f));
+        hdCreditsFlash = (diff > 0.0f) ? strength : -strength;
+    }
+    if(hdShownCredits == target) {
+        hdCreditsFlash = (hdCreditsFlash > 0.0f) ? std::max(0.0f, hdCreditsFlash - dt * 2.5f) : std::min(0.0f, hdCreditsFlash + dt * 2.5f);
+    }
+
+    // dark field, "Credits" label and Rajdhani digits in fixed cells (0.55 em), so the counter does not wobble
     const SDL_FRect field = { sideX + 24.0f, 129.0f, static_cast<float>(sideBar.getSize().x) - 29.0f, 16.0f };
     SDL_Color glow = pUI->getGlowColor();
-    glow.a = 70;
+    glow.a = static_cast<Uint8>(70.0f + 150.0f * std::abs(hdCreditsFlash));
     pUI->drawPart(HDUI::Field, field, glow);
     pUI->drawText(_("Credits"), HDUI::Body, 9.0f, pUI->getColor("text_dim"), SDL_FRect{ field.x + 5.0f, field.y, field.w, field.h }, HDUI::Align::Left);
 
-    const auto credits = pLocalHouse->getCredits();
-    const std::string digits = std::to_string((credits < 0) ? 0 : credits);
+    SDL_Color digitColor = pUI->getColor("text");
+    if(hdCreditsFlash != 0.0f) {
+        const SDL_Color tint = pUI->getColor((hdCreditsFlash > 0.0f) ? "ok" : "warn");
+        const float t = std::abs(hdCreditsFlash);
+        digitColor = SDL_Color{ static_cast<Uint8>(digitColor.r + (tint.r - digitColor.r) * t), static_cast<Uint8>(digitColor.g + (tint.g - digitColor.g) * t),
+                                static_cast<Uint8>(digitColor.b + (tint.b - digitColor.b) * t), 255 };
+    }
+    const std::string digits = std::to_string(static_cast<int>(std::lround(hdShownCredits)));
     constexpr float digitSize = 13.0f;
     const float cell = 0.55f * digitSize;
     float x = field.x + field.w - 5.0f - cell * static_cast<float>(digits.size());
     for(char c : digits) {
-        pUI->drawText(std::string(1, c), HDUI::Title, digitSize, pUI->getColor("text"), SDL_FRect{ x, field.y, cell, field.h }, HDUI::Align::Center);
+        pUI->drawText(std::string(1, c), HDUI::Title, digitSize, digitColor, SDL_FRect{ x, field.y, cell, field.h }, HDUI::Align::Center);
         x += cell;
     }
 }

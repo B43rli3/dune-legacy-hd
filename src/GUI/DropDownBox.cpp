@@ -230,7 +230,7 @@ void DropDownBox::draw(Point position) {
         const float arrowW = static_cast<float>(openListBoxButton.getSize().x);
         const float sizePx = std::clamp(rect.h * 0.62f, 10.0f, 17.0f);
         const SDL_FRect textRect = { rect.x + 5.0f, rect.y, rect.w - arrowW - 8.0f, rect.h };
-        pUI->drawText(getSelectedEntry(), HDUI::Body, sizePx, pUI->getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+        pUI->drawText(getSelectedEntry(), HDUI::Body, pUI->fitTextSize(getSelectedEntry(), HDUI::Body, sizePx, textRect.w), pUI->getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
         const float side = std::min(arrowW, rect.h) - 4.0f;
         const SDL_FRect arrowRect = { rect.x + rect.w - arrowW + (arrowW - side) / 2.0f - 1.0f, rect.y + (rect.h - side) / 2.0f, side, side };
         pUI->drawIcon(HDIcon::Chevron, arrowRect, !isEnabled());

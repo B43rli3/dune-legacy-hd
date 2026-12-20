@@ -24,6 +24,8 @@
 #include <GUI/TextButton.h>
 #include <misc/SDL2pp.h>
 
+#include <map>
+
 #define ARROWBTN_WIDTH 48
 #define ARROWBTN_HEIGHT 16
 #define BUILDERBTN_HEIGHT 55
@@ -174,6 +176,13 @@ private:
     std::string     tooltipText;
     Uint32          lastMouseMovement;
     Point           lastMousePos;
+
+    // HD look: animation state of the slots (by item id)
+    std::map<int, float> hdHoverFade;   ///< 0..1, fades in and out with the mouse
+    std::map<int, float> hdClickFlash;  ///< 1 after a click, fades to 0
+    int             hdLastHoverItem = -1;
+    Uint64          hdLastDrawTicks = 0;
+    bool            hdWasReady = false;
 };
 
 #endif //BUILDERLIST_H

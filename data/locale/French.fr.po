@@ -1409,7 +1409,7 @@ msgstr ""
 
 #: src/GUI/dune/GameOptionsWindow.cpp:32
 msgid "Game Options"
-msgstr ""
+msgstr "Options de jeu"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:45
 msgid "Start with Explored Map"
@@ -2964,19 +2964,19 @@ msgid "Enemy AI"
 msgstr "IA ennemie"
 
 msgid "Enemy AI: Campaign AI"
-msgstr "IA ennemie : IA de campagne"
+msgstr "IA : campagne"
 
 msgid "Enemy AI: QuantBot Easy"
-msgstr "IA ennemie : QuantBot facile"
+msgstr "IA : QuantBot facile"
 
 msgid "Enemy AI: QuantBot Medium"
-msgstr "IA ennemie : QuantBot moyen"
+msgstr "IA : QuantBot moyen"
 
 msgid "Enemy AI: QuantBot Hard"
-msgstr "IA ennemie : QuantBot difficile"
+msgstr "IA : QuantBot difficile"
 
 msgid "Enemy AI: QuantBot Brutal"
-msgstr "IA ennemie : QuantBot brutal"
+msgstr "IA : QuantBot brutal"
 
 msgid "(AI Support)"
 msgstr "(Soutien IA)"
