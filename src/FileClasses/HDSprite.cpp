@@ -48,7 +48,7 @@ const std::array<SDL_Color, 6> accentColors = { {
     houseColors[4], houseColors[5],
 } };
 
-HDImage decodePNG(const std::vector<uint8_t>& fileData) {
+HDImage decodePNG(const ByteBuffer& fileData) {
     HDImage img;
     unsigned char* out = nullptr;
     unsigned int w = 0;
@@ -60,7 +60,7 @@ HDImage decodePNG(const std::vector<uint8_t>& fileData) {
     img.width = static_cast<int>(w);
     img.height = static_cast<int>(h);
     img.pixels.assign(out, out + static_cast<size_t>(w) * h * 4);
-    free(out);
+    LargeMemory::release(out);      // allocated by lodepng
     return img;
 }
 

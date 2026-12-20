@@ -39,9 +39,9 @@ namespace {
     constexpr const char* LEVEL_DIR[3] = { "x1", "x2", "x4" };
     constexpr size_t TEXT_CACHE_SIZE = 256;
 
-    std::vector<uint8_t> readWholeFile(const std::string& filename) {
+    ByteBuffer readWholeFile(const std::string& filename) {
         sdl2::RWops_ptr rw = pFileManager->openFile(filename);
-        std::vector<uint8_t> data;
+        ByteBuffer data;
         const Sint64 size = SDL_GetIOSize(rw.get());
         if(size > 0) {
             data.resize(static_cast<size_t>(size));
@@ -240,7 +240,7 @@ TTF_Font* HDUI::getFont(Font font, int pixelSize) {
     if(iter != fonts.end()) {
         return iter->second.get();
     }
-    const std::vector<uint8_t>& data = fontData[font];
+    const ByteBuffer& data = fontData[font];
     TTF_Font* pFont = TTF_OpenFontIO(SDL_IOFromConstMem(data.data(), data.size()), true, static_cast<float>(pixelSize));
     if(pFont == nullptr) {
         SDL_Log("Warning: HD UI font cannot be opened: %s", SDL_GetError());
