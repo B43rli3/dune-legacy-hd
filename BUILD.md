@@ -232,7 +232,18 @@ cmake --build build --config Release
 
 ## Distribution Builds
 
-For creating distributable installers/packages:
+Packages of the HD version that run without any developer tools, made from a finished release build:
+
+```bash
+python tools/package/package.py windows --build build-win --msys C:/msys64   # zip with all DLLs
+python3 tools/package/package.py mac --build build                           # zip with the app and all libraries
+```
+
+The zip is in `dist/`. Only files that git tracks get in, and the script stops if it finds an original file of Dune II.
+On GitHub: Actions > Build Dune Legacy > Run workflow (by hand only).
+
+The older ways for creating distributable installers/packages. They copy everything in `data/`, so never pass on a
+package made this way if the files of Dune II are there:
 
 ### macOS: DMG Installer
 

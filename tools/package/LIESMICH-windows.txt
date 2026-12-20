@@ -1,0 +1,26 @@
+Dune Legacy HD für Windows (Stand @VERSION@)
+
+So startest du das Spiel:
+
+1. Entpacke das ganze Zip in einen Ordner, zum Beispiel in "Dokumente". Aus dem Zip heraus startet das Spiel nicht.
+
+2. Kopiere die Dateien deines eigenen Dune II dazu. Aus rechtlichen Gründen sind sie nicht enthalten.
+   Sie gehören in diesen Ordner, direkt neben dunelegacy.exe (dort liegt auch schon LEGACY.PAK):
+
+     ATRE.PAK  DUNE.PAK  ENGLISH.PAK  FINALE.PAK  HARK.PAK  INTRO.PAK  INTROVOC.PAK
+     MENTAT.PAK  MERC.PAK  ORDOS.PAK  SCENARIO.PAK  SOUND.PAK  VOC.PAK
+     und für Deutsch GERMAN.PAK, für Französisch FRENCH.PAK
+
+   Möglich ist auch der Ordner %APPDATA%\dunelegacy\data. Dann findet jede neue Version die Dateien von selbst.
+
+3. Starte dunelegacy.exe.
+
+Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das Programm nicht signiert ist.
+Fehlt eine Datei, zeigt das Spiel beim Start, welche es ist und wohin sie gehört.
+
+Voraussetzung: Windows 10 oder 11 mit 64 Bit.
+Spielstände und Einstellungen liegen in %APPDATA%\dunelegacy.
+
+Dune Legacy ist freie Software unter der GNU GPL (COPYING.txt).
+Quelltext: @SOURCE@ (Stand @VERSION@)
+Die Lizenzen der mitgelieferten Bibliotheken stehen im Ordner "licenses".
