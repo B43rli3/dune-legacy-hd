@@ -247,6 +247,10 @@ public:
     */
     void toggleHDGraphics();
 
+    /// loads the HD pictures of units, structures and explosions, does nothing if they are loaded or HD is off
+    void preloadHDGraphics();
+    int preloadTime = 0;        ///< ms, not counted as game time
+
     /// draws the last classic/HD frame over the new one while the switch fades (0.3 s)
     void drawHDSwitchFade();
 
