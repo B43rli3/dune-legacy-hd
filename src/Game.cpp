@@ -2484,7 +2484,14 @@ void Game::setupView()
 }
 
 
+std::string Game::testSavegameEveryGame;
+int Game::testSavegameSeconds = 0;
+
 void Game::runMainLoop() {
+    if(testSavegameFile.empty() && !testSavegameEveryGame.empty()) {
+        testSavegameFile = testSavegameEveryGame;
+        testScreenshotCycle = gameCycleCount + MILLI2CYCLES(testSavegameSeconds * 1000);
+    }
     SDL_Log("Starting game...");
     initializeGameLoop();
 

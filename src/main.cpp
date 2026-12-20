@@ -1308,6 +1308,8 @@ int main(int argc, char *argv[]) {
                     runTestMap(testMapFile, testScreenshotFile, testSeconds);
                     bExitGame = true;
                 } else {
+                    Game::testSavegameEveryGame = testSavegame;
+                    Game::testSavegameSeconds = testSeconds;
                     SDL_Log("Starting main menu...");
                     int menuResult = MainMenu().showMenu();
                     if (menuResult == MENU_QUIT_DEFAULT) {

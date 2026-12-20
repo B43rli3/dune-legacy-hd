@@ -871,6 +871,10 @@ public:
     /// Automated determinism test (--test-savegame): save the game to this file right after game cycle testScreenshotCycle
     /// and quit; two runs (e.g. HD and classic) must give the same file
     std::string testSavegameFile;
+    /// --test-savegame without --test-map: every game started from the menu (e.g. a network game) saves itself
+    /// after testSavegameSeconds, so the files of two network players can be compared
+    static std::string testSavegameEveryGame;
+    static int testSavegameSeconds;
     Uint32      testScreenshotCycle = 0;
     /// --test-select: select all own units once the game runs (to check selection boxes)
     bool        testSelectAll = false;
