@@ -1069,7 +1069,7 @@ void ParticleSystem::showWork(Uint32 seed, float x, float y, float scale, Uint32
 
 void ParticleSystem::addDownwash(float x, float y, Uint32 cycle) {
     const float strength = std::min(1.0f, currentGame->getEffectStrength());
-    if(!isEnabled() || (strength <= 0.0f) || (cycle % 3 != 0) || Tile::isWorldPosHiddenInHD(x, y)) {
+    if(!isEnabled() || (strength <= 0.0f) || (cycle % 2 != 0) || Tile::isWorldPosHiddenInHD(x, y)) {
         return;
     }
     const int tileX = static_cast<int>(std::floor(x / TILESIZE));
@@ -1078,21 +1078,21 @@ void ParticleSystem::addDownwash(float x, float y, Uint32 cycle) {
         return;
     }
     const Tile* pTile = currentGameMap->getTile(tileX, tileY);
-    SDL_Color color = { 150, 140, 128, 255 };       // rock and concrete: only a little dust
-    float alpha = 0.3f;
+    SDL_Color color = { 176, 166, 152, 255 };       // rock and concrete: less dust, but light enough to be seen
+    float alpha = 0.5f;
     if(pTile->isSpice()) {
-        color = { 200, 124, 66, 255 };
-        alpha = 0.5f;
+        color = { 210, 132, 72, 255 };
+        alpha = 0.7f;
     } else if(pTile->isSand() || pTile->isDunes()) {
-        color = { 226, 196, 146, 255 };
-        alpha = 0.5f;
+        color = { 236, 210, 162, 255 };
+        alpha = 0.7f;
     }
     // the wind of the rotors pushes the dust outwards in a ring
-    for(int i = 0; i < 2; i++) {
+    for(int i = 0; i < 3; i++) {
         const float direction = random(0.0f, 6.2832f);
-        const float distance = random(14.0f, 30.0f);
-        addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 10.0f, random(30.0f, 46.0f), color,
-                alpha * strength, 0.02f, cycle, static_cast<Uint32>(random(30.0f, 50.0f)));
+        const float distance = random(10.0f, 34.0f);
+        addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 16.0f, random(44.0f, 64.0f), color,
+                alpha * strength, 0.02f, cycle, static_cast<Uint32>(random(40.0f, 64.0f)));
         Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
         const float v = random(1.0f, 1.8f);
         p.vx = v * std::cos(direction);
