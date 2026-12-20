@@ -914,6 +914,7 @@ private:
     bool    bReplay = false;                    ///< Is this game actually a replay
 
     bool    bShowFPS = false;                   ///< Show the FPS
+    bool    bShowHotkeys = false;               ///< HD hotkey overview (F9)
 
     SDL_Texture* hdSwitchFadeTexture = nullptr; ///< last frame before the Classic/HD switch (F8), faded out over the new look
     Uint32  hdSwitchFadeStart = 0;              ///< SDL_GetTicks() of the last Classic/HD switch, 0 = no fade running

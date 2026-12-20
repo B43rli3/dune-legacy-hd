@@ -108,7 +108,7 @@ bool HDRadar::updateDetail(int mapSizeX, int mapSizeY) {
 }
 
 void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY,
-                   const std::function<Uint32 (int, int)>& terrainColor, const std::vector<Mark>& marks, const SDL_FRect& viewTiles) {
+                   const std::function<Uint32 (int, int)>& terrainColor, const std::vector<Mark>& marks, const SDL_FRect& viewTiles, bool bNewTerrain) {
     if(mapSizeX <= 0 || mapSizeY <= 0) {
         return;
     }
@@ -117,7 +117,12 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     const float originY = static_cast<float>(radarPosition.y + scaleInfo.offsetY);
     const SDL_FRect mapRect = { originX, originY, static_cast<float>(scaleInfo.scaledWidth), static_cast<float>(scaleInfo.scaledHeight) };
 
-    if((mapSizeX <= MAX_TEXTURE_SIZE) && (mapSizeY <= MAX_TEXTURE_SIZE) && updateDetail(mapSizeX, mapSizeY)) {
+    // without bNewTerrain the textures of the last time are drawn again (as long as there are any of the right size)
+    if(!bNewTerrain && (mapSizeX <= MAX_TEXTURE_SIZE) && (mapSizeY <= MAX_TEXTURE_SIZE) && detailTexture && coverTexture
+       && (detailMapX == mapSizeX) && (detailMapY == mapSizeY) && (textureWidth == mapSizeX) && (textureHeight == mapSizeY)) {
+        SDL_RenderTexture(renderer, detailTexture.get(), nullptr, &mapRect);
+        SDL_RenderTexture(renderer, coverTexture.get(), nullptr, &mapRect);
+    } else if((mapSizeX <= MAX_TEXTURE_SIZE) && (mapSizeY <= MAX_TEXTURE_SIZE) && updateDetail(mapSizeX, mapSizeY)) {
         // detailed terrain, then the cover (unexplored black, fog darker) as a smoothly scaled texture: soft edges
         SDL_RenderTexture(renderer, detailTexture.get(), nullptr, &mapRect);
 
@@ -157,9 +162,10 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
             textureWidth = texW;
             textureHeight = texH;
             pixels.assign(static_cast<size_t>(texW) * texH * 4, 0);
+            bNewTerrain = true;
         }
 
-        for(int y = 0; y < texH; y++) {
+        for(int y = 0; (y < texH) && bNewTerrain; y++) {
             const int tileY = (texH == mapSizeY) ? y : (y * mapSizeY) / texH;
             Uint8* p = pixels.data() + static_cast<size_t>(y) * texW * 4;
             for(int x = 0; x < texW; x++, p += 4) {
@@ -171,7 +177,9 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
                 p[3] = 255;
             }
         }
-        SDL_UpdateTexture(terrainTexture.get(), nullptr, pixels.data(), texW * 4);
+        if(bNewTerrain) {
+            SDL_UpdateTexture(terrainTexture.get(), nullptr, pixels.data(), texW * 4);
+        }
 
         SDL_RenderTexture(renderer, terrainTexture.get(), nullptr, &mapRect);
     }
@@ -193,14 +201,22 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
         }
         return SDL_FRect{ originX + mark.x * s, originY + mark.y * s, std::max(1.5f, mark.w * s), std::max(1.5f, mark.h * s) };
     };
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
+    // one draw call for everything: hundreds of rectangles with changing colors would each be a draw call of their own
+    vertices.clear();
+    auto addRect = [&](float x, float y, float w, float h, SDL_Color c) {
+        const SDL_FColor color = { c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f };
+        for(const SDL_FPoint corner : { SDL_FPoint{ x, y }, SDL_FPoint{ x + w, y }, SDL_FPoint{ x + w, y + h },
+                                        SDL_FPoint{ x, y }, SDL_FPoint{ x + w, y + h }, SDL_FPoint{ x, y + h } }) {
+            vertices.push_back({ corner, color, { 0.0f, 0.0f } });
+        }
+    };
     for(const Mark& mark : marks) {
         if(mark.bUnit && mark.angle >= 0) {
             continue;   // arrow heads get their own edge
         }
         const SDL_FRect r = markRect(mark);
         const float e = mark.bUnit ? 0.75f : 0.5f;
-        fillRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e);
+        addRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e, SDL_Color{ 0, 0, 0, 160 });
     }
     for(int pass = 0; pass < 2; pass++) {
         // structures below, units on top
@@ -221,25 +237,23 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
                 const auto arrow = [&](float grow, SDL_Color col) {
                     const float l = len + grow;
                     const SDL_FColor fc = { col.r / 255.0f, col.g / 255.0f, col.b / 255.0f, col.a / 255.0f };
-                    const SDL_Vertex v[3] = {
-                        { SDL_FPoint{ cx + dx * l * 0.6f, cy + dy * l * 0.6f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
-                        { SDL_FPoint{ cx - dx * l * 0.4f - dy * l * 0.45f, cy - dy * l * 0.4f + dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
-                        { SDL_FPoint{ cx - dx * l * 0.4f + dy * l * 0.45f, cy - dy * l * 0.4f - dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
-                    };
-                    SDL_RenderGeometry(renderer, nullptr, v, 3, nullptr, 0);
+                    vertices.push_back({ SDL_FPoint{ cx + dx * l * 0.6f, cy + dy * l * 0.6f }, fc, SDL_FPoint{ 0.0f, 0.0f } });
+                    vertices.push_back({ SDL_FPoint{ cx - dx * l * 0.4f - dy * l * 0.45f, cy - dy * l * 0.4f + dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } });
+                    vertices.push_back({ SDL_FPoint{ cx - dx * l * 0.4f + dy * l * 0.45f, cy - dy * l * 0.4f - dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } });
                 };
                 arrow(1.6f, SDL_Color{ 0, 0, 0, 170 });
                 arrow(0.0f, SDL_Color{ c.r, c.g, c.b, 255 });
                 continue;
             }
-            SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
-            fillRect(r.x, r.y, r.w, r.h);
+            addRect(r.x, r.y, r.w, r.h, SDL_Color{ c.r, c.g, c.b, 255 });
             if(mark.bUnit) {
                 // light top edge: a hint of volume
-                SDL_SetRenderDrawColor(renderer, 255, 255, 255, 70);
-                fillRect(r.x, r.y, r.w, std::max(0.5f, r.h * 0.35f));
+                addRect(r.x, r.y, r.w, std::max(0.5f, r.h * 0.35f), SDL_Color{ 255, 255, 255, 70 });
             }
         }
+    }
+    if(!vertices.empty()) {
+        SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(vertices.size()), nullptr, 0);
     }
 
     // alerts: three rings run out from the place, then fade; the place keeps a small blinking dot meanwhile

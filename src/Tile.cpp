@@ -283,11 +283,20 @@ void Tile::assignUndergroundUnit(Uint32 newObjectID) {
     assignedUndergroundUnitList.push_back(newObjectID);
 }
 
-void Tile::blitGround(int xPos, int yPos) {
-    // a classic structure hides the ground completely, an HD structure is transparent around its body
-    const bool bStructure = hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure();
-    if (bStructure && (static_cast<StructureBase*>(getNonInfantryGroundObject())->getHDStructureSprite() == nullptr))
+bool Tile::isGroundHidden() const {
+    return hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure()
+           && (static_cast<StructureBase*>(getNonInfantryGroundObject())->getHDStructureSprite() == nullptr);
+}
+
+bool Tile::isTerrainVisible() const {
+    return !isGroundHidden() && ((destroyedStructureTile == DestroyedStructure_None) || (destroyedStructureTile == DestroyedStructure_Wall)
+                                 || (pGFXManager->getHDSprite(ObjPic_DestroyedStructure) != nullptr));
+}
+
+void Tile::blitGround(int xPos, int yPos, bool bHDTerrainDrawn) {
+    if (isGroundHidden())
         return;
+    const bool bStructure = hasANonInfantryGroundObject() && getNonInfantryGroundObject()->isAStructure();
 
     const auto tileIndex = getTerrainTile();
     const auto indexX = tileIndex % NUM_TERRAIN_TILES_X;
@@ -299,11 +308,8 @@ void Tile::blitGround(int xPos, int yPos) {
     const HDSprite* pHDRuin = (destroyedStructureTile != DestroyedStructure_None) ? pGFXManager->getHDSprite(ObjPic_DestroyedStructure) : nullptr;
 
     //draw terrain
-    if (destroyedStructureTile == DestroyedStructure_None || destroyedStructureTile == DestroyedStructure_Wall || pHDRuin != nullptr) {
-        const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
-        if((pHDTerrain == nullptr) || !pHDTerrain->draw(renderer, *this, xPos, yPos, zoomed_tilesize)) {
-            sdl3::renderTexture(renderer, sprite[currentZoomlevel], &source, &drawLocation);
-        }
+    if (isTerrainVisible() && !(bHDTerrainDrawn && HDTerrain::coversTerrain(getDrawnType()))) {
+        sdl3::renderTexture(renderer, sprite[currentZoomlevel], &source, &drawLocation);
     }
 
     // concrete: without the pack it looks like rock in HD, the variant depends on the place

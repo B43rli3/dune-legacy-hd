@@ -55,9 +55,11 @@ public:
         \param terrainColor     color (RGBA as in Colors.h) of a tile without units and structures
         \param marks            units and structures
         \param viewTiles        the visible part of the map, in tiles (left, top, width, height)
+        \param bNewTerrain      false: the terrain has not changed since the last time, terrainColor is not asked
+                                (unless there is no picture of it yet)
     */
     void draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY,
-              const std::function<Uint32 (int, int)>& terrainColor, const std::vector<Mark>& marks, const SDL_FRect& viewTiles);
+              const std::function<Uint32 (int, int)>& terrainColor, const std::vector<Mark>& marks, const SDL_FRect& viewTiles, bool bNewTerrain = true);
 
     /**
         Detailed terrain (HUD variant A, "a real mini map"): the HD terrain is drawn into a texture with several pixels
@@ -108,6 +110,7 @@ private:
     int textureWidth = 0;
     int textureHeight = 0;
     std::vector<Uint8> pixels;
+    std::vector<SDL_Vertex> vertices;       ///< all marks as triangles, drawn with one draw call
 };
 
 #endif // HDRADAR_H

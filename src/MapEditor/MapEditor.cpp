@@ -1506,12 +1506,16 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
         return ((x >= 0) && (x < map.getSizeX()) && (y >= 0) && (y < map.getSizeY())) ? getTerrain(x, y) : -1;
     };
 
+    const bool bHDTerrainDrawn = (pHDTerrain != nullptr) && pHDTerrain->drawArea(renderer,
+        SDL_Rect{ TopLeftTile.x, TopLeftTile.y, BottomRightTile.x - TopLeftTile.x + 1, BottomRightTile.y - TopLeftTile.y + 1 },
+        typeAt, [](int, int) { return true; },
+        pScreenborder->world2screenX(TopLeftTile.x*TILESIZE), pScreenborder->world2screenY(TopLeftTile.y*TILESIZE), zoomedTilesize);
+
     /* draw ground */
     for(int y = TopLeftTile.y; y <= BottomRightTile.y; y++) {
         for(int x = TopLeftTile.x; x <= BottomRightTile.x; x++) {
 
-            if((pHDTerrain != nullptr) && pHDTerrain->draw(renderer, x, y, typeAt, pScreenborder->world2screenX(x*TILESIZE),
-                                                           pScreenborder->world2screenY(y*TILESIZE), zoomedTilesize)) {
+            if(bHDTerrainDrawn && HDTerrain::coversTerrain(getTerrain(x, y))) {
                 continue;
             }
 

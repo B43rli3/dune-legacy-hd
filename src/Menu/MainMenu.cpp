@@ -31,6 +31,7 @@
 #include <Menu/ModMenu.h>
 #include <Menu/AboutMenu.h>
 #include <GUI/dune/HDMenuDecor.h>
+#include <HDUI.h>
 
 MainMenu::MainMenu()
 {
@@ -63,10 +64,13 @@ MainMenu::MainMenu()
     SDL_Rect dest3 = calcAlignedDrawingRect(pMenuButtonBorder);
     dest3.y = dest3.y + getHeight(pMenuButtonBorder)/2 + 59;
     windowWidget.addWidget(&buttonBorder, dest3);
-    HDMenuDecor::panel(buttonBorder);
+    // the classic border fits 5 buttons; with Mods and About there are 7: in the HD look the panel and the button column grow,
+    // so the last button is not squeezed (the classic look stays as it was)
+    const int hdExtra = (HDUI::get() != nullptr) ? 20 : 0;
+    HDMenuDecor::panel(buttonBorder, static_cast<float>(hdExtra));
 
     // set up menu buttons
-    windowWidget.addWidget(&MenuButtons,Point((getRendererWidth() - 160)/2,getRendererHeight()/2 + 64),Point(160,111));
+    windowWidget.addWidget(&MenuButtons,Point((getRendererWidth() - 160)/2,getRendererHeight()/2 + 64),Point(160,111 + hdExtra));
 
     singlePlayerButton.setText(_("SINGLE PLAYER"));
     singlePlayerButton.setOnClick(std::bind(&MainMenu::onSinglePlayer, this));

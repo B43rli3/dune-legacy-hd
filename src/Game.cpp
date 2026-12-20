@@ -17,6 +17,7 @@
 
 #include <Game.h>
 #include <HDUI.h>
+#include <GUI/dune/HDHotkeyHelp.h>
 #include <main.h>
 #include <misc/MemoryLog.h>
 #include <cstdarg>
@@ -1738,10 +1739,16 @@ void Game::drawWorld()
     const auto y2 = BottomRightTile.y + 1;
 
     /* draw ground */
+    const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+    const bool bHDTerrainDrawn = (pHDTerrain != nullptr) && pHDTerrain->drawArea(renderer, SDL_Rect{ x1, y1, x2 - x1, y2 - y1 },
+        // fogged tiles: as the player saw them last
+        [](int x, int y) { return currentGameMap->tileExists(x, y) ? currentGameMap->getTile(x, y)->getDrawnType() : -1; },
+        [](int x, int y) { return currentGameMap->getTile(x, y)->isTerrainVisible(); },
+        screenborder->world2screenX(x1*TILESIZE), screenborder->world2screenY(y1*TILESIZE), world2zoomedWorld(TILESIZE));
     currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
+        [bHDTerrainDrawn](Tile& t) {
             t.blitGround(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
+                screenborder->world2screenY(t.getLocation().y*TILESIZE), bHDTerrainDrawn);
         });
 
     /* draw tracks and craters */
@@ -2097,6 +2104,11 @@ void Game::drawScreen()
 ///////////draw game bar
     pInterface->draw(Point(0,0));
     pInterface->drawOverlay(Point(0,0));
+
+    // HD hotkey overview (F9) over the map
+    if(bShowHotkeys && HDUI::get() != nullptr) {
+        HDHotkeyHelp::draw(SDL_FRect{ 0.0f, static_cast<float>(topBarPos.h), static_cast<float>(sideBarPos.x), HDUI::getLogicalScreenSize().y - static_cast<float>(topBarPos.h) });
+    }
 
     // draw chat message currently typed
     if(chatMode) {
@@ -4347,6 +4359,13 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             // a held key must not switch back and forth (and rewrite the config file every time)
             if(keyboardEvent.repeat == 0) {
                 toggleHDGraphics();
+            }
+        } break;
+
+        case SDLK_F9: {
+            // HD look: overview of all hotkeys (labelled after the keyboard layout)
+            if(HDUI::get() != nullptr) {
+                bShowHotkeys = !bShowHotkeys;
             }
         } break;
 

@@ -251,61 +251,18 @@ bool SoftFog::drawShaderFog(const SDL_Rect& dest, int firstTileX, int firstTileY
     return true;
 }
 
-void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
-    // one extra tile on every side, so the blur at the screen border sees the neighbors
-    const int tx1 = x1 - 1;
-    const int ty1 = y1 - 1;
-    const int tilesX = x2 - x1 + 3;
-    const int tilesY = y2 - y1 + 3;
-    if(tilesX <= 0 || tilesY <= 0) {
-        return;
-    }
-
+bool SoftFog::updateTexture(int tilesX, int tilesY, bool bShader) {
     const int w = tilesX * TEXELS_PER_TILE;
     const int h = tilesY * TEXELS_PER_TILE;
-
-    if((pTexture == nullptr) || (w != textureW) || (h != textureH)) {
-        if(pTexture != nullptr) {
-            SDL_DestroyTexture(pTexture);
-        }
-        pTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h));
-        if(pTexture == nullptr) {
-            return;
-        }
-        SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(pTexture, SDL_SCALEMODE_LINEAR);
-        textureW = w;
-        textureH = h;
-    }
-
-    shroud.assign(static_cast<size_t>(w*h), 0.0f);
-    fog.assign(static_cast<size_t>(w*h), 0.0f);
+    shroud.resize(static_cast<size_t>(w*h));
+    fog.resize(static_cast<size_t>(w*h));
     tmp.resize(static_cast<size_t>(w*h));
-
-    // hard values per tile
-    std::vector<uint8_t> tileShroud(static_cast<size_t>(tilesX*tilesY));
-    std::vector<uint8_t> tileFog(static_cast<size_t>(tilesX*tilesY));
-    for(int ty = 0; ty < tilesY; ty++) {
-        for(int tx = 0; tx < tilesX; tx++) {
-            const int x = tx1 + tx;
-            const int y = ty1 + ty;
-            bool bShroud = true;
-            bool bFog = false;
-            if(currentGameMap->tileExists(x, y)) {
-                const Tile* pTile = currentGameMap->getTile(x, y);
-                bShroud = !pTile->isExploredByTeam(teamID);
-                bFog = bFogOfWar && !bShroud && pTile->isFoggedByTeam(teamID);
-            }
-            tileShroud[ty*tilesX + tx] = bShroud ? 1 : 0;
-            tileFog[ty*tilesX + tx] = bFog ? 1 : 0;
-        }
-    }
 
     for(int y = 0; y < h; y++) {
         for(int x = 0; x < w; x++) {
             const int t = (y / TEXELS_PER_TILE)*tilesX + (x / TEXELS_PER_TILE);
-            shroud[y*w + x] = tileShroud[t];
-            fog[y*w + x] = tileFog[t];
+            shroud[y*w + x] = (tiles[t] & TILE_SHROUD) ? 1.0f : 0.0f;
+            fog[y*w + x] = (tiles[t] & TILE_FOG) ? 1.0f : 0.0f;
         }
     }
 
@@ -313,20 +270,21 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     // into the open side, unexplored and fogged tiles stay completely covered. The hard mask is grown by one texel
     // into the open side first, so the linear filtering of the texture cannot lighten the covered tiles' edges.
     for(std::vector<float>* pGrid : { &shroud, &fog }) {
-        std::vector<float> hard = *pGrid;
+        if(std::find(pGrid->begin(), pGrid->end(), 1.0f) == pGrid->end()) {
+            continue;       // stays empty
+        }
+        // the maximum of 3 x 3 texels: first along the rows, then along the columns
+        hard.resize(pGrid->size());
         for(int y = 0; y < h; y++) {
             for(int x = 0; x < w; x++) {
-                float v = (*pGrid)[y*w + x];
-                for(int dy = -1; dy <= 1; dy++) {
-                    for(int dx = -1; dx <= 1; dx++) {
-                        const int nx = x + dx;
-                        const int ny = y + dy;
-                        if(nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                            v = std::max(v, (*pGrid)[ny*w + nx]);
-                        }
-                    }
-                }
-                hard[y*w + x] = v;
+                const float* p = &(*pGrid)[y*w + x];
+                tmp[y*w + x] = std::max({ p[0], p[(x > 0) ? -1 : 0], p[(x < w - 1) ? 1 : 0] });
+            }
+        }
+        for(int y = 0; y < h; y++) {
+            for(int x = 0; x < w; x++) {
+                const float* p = &tmp[y*w + x];
+                hard[y*w + x] = std::max({ p[0], p[(y > 0) ? -w : 0], p[(y < h - 1) ? w : 0] });
             }
         }
         *pGrid = hard;
@@ -341,12 +299,10 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
         }
     }
 
-    const bool bShader = isShaderFogAvailable();
-
     void* pixels = nullptr;
     int pitch = 0;
     if(!SDL_LockTexture(pTexture, nullptr, &pixels, &pitch)) {
-        return;
+        return false;
     }
     for(int y = 0; y < h; y++) {
         Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(pixels) + y*pitch);
@@ -366,6 +322,64 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
         }
     }
     SDL_UnlockTexture(pTexture);
+    return true;
+}
+
+void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
+    // one extra tile on every side, so the blur at the screen border sees the neighbors
+    const int tx1 = x1 - 1;
+    const int ty1 = y1 - 1;
+    const int tilesX = x2 - x1 + 3;
+    const int tilesY = y2 - y1 + 3;
+    if(tilesX <= 0 || tilesY <= 0) {
+        return;
+    }
+
+    const int w = tilesX * TEXELS_PER_TILE;
+    const int h = tilesY * TEXELS_PER_TILE;
+
+    if((pTexture == nullptr) || (w != textureW) || (h != textureH)) {
+        drawnTiles.clear();
+        if(pTexture != nullptr) {
+            SDL_DestroyTexture(pTexture);
+        }
+        pTexture = MemoryLog::track(MemoryLog::Category::Screen, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h));
+        if(pTexture == nullptr) {
+            return;
+        }
+        SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(pTexture, SDL_SCALEMODE_LINEAR);
+        textureW = w;
+        textureH = h;
+    }
+
+    // hard values per tile
+    tiles.resize(static_cast<size_t>(tilesX*tilesY));
+    for(int ty = 0; ty < tilesY; ty++) {
+        for(int tx = 0; tx < tilesX; tx++) {
+            const int x = tx1 + tx;
+            const int y = ty1 + ty;
+            bool bShroud = true;
+            bool bFog = false;
+            if(currentGameMap->tileExists(x, y)) {
+                const Tile* pTile = currentGameMap->getTile(x, y);
+                bShroud = !pTile->isExploredByTeam(teamID);
+                bFog = bFogOfWar && !bShroud && pTile->isFoggedByTeam(teamID);
+            }
+            tiles[ty*tilesX + tx] = (bShroud ? TILE_SHROUD : 0) | (bFog ? TILE_FOG : 0);
+        }
+    }
+
+    // the texture depends only on these values: most pictures can use the one of the picture before
+    const bool bShader = isShaderFogAvailable();
+    if((bShader != bShaderTexture) || (tiles != drawnTiles)) {
+        if(!updateTexture(tilesX, tilesY, bShader)) {
+            drawnTiles.clear();
+            return;
+        }
+        bShaderTexture = bShader;
+        drawnTiles = tiles;
+    }
 
     const int zoomedTileSize = world2zoomedWorld(TILESIZE);
     SDL_Rect dest = { screenborder->world2screenX(tx1*TILESIZE), screenborder->world2screenY(ty1*TILESIZE),
