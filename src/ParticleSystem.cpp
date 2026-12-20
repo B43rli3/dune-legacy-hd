@@ -686,6 +686,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
             if(!animated) {
                 addDust(x, y, 0.6f * s + 0.3f, static_cast<int>(2 + 3*s), cycle);
             }
+            addImpact(x, y, s, cycle);
         } return;
 
         case Explosion_Gas: {
@@ -728,7 +729,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
             }
         } return;
 
-        case Explosion_Small:       scale = 0.6f;   break;
+        case Explosion_Small:       scale = 0.6f;   addImpact(x, y, 0.9f, cycle);   break;      // rockets
         case Explosion_SmallUnit:   scale = 0.8f;   break;
         case Explosion_Medium1:
         case Explosion_Medium2:     scale = 1.0f;   break;
@@ -774,6 +775,91 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
         addLight(x + f*dx, y + f*dy, 20.0f * scale, 0.7f, cycle, 5);
     }
     addLight(x + dx, y + dy, 50.0f * scale, 0.22f, cycle, 3);
+}
+
+void ParticleSystem::addTracer(float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+    if(!isEnabled() || (currentGame->getEffectStrength() <= 0.0f)) {
+        return;
+    }
+    // a spark that flies a little slower than the shell: the streak of the last cycles stays behind it and cools down
+    Particle p;
+    p.kind = Kind::Spark;
+    p.r = 255;
+    p.g = 226;
+    p.b = 160;
+    p.alpha = std::min(1.0f, 0.85f * currentGame->getEffectStrength());
+    p.x = x - 0.5f * dx;
+    p.y = y - 0.5f * dy;
+    p.vx = 0.35f * dx;
+    p.vy = 0.35f * dy;
+    p.size0 = 3.2f * scale;
+    p.size1 = 1.6f * scale;
+    p.birth = cycle;
+    p.life = 5;
+    add(p);
+}
+
+void ParticleSystem::addImpact(float x, float y, float scale, Uint32 cycle) {
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    if((currentGameMap == nullptr) || !currentGameMap->tileExists(tileX, tileY)) {
+        return;
+    }
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+    if(pTile->hasAStructure() || pTile->hasANonInfantryGroundObject()) {
+        // metal: a short burst of bright sparks
+        addSparks(x, y, static_cast<int>(std::lround((4 + 6 * scale) * strength)), 4.0f + 2.0f * scale, cycle);
+        return;
+    }
+
+    const bool rock = pTile->isRock();
+    const bool spice = pTile->isSpice();
+    const int pieces = static_cast<int>(std::lround((rock ? 5 + 5 * scale : 7 + 7 * scale) * strength));
+    for(int i = 0; i < pieces; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(6.0f, 26.0f) * (0.6f + 0.5f * scale);
+        const float shade = random(0.8f, 1.0f);
+        Particle p;
+        p.kind = Kind::Debris;
+        p.cell = static_cast<Uint8>(FIRST_DEBRIS_CELL + static_cast<int>(random(0.0f, NUM_DEBRIS_CELLS - 0.01f)));
+        if(rock) {
+            p.r = static_cast<Uint8>(120 * shade);
+            p.g = static_cast<Uint8>(108 * shade);
+            p.b = static_cast<Uint8>(96 * shade);
+        } else if(spice) {
+            p.r = static_cast<Uint8>(206 * shade);
+            p.g = static_cast<Uint8>(120 * shade);
+            p.b = static_cast<Uint8>(62 * shade);
+        } else {
+            p.r = static_cast<Uint8>(222 * shade);
+            p.g = static_cast<Uint8>(186 * shade);
+            p.b = static_cast<Uint8>(130 * shade);
+        }
+        p.x = x + random(-3.0f, 3.0f);
+        p.y = y + random(-3.0f, 3.0f);
+        p.height = random(10.0f, rock ? 26.0f : 40.0f) * (0.6f + 0.5f * scale);    // sand sprays higher, splinters fly flat
+        p.flight = 5.5f * std::sqrt(p.height);
+        p.vx = distance * std::cos(direction) / p.flight;
+        p.vy = 0.75f * distance * std::sin(direction) / p.flight;
+        p.size0 = p.size1 = random(2.5f, 5.0f) * (0.7f + 0.4f * scale);
+        p.rotation = random(0.0f, 6.28f);
+        p.spin = random(-0.5f, 0.5f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(p.flight + (rock ? random(20.0f, 40.0f) : 1.0f));     // splinters lie a moment, sand is gone at once
+        add(p);
+    }
+    if(rock) {
+        addSparks(x, y, static_cast<int>(std::lround((2 + 3 * scale) * strength)), 3.0f + 2.0f * scale, cycle);
+        addPuff(x, y, 8.0f * scale, 30.0f * scale, SDL_Color{ 140, 128, 116, 255 }, 0.45f * strength, 0.1f, cycle, static_cast<Uint32>(random(30.0f, 50.0f)));
+    } else {
+        // a fan of fine sand that hangs in the air for a moment
+        const SDL_Color color = spice ? SDL_Color{ 214, 140, 80, 255 } : SDL_Color{ 236, 210, 162, 255 };
+        for(int i = 0; i < 3; i++) {
+            addPuff(x + random(-6.0f, 6.0f) * scale, y - random(0.0f, 10.0f) * scale, 10.0f * scale, random(30.0f, 44.0f) * scale, color,
+                    0.55f * strength, 0.12f, cycle + static_cast<Uint32>(i * 2), static_cast<Uint32>(random(35.0f, 60.0f)));
+        }
+    }
 }
 
 float ParticleSystem::muzzleScale(int bulletID) {

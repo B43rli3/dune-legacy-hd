@@ -116,6 +116,14 @@ public:
     */
     void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle);
 
+    /**
+        Adds the glowing trace of a shell for one game cycle.
+        \param x, y     drawn position of the shell before this cycle in world coordinates
+        \param dx, dy   movement in this cycle
+        \param scale    size, 1 = shell of a tank
+    */
+    void addTracer(float x, float y, float dx, float dy, float scale, Uint32 cycle);
+
     /// smoke at the barrel after a shot of this bullet type
     void addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle);
 
@@ -222,6 +230,9 @@ private:
     void addSparks(float x, float y, int count, float speed, Uint32 cycle);
     void addPuff(float x, float y, float size0, float size1, SDL_Color color, float alpha, float rise, Uint32 birth, Uint32 life);
     void addDust(float x, float y, float scale, int count, Uint32 cycle);
+
+    /// what a hit throws up depends on what is there: sand sprays, rock splinters, metal throws sparks
+    void addImpact(float x, float y, float scale, Uint32 cycle);
     void addDebris(float x, float y, float scale, int count, Uint32 cycle);
     void addDestruction(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
 
