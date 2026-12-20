@@ -56,9 +56,11 @@ public:
         \param code             the compiled shader
         \param extraTextures    textures for t1, t2, ... (t0 is the texture that is drawn); they must outlive this object
         \param uniformBuffers   number of cbuffers in the shader
+        \param patterns         more textures after extraTextures, these repeat outside 0..1
         \return false if the effect is not available, the reason is in the log
     */
-    bool create(SDL_Renderer* renderer, const ShaderCode& code, const std::vector<SDL_Texture*>& extraTextures, int uniformBuffers);
+    bool create(SDL_Renderer* renderer, const ShaderCode& code, const std::vector<SDL_Texture*>& extraTextures, int uniformBuffers,
+                const std::vector<SDL_Texture*>& patterns = {});
     void destroy();
 
     bool isAvailable() const { return state != nullptr; }
@@ -73,6 +75,7 @@ private:
     SDL_Renderer*       renderer = nullptr;
     SDL_GPUDevice*      device = nullptr;
     SDL_GPUSampler*     sampler = nullptr;
+    SDL_GPUSampler*     patternSampler = nullptr;
     SDL_GPURenderState* state = nullptr;
 };
 

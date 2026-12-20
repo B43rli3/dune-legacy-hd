@@ -187,6 +187,7 @@ public:
         bool        hdTerrain = true;   ///< use HD terrain from data/hd/terrain where available
         bool        hdEffects = true;   ///< particles, light and smoke on explosions and rockets
         int         lightQuality = -1;  ///< light of explosions and shots, see LightQuality in LightPass.h; -1 = automatic
+        bool        screenShake = true; ///< the view shakes when something big explodes
     } video;
 
     class AudioClass {

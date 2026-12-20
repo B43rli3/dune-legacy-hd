@@ -17,7 +17,8 @@
 
 #include <ShaderEffect.h>
 
-bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, const std::vector<SDL_Texture*>& extraTextures, int uniformBuffers) {
+bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, const std::vector<SDL_Texture*>& extraTextures, int uniformBuffers,
+                          const std::vector<SDL_Texture*>& patterns) {
     destroy();
 
     renderer = newRenderer;
@@ -49,7 +50,7 @@ bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, con
         return false;
     }
     shaderInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    shaderInfo.num_samplers = static_cast<Uint32>(1 + extraTextures.size());
+    shaderInfo.num_samplers = static_cast<Uint32>(1 + extraTextures.size() + patterns.size());
     shaderInfo.num_uniform_buffers = static_cast<Uint32>(uniformBuffers);
 
     SDL_GPUSamplerCreateInfo samplerInfo = {};
@@ -73,9 +74,14 @@ bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, con
         }
     }
     sampler = SDL_CreateGPUSampler(device, &samplerInfo);
+    samplerInfo.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+    samplerInfo.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+    patternSampler = SDL_CreateGPUSampler(device, &samplerInfo);
 
     std::vector<SDL_GPUTextureSamplerBinding> bindings;
-    for(SDL_Texture* pTexture : extraTextures) {
+    std::vector<SDL_Texture*> textures = extraTextures;
+    textures.insert(textures.end(), patterns.begin(), patterns.end());
+    for(SDL_Texture* pTexture : textures) {
         auto* pGPUTexture = static_cast<SDL_GPUTexture*>(SDL_GetPointerProperty(SDL_GetTextureProperties(pTexture),
                                                                                 SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
         if(pGPUTexture == nullptr) {
@@ -83,10 +89,10 @@ bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, con
             destroy();
             return false;
         }
-        bindings.push_back({ pGPUTexture, sampler });
+        bindings.push_back({ pGPUTexture, (bindings.size() < extraTextures.size()) ? sampler : patternSampler });
     }
 
-    if((shader != nullptr) && (sampler != nullptr)) {
+    if((shader != nullptr) && (sampler != nullptr) && (patternSampler != nullptr)) {
         SDL_GPURenderStateCreateInfo stateInfo = {};
         stateInfo.fragment_shader = shader;
         stateInfo.num_sampler_bindings = static_cast<Sint32>(bindings.size());
@@ -108,8 +114,12 @@ void ShaderEffect::destroy() {
     if(sampler != nullptr) {
         SDL_ReleaseGPUSampler(device, sampler);
     }
+    if(patternSampler != nullptr) {
+        SDL_ReleaseGPUSampler(device, patternSampler);
+    }
     state = nullptr;
     sampler = nullptr;
+    patternSampler = nullptr;
     device = nullptr;
     renderer = nullptr;
 }

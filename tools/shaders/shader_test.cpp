@@ -208,6 +208,7 @@ namespace {
         PostPass postPass;
         SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
         const SDL_FRect view = { 0.0f, 0.0f, SIZE, SIZE };
+        PostPass::MapView map;
         bool ok = true;
         int maxError = 0;
         const auto run = [&](Uint8 r, Uint8 g, Uint8 b, const SDL_FRect* pSquare) -> SDL_Surface* {
@@ -221,7 +222,7 @@ namespace {
                 SDL_RenderFillRect(renderer, pSquare);
             }
             SDL_SetRenderScale(renderer, 2.0f, 2.0f);
-            const bool changed = postPass.render(renderer, pScene, view);
+            const bool changed = postPass.render(renderer, pScene, view, map);
             float scaleX = 0.0f;
             SDL_GetRenderScale(renderer, &scaleX, nullptr);
             ok = ok && changed && (SDL_GetRenderTarget(renderer) == pScene) && (scaleX == 2.0f);
@@ -265,6 +266,30 @@ namespace {
             far = red(8, 64);
             SDL_DestroySurface(pPixels);
         }
+        // sand flies on the right half of a map of 2 x 1 tiles, nothing happens below the map
+        postPass.setGround(2, 1, { SDL_Color{ 255, 0, 0, 255 }, SDL_Color{ 0, 255, 0, 255 } });
+        postPass.look.veil = 1.0f;
+        int brightest[3] = {};      // rock, sand, outside
+        for(int i = 0; i < 20; i++) {
+            map.seconds = i;
+            pPixels = run(0, 0, 0, nullptr);
+            for(int x = 0; (pPixels != nullptr) && (x < SIZE); x++) {
+                for(const int y : { 32, 100 }) {
+                    Uint8 r = 0, g = 0, b = 0, a = 0;
+                    SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                    int* pArea = (y > 64) ? &brightest[2] : (x < 32) ? &brightest[0] : (x >= 96) ? &brightest[1] : nullptr;
+                    if(pArea != nullptr) {
+                        *pArea = std::max(*pArea, static_cast<int>(r));
+                    }
+                }
+            }
+            SDL_DestroySurface(pPixels);
+        }
+        const bool veilOk = (brightest[0] == 0) && (brightest[1] > 60) && (brightest[2] == 0);
+        SDL_Log("%s: veils of sand %s, brightest pixel on rock %d, on sand %d, outside the map %d", driver, veilOk ? "ok" : "FAILED",
+                brightest[0], brightest[1], brightest[2]);
+        ok = ok && veilOk;
+
         const auto range = std::minmax_element(std::begin(glow), std::end(glow));
         ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
         SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,
@@ -291,7 +316,7 @@ namespace {
                 want = SCENE[0] * 0.5f;
             } else {
                 PostPass postPass;
-                postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, SIZE, SIZE });
+                postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, SIZE, SIZE }, PostPass::MapView());
                 float color[3];
                 graded(postPass.look, SCENE, SIZE / 2, SIZE / 2, color);
                 want = color[0];
@@ -322,7 +347,7 @@ namespace {
                 start = SDL_GetTicksNS();
             }
             SDL_SetRenderTarget(renderer, pScene);
-            postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h) });
+            postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h) }, PostPass::MapView());
             SDL_FlushRenderer(renderer);
         }
         SDL_DestroySurface(SDL_RenderReadPixels(renderer, &onePixel));

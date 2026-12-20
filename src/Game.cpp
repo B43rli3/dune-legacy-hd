@@ -1524,8 +1524,29 @@ void Game::drawWorldZooming() {
     SDL_RenderTexture(renderer, zoomTexture, &source, &dest);
 }
 
+void Game::updatePostGround() {
+    const int width = currentGameMap->getSizeX();
+    const int height = currentGameMap->getSizeY();
+    std::vector<SDL_Color> ground;
+    ground.reserve(static_cast<size_t>(width) * height);
+    for(int y = 0; y < height; y++) {
+        for(int x = 0; x < width; x++) {
+            const Tile* pTile = currentGameMap->getTile(x, y);
+            // no hot air in the fog: where it is missing there would be an enemy structure
+            const bool hidden = Tile::isWorldPosHiddenInHD((x + 0.5f) * TILESIZE, (y + 0.5f) * TILESIZE);
+            const bool hot = pTile->isRock() && !hidden && !pTile->hasAStructure();
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), 0, 255 });
+        }
+    }
+    postPass.setGround(width, height, ground);
+}
+
 void Game::drawWorld()
 {
+    // a big explosion moves the picture only while it is drawn: the mouse keeps pointing at the same place
+    const Coord oldShakingOffset = screenborder->getShakingOffset();
+    screenborder->setShakingOffset(oldShakingOffset + particleSystem.getShake(gameCycleCount));
+
     Coord TopLeftTile = screenborder->getTopLeftTile();
     Coord BottomRightTile = screenborder->getBottomRightTile();
 
@@ -1618,9 +1639,19 @@ void Game::drawWorld()
 
     // the world is complete, what follows is fog and user interface
     if((particleSystem.getLightQuality() == LightQuality::High) && (SDL_GetRenderTarget(renderer) == screenTexture)) {
+        constexpr Uint32 GROUND_INTERVAL = 16;      // game cycles
+        if((postGroundCycle == INVALID_GAMECYCLE) || (gameCycleCount - postGroundCycle >= GROUND_INTERVAL)) {
+            postGroundCycle = gameCycleCount;
+            updatePostGround();
+        }
         const SDL_Rect board = scaleToScreenTexture(screenborder->getGameBoardRect());
+        PostPass::MapView map;
+        map.tilePixels = world2zoomedWorld(TILESIZE) * screenTextureScale;
+        map.left = -screenborder->world2screenX(0) * screenTextureScale / map.tilePixels;
+        map.top = -screenborder->world2screenY(0) * screenTextureScale / map.tilePixels;
+        map.seconds = gameCycleCount / 62.0;        // stands still while the game is paused
         postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
-                                                            static_cast<float>(board.w), static_cast<float>(board.h) });
+                                                            static_cast<float>(board.w), static_cast<float>(board.h) }, map);
     }
 
     // draw the gathering point line if a structure is selected
@@ -1703,6 +1734,7 @@ void Game::drawWorld()
         }
     }
 
+    screenborder->setShakingOffset(oldShakingOffset);
 }
 
 void Game::drawScreen()

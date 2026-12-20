@@ -22,6 +22,7 @@
 #include <shaders/post_grade.frag.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -44,10 +45,49 @@ namespace {
         float contrast;
         float vignette;
         float unused;
+        float firstTile[2];
+        float tilesPerPicture[2];
+        float perMapSize[2];
+        float veil;
+        float heat;
+        float drift[4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 48), "must match the shaders");
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 96), "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
+    constexpr int NOISE_SIZE = 256;
+
+    /// smooth random field that repeats every period units
+    float valueNoise(float x, float y, int period, Uint32 seed) {
+        const auto corner = [&](int ix, int iy) {
+            Uint32 h = seed * 2246822519u + static_cast<Uint32>(ix % period) * 374761393u + static_cast<Uint32>(iy % period) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFFu) / 65535.0f;
+        };
+        const int ix = static_cast<int>(x);
+        const int iy = static_cast<int>(y);
+        const float fx = x - ix;
+        const float fy = y - iy;
+        const float sx = fx*fx*(3.0f - 2.0f*fx);
+        const float sy = fy*fy*(3.0f - 2.0f*fy);
+        const float top = corner(ix, iy) + (corner(ix + 1, iy) - corner(ix, iy)) * sx;
+        const float bottom = corner(ix, iy + 1) + (corner(ix + 1, iy + 1) - corner(ix, iy + 1)) * sx;
+        return top + (bottom - top) * sy;
+    }
+
+    /// several sizes of noise on top of each other; u and v from 0 to 1, repeats
+    float fractalNoise(float u, float v, int period, int octaves, Uint32 seed) {
+        float sum = 0.0f;
+        float strength = 0.5f;
+        float total = 0.0f;
+        for(int i = 0; i < octaves; i++) {
+            sum += strength * valueNoise(u * period, v * period, period, seed + i);
+            total += strength;
+            strength *= 0.5f;
+            period *= 2;
+        }
+        return sum / total;
+    }
 
     SDL_Texture* createTarget(SDL_Renderer* renderer, SDL_PixelFormat format, int w, int h) {
         SDL_Texture* texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_TARGET, w, h);
@@ -64,7 +104,7 @@ void PostPass::destroy() {
     bright.destroy();
     blur.destroy();
     grade.destroy();
-    for(SDL_Texture** pTexture : { &glow, &glowRows, &spareScene }) {
+    for(SDL_Texture** pTexture : { &glow, &glowRows, &spareScene, &noise, &groundTexture }) {
         if(*pTexture != nullptr) {
             SDL_DestroyTexture(*pTexture);
             *pTexture = nullptr;
@@ -90,13 +130,46 @@ bool PostPass::prepare(SDL_Renderer* newRenderer, const SDL_Texture* scene) {
     glowRows = createTarget(renderer, SDL_PIXELFORMAT_RGBA32, glowWidth, glowHeight);
     spareScene = createTarget(renderer, scene->format, width, height);
     failed = (glow == nullptr) || (glowRows == nullptr) || (spareScene == nullptr)
+             || !createPatterns()
              || !bright.create(renderer, SHADER_CODE(post_bright_frag), {}, 1)
              || !blur.create(renderer, SHADER_CODE(post_blur_frag), {}, 1)
-             || !grade.create(renderer, SHADER_CODE(post_grade_frag), { glow }, 1);
+             || !grade.create(renderer, SHADER_CODE(post_grade_frag), { glow, groundTexture }, 1, { noise });
     if(failed) {
         SDL_Log("Glow and color grading are off");
     }
     return !failed;
+}
+
+bool PostPass::createPatterns() {
+    std::vector<SDL_Color> pixels;
+    pixels.reserve(static_cast<size_t>(NOISE_SIZE) * NOISE_SIZE);
+    for(int y = 0; y < NOISE_SIZE; y++) {
+        for(int x = 0; x < NOISE_SIZE; x++) {
+            const float u = (x + 0.5f) / NOISE_SIZE;
+            const float v = (y + 0.5f) / NOISE_SIZE;
+            const auto toByte = [](float value) { return static_cast<Uint8>(std::lround(value * 255.0f)); };
+            pixels.push_back({ toByte(fractalNoise(u, v, 4, 4, 11)), toByte(fractalNoise(u, v, 4, 4, 47)), toByte(fractalNoise(u, v, 32, 2, 83)), 255 });
+        }
+    }
+    noise = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, NOISE_SIZE, NOISE_SIZE);
+    groundTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, groundWidth, groundHeight);
+    groundChanged = true;
+    return (noise != nullptr) && (groundTexture != nullptr) && SDL_UpdateTexture(noise, nullptr, pixels.data(), NOISE_SIZE * 4);
+}
+
+void PostPass::setGround(int mapWidth, int mapHeight, const std::vector<SDL_Color>& newGround) {
+    if((mapWidth <= 0) || (mapHeight <= 0) || (newGround.size() != static_cast<size_t>(mapWidth) * mapHeight)) {
+        return;
+    }
+    if((mapWidth != groundWidth) || (mapHeight != groundHeight)) {
+        destroy();      // the shader is bound to the texture with the old size
+        groundWidth = mapWidth;
+        groundHeight = mapHeight;
+    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g); })) {
+        return;
+    }
+    ground = newGround;
+    groundChanged = true;
 }
 
 bool PostPass::drawWith(ShaderEffect& effect, SDL_Texture* source, SDL_Texture* target, const void* uniforms, Uint32 size) {
@@ -110,9 +183,14 @@ bool PostPass::drawWith(ShaderEffect& effect, SDL_Texture* source, SDL_Texture* 
     return drawn;
 }
 
-bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_FRect& view) {
+bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_FRect& view, const MapView& map) {
     if((scene == nullptr) || (view.w <= 0.0f) || (view.h <= 0.0f) || !prepare(newRenderer, scene)) {
         return false;
+    }
+
+    if(groundChanged) {
+        SDL_UpdateTexture(groundTexture, nullptr, ground.data(), groundWidth * 4);
+        groundChanged = false;
     }
 
     float scaleX = 1.0f;
@@ -133,10 +211,14 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         ok = ok && drawWith(blur, glow, glowRows, &rows, sizeof(rows)) && drawWith(blur, glowRows, glow, &columns, sizeof(columns));
     }
 
+    // the patterns repeat after 1, so the numbers stay small and exact in long games
+    const auto drift = [&](double perSecond) { return static_cast<float>(std::fmod(map.seconds * perSecond, 1.0)); };
     const GradeUniforms gradeUniforms = {
         { look.tint[0], look.tint[1], look.tint[2] }, look.glowStrength,
         { (view.x + view.w * 0.5f) / width, (view.y + view.h * 0.5f) / height }, { 2.0f * width / view.w, 2.0f * height / view.h },
-        look.saturation, look.contrast, look.vignette, 0.0f
+        look.saturation, look.contrast, look.vignette, 0.0f,
+        { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
+        look.veil, look.heat, { drift(0.05), drift(0.14), drift(0.35), drift(0.04) }
     };
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
