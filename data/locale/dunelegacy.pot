@@ -2967,3 +2967,9 @@ msgstr ""
 
 msgid "(AI Support)"
 msgstr ""
+
+msgid "Mission"
+msgstr ""
+
+msgid "Select your House"
+msgstr ""

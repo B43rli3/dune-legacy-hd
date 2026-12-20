@@ -2980,3 +2980,9 @@ msgstr "IA ennemie : QuantBot brutal"
 
 msgid "(AI Support)"
 msgstr "(Soutien IA)"
+
+msgid "Mission"
+msgstr "Mission"
+
+msgid "Select your House"
+msgstr "Choisissez votre maison"

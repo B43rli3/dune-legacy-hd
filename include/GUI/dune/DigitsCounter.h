@@ -22,9 +22,12 @@
 #include <GUI/Widget.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/TextManager.h>
+#include <HDUI.h>
 
 #include <algorithm>
 #include <memory>
+#include <string>
 
 extern std::unique_ptr<GFXManager> pGFXManager;
 
@@ -61,6 +64,18 @@ public:
     */
     inline void draw(Point position) override
     {
+        if(HDUI* pUI = HDUI::get()) {
+            // HD look: a field with the caption and the number
+            const Point size = getMinimumSize();
+            const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y), static_cast<float>(size.x), static_cast<float>(size.y) };
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = 140;
+            pUI->drawPart(HDUI::Field, rect, glow);
+            pUI->drawText(_("Mission"), HDUI::Title, 16.0f, pUI->getColor("sand_hi"), SDL_FRect{ rect.x + 10.0f, rect.y, rect.w * 0.6f, rect.h }, HDUI::Align::Left);
+            pUI->drawText(std::to_string(count), HDUI::Title, 18.0f, pUI->getColor("text"), SDL_FRect{ rect.x, rect.y, rect.w - 34.0f, rect.h }, HDUI::Align::Right);
+            return;
+        }
+
         SDL_Texture* tex = pGFXManager->getUIGraphic(UI_MissionSelect);
 
         SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);

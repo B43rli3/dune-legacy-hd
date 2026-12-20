@@ -24,6 +24,7 @@
 #include <HDIcons.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 /**
@@ -35,7 +36,7 @@ public:
     /// the text shown in the HD look
     void setHDLabel(const std::string& label) { hdLabel = label; }
 
-    /// draw an arrow instead of a text in the HD look: -1 = up, 1 = down, 0 = none
+    /// draw an arrow instead of a text in the HD look: -1 = up, 1 = down, -2 = left, 2 = right, 0 = none
     void setHDArrow(int direction) { hdArrow = direction; }
 
     /// draw an HD icon instead of a text in the HD look
@@ -69,9 +70,18 @@ public:
             const float cy = textRect.y + textRect.h / 2.0f;
             const float half = std::min(textRect.w, textRect.h) * 0.22f;
             const SDL_FColor c = { textColor.r / 255.0f, textColor.g / 255.0f, textColor.b / 255.0f, 1.0f };
-            const float tip = cy + hdArrow * half * 0.8f;
-            const float base = cy - hdArrow * half * 0.8f;
-            const SDL_Vertex v[3] = { { { cx - half, base }, c, { 0, 0 } }, { { cx + half, base }, c, { 0, 0 } }, { { cx, tip }, c, { 0, 0 } } };
+            const float dir = (hdArrow > 0) ? 1.0f : -1.0f;
+            const float tip = dir * half * 0.8f;
+            SDL_Vertex v[3];
+            if(std::abs(hdArrow) == 1) {
+                v[0] = { { cx - half, cy - tip }, c, { 0, 0 } };
+                v[1] = { { cx + half, cy - tip }, c, { 0, 0 } };
+                v[2] = { { cx, cy + tip }, c, { 0, 0 } };
+            } else {
+                v[0] = { { cx - tip, cy - half }, c, { 0, 0 } };
+                v[1] = { { cx - tip, cy + half }, c, { 0, 0 } };
+                v[2] = { { cx + tip, cy }, c, { 0, 0 } };
+            }
             SDL_RenderGeometry(renderer, nullptr, v, 3, nullptr, 0);
         } else {
             pUI->drawText(hdLabel, HDUI::Title, std::clamp(rect.h * 0.55f, 11.0f, 20.0f), textColor, textRect);

@@ -26,6 +26,7 @@
 #include <GUI/TextButton.h>
 #include <GUI/DropDownBox.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/InvisibleButton.h>
 #include <GUI/Spacer.h>
 #include <GUI/PictureLabel.h>
@@ -75,11 +76,11 @@ private:
     PictureLabel    house3Picture;
     PictureLabel    house3SelectedPicture;
 
-    PictureButton   houseLeftButton;
-    PictureButton   houseRightButton;
+    HDPictureButton houseLeftButton;
+    HDPictureButton houseRightButton;
 
-    PictureButton   missionPlusButton;
-    PictureButton   missionMinusButton;
+    HDPictureButton missionPlusButton;
+    HDPictureButton missionMinusButton;
     DigitsCounter   missionCounter;
 
     StaticContainer windowWidget;

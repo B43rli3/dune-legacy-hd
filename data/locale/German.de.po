@@ -3027,3 +3027,9 @@ msgstr "Gegner-KI: QuantBot brutal"
 
 msgid "(AI Support)"
 msgstr "(KI-Unterstützung)"
+
+msgid "Mission"
+msgstr "Mission"
+
+msgid "Select your House"
+msgstr "Wähle dein Haus"
