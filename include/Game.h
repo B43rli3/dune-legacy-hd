@@ -118,6 +118,9 @@ public:
     /// all structures on the screen, ordered so that overhanging roofs look right
     std::vector<StructureBase*> getVisibleStructures() const;
 
+    /// HD graphics: row by row from top to bottom, so that a roof covers the unit behind it and a unit the structure behind it
+    void drawStructuresAndUnits(const std::vector<StructureBase*>& structures, std::vector<UnitBase*> units, const HDShadowScene* pShadowScene);
+
     /// draws the shadows of these objects on the ground
     void drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units);
 
