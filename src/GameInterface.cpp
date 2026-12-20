@@ -465,10 +465,13 @@ std::vector<GameInterface::BuildTab> GameInterface::getHDBuildTabs() const {
         return tabs;
     }
     const float sideX = static_cast<float>(sideBar.getLastPosition().x);
-    const float rowX = sideX + static_cast<float>(HD_SIDE_MARGIN);
-    const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN);
+    // inside the brass edge of the side bar frame (QS: with 7 tabs the last one reached into the frame)
+    constexpr float FRAME_INSET = 3.0f;
+    const float rowX = sideX + static_cast<float>(HD_SIDE_MARGIN) + FRAME_INSET;
+    const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN) - 2.0f * FRAME_INSET;
     constexpr float GAP = 2.0f;
-    const float tabW = std::min(30.0f, (rowW - GAP * static_cast<float>(tabs.size() - 1)) / static_cast<float>(tabs.size()));
+    const float count = static_cast<float>(tabs.size());
+    const float tabW = std::floor(std::min(30.0f, (rowW - GAP * (count - 1.0f)) / count));
     for(size_t i = 0; i < tabs.size(); i++) {
         tabs[i].rect = SDL_FRect{ rowX + static_cast<float>(i) * (tabW + GAP), HD_TABS_Y, tabW, HD_TABS_H };
     }
