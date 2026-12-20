@@ -609,8 +609,12 @@ bool HDUI::playSound(UISound sound) {
                         chunk->alen = static_cast<Uint32>(dstLen);
                         chunk->volume = MIX_MAX_VOLUME;
                         sounds[index] = std::move(chunk);
+                    } else {
+                        SDL_Log("HDUI: cannot convert %s: %s", filename.c_str(), SDL_GetError());
                     }
                     SDL_free(srcBuf);
+                } else {
+                    SDL_Log("HDUI: cannot read %s: %s", filename.c_str(), SDL_GetError());
                 }
             } catch(std::exception& e) {
                 SDL_Log("HDUI: cannot load %s: %s", filename.c_str(), e.what());
