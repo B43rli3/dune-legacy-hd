@@ -49,6 +49,7 @@ public:
         float fireHeat = 0.05f;             ///< way of the trembling pixels above fire, in tiles
         float emberGlow = 1.0f;             ///< brightness of glowing embers after explosions
         float bloomGlow = 1.0f;             ///< brightness of the pulsing light of spice blooms
+        float wormSand = 1.0f;              ///< how much the ground moves where a sandworm burrows
     };
 
     /// light of the day on a map; only colors, the game is the same
@@ -73,6 +74,7 @@ public:
     static constexpr int MAX_HEAT = 8;      ///< same as in the shader
     static constexpr int MAX_DEVILS = 4;    ///< same as in the shader
     static constexpr int MAX_EMBERS = 12;   ///< same as in the shader
+    static constexpr int MAX_WORM = 16;     ///< same as in the shader
 
     /// where the picture lies on the map
     struct MapView {
@@ -114,6 +116,9 @@ public:
     /// glowing embers where something was destroyed (strength 0..1), the first MAX_EMBERS count
     void setEmbers(const std::vector<Wave>& newEmbers);
 
+    /// tracks of burrowing sandworms (strength 0..1, 1 = the worm is here now), the first MAX_WORM count
+    void setWormTrack(const std::vector<Wave>& newTrack);
+
     /// small whirls of sand that wander over the desert (strength 0..1), the first MAX_DEVILS count
     void setDustDevils(const std::vector<Wave>& newDevils);
 
@@ -144,6 +149,7 @@ private:
     std::vector<Wave> heatSpots;
     std::vector<Wave> devils;
     std::vector<Wave> embers;
+    std::vector<Wave> wormTrack;
     float           storm = 0.0f;
     double          lastSeconds = 0.0;
     std::array<double, 4> drift = {};       ///< how far the patterns have moved, see shaders/post_grade.frag.hlsl

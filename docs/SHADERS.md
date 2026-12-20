@@ -76,6 +76,19 @@ The same step also draws:
 - **Embers**: where a vehicle or structure was destroyed the ground is scorched and embers glow in cracks for 9 or 14
   seconds, flicker and light what stands next to them (`ParticleSystem::getEmbers()`, up to 12 on the screen).
 - **Spice blooms** breathe a warm light (alpha channel of the ground texture: 255 minus bloom). Not in the fog.
+- **Sandworms** push a ridge of sand through the ground, lit from the north-west; behind them the sand sinks back rough
+  and darker and calms down within 6 seconds (`ParticleSystem::getWormTrack()`, up to 16 points on the screen). Not in the
+  fog.
+
+Particles of the HD look (`ParticleSystem`, not in the fog, fewer with a lower effect strength):
+
+- A sandworm that eats throws a fountain of sand clumps and a ring of dust (`addSandFountain()`).
+- Shells leave a short glowing trace (`addTracer()`); rockets keep their trail of smoke.
+- Hits throw up what is there (`addImpact()`): sand sprays and hangs in the air, spice sprays orange, rock splinters with
+  a few sparks, a vehicle or structure throws sparks.
+- Damaged structures smoke below half of their health and burn below a quarter, with flickering light and hot air
+  (`showDamage()`, the HD flames animation). Like the smoke of damaged units it depends only on the object and the game
+  cycle, so it looks the same after loading a game. Test map: `tests/maps/hd_damage_test.ini`.
 
 **Daylight** (`Light Mood` in `[Video]`, options menu "Daylight"): noon (the default look), morning (cool, fresh),
 evening (low golden sun, deeper colors) or haze (dust in the air, flat light, more veils). `auto` gives every map its own,
@@ -83,7 +96,8 @@ always the same for the same map (campaign: house and mission, otherwise the map
 Only colors, the game is the same.
 
 **Effect strength** (`Effect Strength` in `[Video]`, 0 to 150 percent, options menu "Effects": off, low, normal,
-strong) scales veils, hot air, glitter, storms, dust devils, shock waves and embers together. The colors of the daylight,
+strong) scales veils, hot air, glitter, storms, dust devils, shock waves, embers, sandworm tracks and the new particles
+of shells, hits, sandworms and damaged structures together. The colors of the daylight,
 the glow and the darker corners stay.
 
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.

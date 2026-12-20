@@ -441,6 +441,30 @@ namespace {
         SDL_Log("%s: embers and spice bloom %s, ember %d (blue %d), far %d, bloom %d, far %d, without %d", driver, glowOk ? "ok" : "FAILED",
                 emberMiddle, emberBlue, emberFar, bloomLit, bloomFar, plainRed);
         ok = ok && glowOk;
+
+        // a sandworm track is a ridge: bright towards the sun in the north-west, dark on the other side, nothing far away
+        postPass.setWormTrack({ PostPass::Wave{ 1.0f, 1.0f, 0.5f, 1.0f } });
+        int wormSunny = 0, wormShade = 255, wormFar = 255;
+        pPixels = run(120, 120, 120, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_ReadSurfacePixel(pPixels, 56, 53, &r, &g, &b, &a);
+            wormSunny = r;
+            SDL_ReadSurfacePixel(pPixels, 72, 75, &r, &g, &b, &a);      // steepest part of the ridge, away from the sun
+            wormShade = r;
+            SDL_ReadSurfacePixel(pPixels, 2, 2, &r, &g, &b, &a);
+            wormFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setWormTrack({});
+        float plainSand[3];
+        constexpr Uint8 sandGray[3] = { 120, 120, 120 };
+        graded(postPass.look, sandGray, 2.0f, 2.0f, plainSand);
+        const int plainSandRed = static_cast<int>(std::lround(plainSand[0]));
+        const bool wormOk = (wormSunny > plainSandRed + 12) && (wormShade < plainSandRed - 10) && (std::abs(wormFar - plainSandRed) <= 2);
+        SDL_Log("%s: sandworm track %s, sunny side %d, shady side %d, far %d, without %d", driver, wormOk ? "ok" : "FAILED",
+                wormSunny, wormShade, wormFar, plainSandRed);
+        ok = ok && wormOk;
         const bool fireOk = (trembling > 20) && (trembleFar == 0) && (devilMiddle > 60) && (devilOutside == 0);
         SDL_Log("%s: hot air above fire and dust devil %s, trembling pixels near %d, far %d, devil middle %d, outside %d", driver,
                 fireOk ? "ok" : "FAILED", trembling, trembleFar, devilMiddle, devilOutside);
@@ -452,9 +476,10 @@ namespace {
         ok = ok && waveOk;
 
         const auto range = std::minmax_element(std::begin(glow), std::end(glow));
-        ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
+        const bool gradeOk = (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);     // its own result, not that of the tests above
+        ok = ok && gradeOk;
         SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,
-                ok ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
+                gradeOk ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(pScene);
         return ok;
