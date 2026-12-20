@@ -169,6 +169,11 @@ void Sandworm::blitToScreen() {
 
             SDL_Rect dest = calcDrawingRect(shimmerMaskTex, screenborder->world2screenX(lastLocs[i].x), screenborder->world2screenY(lastLocs[i].y), HAlign::Center, VAlign::Center);
 
+            if(currentGame->getParticleSystem().drawShimmer(screenborder->world2screenX(lastLocs[i].x), screenborder->world2screenY(lastLocs[i].y),
+                                                            0.65f * dest.w, getObjectID() + i, currentGame->getGameCycleCount())) {
+                continue;
+            }
+
             // switch to texture 'shimmerTex' for rendering
             SDL_Texture* oldRenderTarget = SDL_GetRenderTarget(renderer);
             SDL_SetRenderTarget(renderer, shimmerTex);
