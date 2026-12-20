@@ -249,10 +249,14 @@ int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale
 }
 
 std::vector<LitSurface>* HDSprite::pRecordedSurfaces = nullptr;
+bool HDSprite::bShadowsSeparate = false;
+SDL_BlendMode HDSprite::shadowBlendMode = SDL_BLENDMODE_BLEND;
+const HDShadowScene* HDSprite::pShadowScene = nullptr;
+float HDSprite::shadedHeight = 0.0f;
 
 HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtlas, int maxFrame, HDImage accentAtlas, HDImage emissiveAtlas,
-                   HDImage normalAtlas)
- : info(info) {
+                   HDImage normalAtlas, HDShadowKind shadowKind)
+ : info(info), shadowKind(shadowKind) {
 
     if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
         throw std::runtime_error("HDSprite: invalid sprite.ini values");
@@ -274,10 +278,6 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
     if(!accentAtlas.empty()) {
         accentAtlas = HDSpriteUtil::buildPaintImage(colorAtlas, accentAtlas);
     }
-    for(size_t i = 3; i < normalAtlas.pixels.size(); i += 4) {
-        normalAtlas.pixels[i] = colorAtlas.pixels[i];       // the opacity of the sprite
-    }
-
     // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
     int firstFrame = info.frameSize;
     int halvings = 0;
@@ -291,6 +291,13 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
     while((numLods < NUM_LODS) && (lodFrameSize[numLods - 1] >= 32) && (lodFrameSize[numLods - 1] % 2 == 0)) {
         lodFrameSize[numLods] = lodFrameSize[numLods - 1] / 2;
         numLods++;
+    }
+
+    if(shadowKind != HDShadowKind::Painted) {
+        buildShadow(colorAtlas, std::max(8, firstFrame / 2));
+    }
+    for(size_t i = 3; i < normalAtlas.pixels.size(); i += 4) {
+        normalAtlas.pixels[i] = colorAtlas.pixels[i];       // the opacity of the sprite
     }
 
     // one picture after the other, so that the big ones are freed early
@@ -329,6 +336,34 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
     build(accent, accentAtlas, false);
     build(emissive, emissiveAtlas, info.softEmissive, true);
     build(normal, normalAtlas, true);       // the light is soft anyway
+}
+
+void HDSprite::buildShadow(HDImage& colorAtlas, int objectFrame) {
+    const int cells = info.directions * info.frames;
+    HDShadow::Result result = HDShadow::build(colorAtlas, info.columns, cells, info.frameSize, info.worldScale, objectFrame, shadowKind,
+                                              (info.directions == 1));
+    shadowFrameScale = result.frameScale;
+    shadowGrids = std::move(result.grids);
+
+    HDImage atlas;
+    atlas.width = info.columns * result.frameSize;
+    atlas.height = static_cast<int>(result.strength.size() / atlas.width);
+    atlas.pixels.resize(result.strength.size() * 4);
+    for(size_t i = 0; i < result.strength.size(); i++) {
+        atlas.pixels[i*4 + 0] = HDShadow::COLOR.r;
+        atlas.pixels[i*4 + 1] = HDShadow::COLOR.g;
+        atlas.pixels[i*4 + 2] = HDShadow::COLOR.b;
+        atlas.pixels[i*4 + 3] = result.strength[i];
+    }
+    int frame = result.frameSize;
+    for(int lod = 0; lod < numLods; lod++) {
+        pack(shadow, lod, atlas, frame, false);
+        if((frame >= 32) && (frame % 2 == 0)) {
+            atlas = HDSpriteUtil::downscaleHalf(atlas);
+            frame /= 2;
+        }
+    }
+    shadow.used = true;
 }
 
 void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize, bool bAdditive) const {
@@ -431,7 +466,8 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     }
     using MemoryLog::Category;
     const std::pair<const Layer*, Category> layers[] = { { &color, Category::SpriteColor }, { &paint, Category::SpritePaint }, { &accent, Category::SpriteAccent },
-                                                         { &emissive, Category::SpriteEmissive }, { &normal, Category::SpriteNormal } };
+                                                         { &emissive, Category::SpriteEmissive }, { &normal, Category::SpriteNormal },
+                                                         { &shadow, Category::SpriteShadow } };
     for(const auto& [pLayer, category] : layers) {
         if(pLayer->used) {
             pLayer->texture = createTextureFromImage(renderer, pLayer->image, category);
@@ -485,11 +521,96 @@ void HDSprite::drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int
     }
 
     const Placement p = place(renderer, angle8, screenX, screenY, tilePixels, frame);
-    SDL_Texture* pTexture = color.texture.get();
-    SDL_SetTextureColorMod(pTexture, 0, 0, 0);
+    if(!shadow.used) {
+        return;
+    }
+    SDL_Texture* pTexture = shadow.texture.get();
+    SDL_SetTextureBlendMode(pTexture, shadowBlendMode);
     SDL_SetTextureAlphaModFloat(pTexture, alpha);
-    drawLayer(renderer, color, p);
-    SDL_SetTextureColorMod(pTexture, 255, 255, 255);
+    drawLayer(renderer, shadow, shadowPlacement(p));
+}
+
+HDSprite::Placement HDSprite::shadowPlacement(const Placement& placement) const {
+    Placement result = placement;
+    const float border = placement.dest.w * (shadowFrameScale - 1.0f) * 0.5f;
+    result.dest = { placement.dest.x - border, placement.dest.y - border, placement.dest.w + 2*border, placement.dest.h + 2*border };
+    return result;
+}
+
+void HDSprite::addToShadowScene(HDShadowScene& scene, int screenX, int screenY, int tilePixels, int frame) const {
+    if(shadowGrids.empty()) {
+        return;
+    }
+    const size_t cell = static_cast<size_t>(((frame % info.frames) + info.frames) % info.frames);
+    const float size = std::max(1.0f, info.worldScale * tilePixels);
+    const float border = size * (shadowFrameScale - 1.0f) * 0.5f;
+    const SDL_FRect dest = { screenX - info.anchorX * size - border, screenY - info.anchorY * size - border, size + 2*border, size + 2*border };
+    scene.add(&shadowGrids[cell], dest, screenX);
+}
+
+HDSprite::Shade HDSprite::getShade(const Placement& placement, int screenX, int tilePixels) const {
+    Shade shade;
+    const Cell& cell = color.cells[placement.lod][placement.cell];
+    if((pShadowScene == nullptr) || (cell.src.w <= 0)) {
+        return shade;
+    }
+    // The shadow of a structure gets shorter with the height above the ground: there it is like the shadow further right
+    const float shift = shadedHeight * tilePixels;
+    shade.area = cellDest(cell, placement.dest);
+    const SDL_FRect shifted = { shade.area.x + shift, shade.area.y, shade.area.w, shade.area.h };
+    const HDShadowScene scene = pShadowScene->around(shifted, screenX);
+    if(scene.empty()) {
+        return shade;
+    }
+
+    constexpr float STEPS_PER_TILE = 6.0f;
+    constexpr float DARKNESS[3] = { 0.80f, 0.79f, 0.74f };      // what remains is the light of the sky
+    shade.columns = std::clamp(static_cast<int>(std::ceil(shade.area.w / tilePixels * STEPS_PER_TILE)), 1, Shade::MAX_STEPS);
+    shade.rows = std::clamp(static_cast<int>(std::ceil(shade.area.h / tilePixels * STEPS_PER_TILE)), 1, Shade::MAX_STEPS);
+    for(int row = 0; row <= shade.rows; row++) {
+        for(int column = 0; column <= shade.columns; column++) {
+            const float strength = scene.sample(shifted.x + shifted.w * column / shade.columns, shifted.y + shifted.h * row / shade.rows);
+            shade.used = shade.used || (strength > 0.01f);
+            shade.colors[static_cast<size_t>(row) * (shade.columns + 1) + column] =
+                { 1.0f - DARKNESS[0] * strength, 1.0f - DARKNESS[1] * strength, 1.0f - DARKNESS[2] * strength, 1.0f };
+        }
+    }
+    return shade;
+}
+
+void HDSprite::drawLayerShaded(SDL_Renderer* renderer, const Layer& layer, const Placement& placement, const Shade& shade, const SDL_Color& tint, float alpha) {
+    const Cell& cell = layer.cells[placement.lod][placement.cell];
+    if(cell.src.w <= 0) {
+        return;
+    }
+    // the net belongs to the color layer; the other layers are smaller, but lie inside of it
+    const SDL_FRect dest = cellDest(cell, placement.dest);
+    SDL_Texture* pTexture = layer.texture.get();
+    std::array<SDL_Vertex, (Shade::MAX_STEPS + 1) * (Shade::MAX_STEPS + 1)> vertices;
+    std::array<int, Shade::MAX_STEPS * Shade::MAX_STEPS * 6> indices;
+    const int stride = shade.columns + 1;
+    for(int row = 0; row <= shade.rows; row++) {
+        for(int column = 0; column <= shade.columns; column++) {
+            const size_t i = static_cast<size_t>(row) * stride + column;
+            const float x = std::clamp(shade.area.x + shade.area.w * column / shade.columns, dest.x, dest.x + dest.w);
+            const float y = std::clamp(shade.area.y + shade.area.h * row / shade.rows, dest.y, dest.y + dest.h);
+            SDL_Vertex& vertex = vertices[i];
+            vertex.position = { x, y };
+            vertex.tex_coord = { (cell.src.x + (x - dest.x) / dest.w * cell.src.w) / pTexture->w, (cell.src.y + (y - dest.y) / dest.h * cell.src.h) / pTexture->h };
+            const SDL_FColor& light = shade.colors[i];
+            vertex.color = { light.r * tint.r / 255.0f, light.g * tint.g / 255.0f, light.b * tint.b / 255.0f, alpha };
+        }
+    }
+    int numIndices = 0;
+    for(int row = 0; row < shade.rows; row++) {
+        for(int column = 0; column < shade.columns; column++) {
+            const int first = row * stride + column;
+            for(const int offset : { 0, 1, stride + 1, 0, stride + 1, stride }) {
+                indices[numIndices++] = first + offset;
+            }
+        }
+    }
+    SDL_RenderGeometry(renderer, pTexture, vertices.data(), (shade.rows + 1) * stride, indices.data(), numIndices);
 }
 
 void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame,
@@ -511,21 +632,31 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         }
     }
 
-    SDL_SetTextureAlphaModFloat(color.texture.get(), alpha);
-    drawLayer(renderer, color, placement);
+    if(shadow.used && (shadowKind == HDShadowKind::Cast) && !bShadowsSeparate) {
+        SDL_SetTextureBlendMode(shadow.texture.get(), SDL_BLENDMODE_BLEND);
+        SDL_SetTextureAlphaModFloat(shadow.texture.get(), alpha);
+        drawLayer(renderer, shadow, shadowPlacement(placement));
+    }
+
+    const Shade shade = getShade(placement, screenX, tilePixels);
+    const auto drawPart = [&](const Layer& layer, const SDL_Color& tint) {
+        if(shade.used) {
+            drawLayerShaded(renderer, layer, placement, shade, tint, alpha);
+            return;
+        }
+        SDL_SetTextureColorMod(layer.texture.get(), tint.r, tint.g, tint.b);
+        SDL_SetTextureAlphaModFloat(layer.texture.get(), alpha);
+        drawLayer(renderer, layer, placement);
+    };
+
+    drawPart(color, SDL_Color{ 255, 255, 255, 255 });
 
     if(paint.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
-        const SDL_Color& hc = HDSpriteUtil::houseColors[house];
-        SDL_SetTextureColorMod(paint.texture.get(), hc.r, hc.g, hc.b);
-        SDL_SetTextureAlphaModFloat(paint.texture.get(), alpha);
-        drawLayer(renderer, paint, placement);
+        drawPart(paint, HDSpriteUtil::houseColors[house]);
     }
 
     if(accent.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
-        const SDL_Color& ac = HDSpriteUtil::accentColors[house];
-        SDL_SetTextureColorMod(accent.texture.get(), ac.r, ac.g, ac.b);
-        SDL_SetTextureAlphaModFloat(accent.texture.get(), alpha);
-        drawLayer(renderer, accent, placement);
+        drawPart(accent, HDSpriteUtil::accentColors[house]);
     }
 
     if(emissive.used && (emissiveStrength > 0.0f)) {

@@ -1261,7 +1261,7 @@ void Game::applyPendingBudgetChanges() {
 }
 
 
-void Game::drawStructures()
+std::vector<StructureBase*> Game::getVisibleStructures() const
 {
     const int teamID = pLocalHouse->getTeamID();
 
@@ -1270,7 +1270,7 @@ void Game::drawStructures()
         // HD graphics reach beyond the structure's tiles (shadow, overhanging roof)
         Coord size = pStructure->getStructureSize() * TILESIZE;
         if(const HDSprite* pHDSprite = pStructure->getHDStructureSprite()) {
-            const int hdSize = static_cast<int>(std::ceil(pHDSprite->getInfo().worldScale * TILESIZE));
+            const int hdSize = static_cast<int>(std::ceil(pHDSprite->getDrawnSize() * TILESIZE));
             size.x = std::max(size.x, hdSize);
             size.y = std::max(size.y, hdSize);
         }
@@ -1313,9 +1313,23 @@ void Game::drawStructures()
         return (aSum != bSum) ? (aSum < bSum) : (ay < by);
     };
     std::sort(visibleStructures.begin(), visibleStructures.end(), drawnBefore);
+    return visibleStructures;
+}
 
-    for(StructureBase* pStructure : visibleStructures) {
-        pStructure->blitToScreen();
+void Game::drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units)
+{
+    shadowScene.clear();
+    const bool bTogether = shadowPass.begin(renderer, screenTexture, particleSystem.getLightQuality());
+    HDSprite::setShadowBlendMode(bTogether ? ShadowPass::blendMode() : SDL_BLENDMODE_BLEND);
+    for(const StructureBase* pStructure : structures) {
+        pStructure->castHDShadow(shadowScene);
+    }
+    for(const UnitBase* pUnit : units) {
+        pUnit->castHDShadow();
+    }
+    HDSprite::setShadowBlendMode(SDL_BLENDMODE_BLEND);
+    if(bTogether) {
+        shadowPass.end();
     }
 }
 
@@ -1577,11 +1591,27 @@ void Game::drawWorld()
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
 
+    /* draw the shadows on the ground (HD graphics only) */
+    const std::vector<StructureBase*> visibleStructures = getVisibleStructures();
+    if(settings.video.hdGraphics) {
+        std::vector<UnitBase*> visibleUnits;
+        currentGameMap->for_each(x1, y1, x2, y2, [&visibleUnits](Tile& t) { t.getVisibleGroundUnits(visibleUnits); });
+        drawShadows(visibleStructures, visibleUnits);
+        HDSprite::setShadowsSeparate(true);
+    }
+
     // after the ground: the light treats everything below the structures and units as flat
     particleSystem.beginFrame();
 
     /* draw structures */
-    drawStructures();
+    constexpr float STRUCTURE_HEIGHT = 0.35f;       // in tiles
+    constexpr float UNIT_HEIGHT = 0.12f;
+    const bool bShadowScene = settings.video.hdGraphics && !shadowScene.empty();
+    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, STRUCTURE_HEIGHT);
+    for(StructureBase* pStructure : visibleStructures) {
+        pStructure->blitToScreen();
+    }
+    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, UNIT_HEIGHT);
 
     /* draw underground units */
     currentGameMap->for_each(x1, y1, x2, y2,
@@ -1610,6 +1640,9 @@ void Game::drawWorld()
             t.blitNonInfantryGroundUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
+
+    HDSprite::setShadowScene(nullptr);
+    HDSprite::setShadowsSeparate(false);
 
     /* draw bullets */
     for(const Bullet* pBullet : bulletList) {
