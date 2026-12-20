@@ -40,44 +40,140 @@ namespace {
     }
 }
 
+bool HDRadar::updateDetail(int mapSizeX, int mapSizeY) {
+    if(!detailDraw || !detailKey) {
+        return false;
+    }
+    // enough pixels per tile to stay sharp on a 4K screen (the radar is 128 logical pixels), at most 1024 texels
+    const int px = std::clamp(1024 / std::max(mapSizeX, mapSizeY), 4, 16);
+    const bool bNew = !detailTexture || px != detailPixels || mapSizeX != detailMapX || mapSizeY != detailMapY;
+    if(bNew) {
+        detailTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface,
+                                           SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, mapSizeX * px, mapSizeY * px)) };
+        if(!detailTexture) {
+            detailDraw = nullptr;   // not supported: one color per tile from now on
+            return false;
+        }
+        SDL_SetTextureScaleMode(detailTexture.get(), SDL_SCALEMODE_LINEAR);
+        detailPixels = px;
+        detailMapX = mapSizeX;
+        detailMapY = mapSizeY;
+        detailKeys.assign(static_cast<size_t>(mapSizeX) * mapSizeY, -1000);
+    }
+
+    // which tiles changed? the ground of a tile also depends on its neighbors (transitions), so they are drawn again too
+    std::vector<char> redraw;
+    bool bAny = false;
+    for(int y = 0; y < mapSizeY; y++) {
+        for(int x = 0; x < mapSizeX; x++) {
+            const int key = detailKey(x, y);
+            int& oldKey = detailKeys[static_cast<size_t>(y) * mapSizeX + x];
+            if(key != oldKey) {
+                oldKey = key;
+                if(redraw.empty()) {
+                    redraw.assign(static_cast<size_t>(mapSizeX) * mapSizeY, 0);
+                }
+                for(int ny = std::max(0, y - 1); ny <= std::min(mapSizeY - 1, y + 1); ny++) {
+                    for(int nx = std::max(0, x - 1); nx <= std::min(mapSizeX - 1, x + 1); nx++) {
+                        redraw[static_cast<size_t>(ny) * mapSizeX + nx] = 1;
+                    }
+                }
+                bAny = true;
+            }
+        }
+    }
+    if(!bAny) {
+        return true;
+    }
+
+    SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, detailTexture.get());
+    for(int y = 0; y < mapSizeY; y++) {
+        for(int x = 0; x < mapSizeX; x++) {
+            if(redraw[static_cast<size_t>(y) * mapSizeX + x] == 0) {
+                continue;
+            }
+            // opaque black first: the terrain layers blend with the destination alpha
+            const SDL_FRect cell = { static_cast<float>(x * px), static_cast<float>(y * px), static_cast<float>(px), static_cast<float>(px) };
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderFillRect(renderer, &cell);
+            detailDraw(x, y, x * px, y * px, px);
+        }
+    }
+    SDL_SetRenderTarget(renderer, pOldTarget);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    return true;
+}
+
 void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY,
                    const std::function<Uint32 (int, int)>& terrainColor, const std::vector<Mark>& marks, const SDL_FRect& viewTiles) {
     if(mapSizeX <= 0 || mapSizeY <= 0) {
         return;
     }
 
-    // terrain: one texel per tile (large maps are sampled down to 256 texels)
-    const int texW = std::min(mapSizeX, MAX_TEXTURE_SIZE);
-    const int texH = std::min(mapSizeY, MAX_TEXTURE_SIZE);
-    if(!terrainTexture || texW != textureWidth || texH != textureHeight) {
-        terrainTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, texW, texH)) };
-        if(!terrainTexture) {
-            return;
-        }
-        SDL_SetTextureScaleMode(terrainTexture.get(), SDL_SCALEMODE_LINEAR);
-        textureWidth = texW;
-        textureHeight = texH;
-        pixels.assign(static_cast<size_t>(texW) * texH * 4, 0);
-    }
-
-    for(int y = 0; y < texH; y++) {
-        const int tileY = (texH == mapSizeY) ? y : (y * mapSizeY) / texH;
-        Uint8* p = pixels.data() + static_cast<size_t>(y) * texW * 4;
-        for(int x = 0; x < texW; x++, p += 4) {
-            const int tileX = (texW == mapSizeX) ? x : (x * mapSizeX) / texW;
-            const SDL_Color c = RGBA2SDL(terrainColor(tileX, tileY));
-            p[0] = c.r;
-            p[1] = c.g;
-            p[2] = c.b;
-            p[3] = 255;
-        }
-    }
-    SDL_UpdateTexture(terrainTexture.get(), nullptr, pixels.data(), texW * 4);
-
     const float originX = static_cast<float>(radarPosition.x + scaleInfo.offsetX);
     const float originY = static_cast<float>(radarPosition.y + scaleInfo.offsetY);
     const SDL_FRect mapRect = { originX, originY, static_cast<float>(scaleInfo.scaledWidth), static_cast<float>(scaleInfo.scaledHeight) };
-    SDL_RenderTexture(renderer, terrainTexture.get(), nullptr, &mapRect);
+
+    if((mapSizeX <= MAX_TEXTURE_SIZE) && (mapSizeY <= MAX_TEXTURE_SIZE) && updateDetail(mapSizeX, mapSizeY)) {
+        // detailed terrain, then the cover (unexplored black, fog darker) as a smoothly scaled texture: soft edges
+        SDL_RenderTexture(renderer, detailTexture.get(), nullptr, &mapRect);
+
+        if(!coverTexture || mapSizeX != textureWidth || mapSizeY != textureHeight) {
+            coverTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, mapSizeX, mapSizeY)) };
+            if(coverTexture) {
+                SDL_SetTextureScaleMode(coverTexture.get(), SDL_SCALEMODE_LINEAR);
+                SDL_SetTextureBlendMode(coverTexture.get(), SDL_BLENDMODE_BLEND);
+            }
+            textureWidth = mapSizeX;
+            textureHeight = mapSizeY;
+            terrainTexture.reset();
+            coverPixels.assign(static_cast<size_t>(mapSizeX) * mapSizeY * 4, 0);
+        }
+        if(coverTexture) {
+            Uint8* p = coverPixels.data();
+            for(int y = 0; y < mapSizeY; y++) {
+                for(int x = 0; x < mapSizeX; x++, p += 4) {
+                    const bool bBlack = (terrainColor(x, y) == COLOR_BLACK);
+                    p[0] = p[1] = p[2] = 0;
+                    p[3] = bBlack ? 255 : (detailFog ? detailFog(x, y) : 0);
+                }
+            }
+            SDL_UpdateTexture(coverTexture.get(), nullptr, coverPixels.data(), mapSizeX * 4);
+            SDL_RenderTexture(renderer, coverTexture.get(), nullptr, &mapRect);
+        }
+    } else {
+        // terrain: one texel per tile (large maps are sampled down to 256 texels)
+        const int texW = std::min(mapSizeX, MAX_TEXTURE_SIZE);
+        const int texH = std::min(mapSizeY, MAX_TEXTURE_SIZE);
+        if(!terrainTexture || texW != textureWidth || texH != textureHeight) {
+            terrainTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::UserInterface, SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, texW, texH)) };
+            if(!terrainTexture) {
+                return;
+            }
+            SDL_SetTextureScaleMode(terrainTexture.get(), SDL_SCALEMODE_LINEAR);
+            textureWidth = texW;
+            textureHeight = texH;
+            pixels.assign(static_cast<size_t>(texW) * texH * 4, 0);
+        }
+
+        for(int y = 0; y < texH; y++) {
+            const int tileY = (texH == mapSizeY) ? y : (y * mapSizeY) / texH;
+            Uint8* p = pixels.data() + static_cast<size_t>(y) * texW * 4;
+            for(int x = 0; x < texW; x++, p += 4) {
+                const int tileX = (texW == mapSizeX) ? x : (x * mapSizeX) / texW;
+                const SDL_Color c = RGBA2SDL(terrainColor(tileX, tileY));
+                p[0] = c.r;
+                p[1] = c.g;
+                p[2] = c.b;
+                p[3] = 255;
+            }
+        }
+        SDL_UpdateTexture(terrainTexture.get(), nullptr, pixels.data(), texW * 4);
+
+        SDL_RenderTexture(renderer, terrainTexture.get(), nullptr, &mapRect);
+    }
 
     // a faint dark edge around the map, so the map stands out from the field
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -98,6 +194,9 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     };
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
     for(const Mark& mark : marks) {
+        if(mark.bUnit && mark.angle >= 0) {
+            continue;   // arrow heads get their own edge
+        }
         const SDL_FRect r = markRect(mark);
         const float e = mark.bUnit ? 0.75f : 0.5f;
         fillRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e);
@@ -110,6 +209,28 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
             }
             const SDL_FRect r = markRect(mark);
             const SDL_Color c = RGBA2SDL(mark.color);
+            if(mark.bUnit && mark.angle >= 0) {
+                // vehicles: an arrow head in the direction they face, with a dark edge
+                const float a = mark.angle * 0.785398163f;
+                const float dx = std::cos(a);
+                const float dy = -std::sin(a);
+                const float cx = r.x + r.w / 2.0f;
+                const float cy = r.y + r.h / 2.0f;
+                const float len = std::clamp(s * 1.3f, 3.0f, 6.0f);
+                const auto arrow = [&](float grow, SDL_Color col) {
+                    const float l = len + grow;
+                    const SDL_FColor fc = { col.r / 255.0f, col.g / 255.0f, col.b / 255.0f, col.a / 255.0f };
+                    const SDL_Vertex v[3] = {
+                        { SDL_FPoint{ cx + dx * l * 0.6f, cy + dy * l * 0.6f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
+                        { SDL_FPoint{ cx - dx * l * 0.4f - dy * l * 0.45f, cy - dy * l * 0.4f + dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
+                        { SDL_FPoint{ cx - dx * l * 0.4f + dy * l * 0.45f, cy - dy * l * 0.4f - dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } },
+                    };
+                    SDL_RenderGeometry(renderer, nullptr, v, 3, nullptr, 0);
+                };
+                arrow(1.6f, SDL_Color{ 0, 0, 0, 170 });
+                arrow(0.0f, SDL_Color{ c.r, c.g, c.b, 255 });
+                continue;
+            }
             SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
             fillRect(r.x, r.y, r.w, r.h);
             if(mark.bUnit) {

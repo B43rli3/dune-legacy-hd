@@ -24,6 +24,7 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDTerrain.h>
 
 #include <Game.h>
 #include <Map.h>
@@ -31,6 +32,7 @@
 #include <ScreenBorder.h>
 #include <Tile.h>
 #include <ObjectBase.h>
+#include <units/UnitBase.h>
 #include <sand.h>
 #include <SoundPlayer.h>
 
@@ -51,6 +53,33 @@ RadarView::RadarView()
     SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     radarTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, 128, 128)) };
+
+    // HD look: a real mini map from the HD terrain. Tiles the local team never saw stay black (nothing is drawn for them,
+    // so not even the soft fog edge can give away the terrain); fogged tiles show what was seen last, a little darker.
+    hdRadar.setDetail(
+        [](int tileX, int tileY, int x, int y, int px) {
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            if(!debug && !pTile->isExploredByTeam(pLocalHouse->getTeamID())) {
+                return;
+            }
+            const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+            const int type = pTile->getDrawnType();
+            if((pHDTerrain == nullptr) || !HDTerrain::coversTerrain(type) || !pHDTerrain->draw(renderer, *pTile, x, y, px)) {
+                const SDL_Color c = RGBA2SDL(getColorByTerrainType(type));
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+                SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
+                const SDL_FRect cell = { static_cast<float>(x), static_cast<float>(y), static_cast<float>(px), static_cast<float>(px) };
+                SDL_RenderFillRect(renderer, &cell);
+            }
+        },
+        [](int tileX, int tileY) {
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            const bool bSeen = debug || pTile->isExploredByTeam(pLocalHouse->getTeamID());
+            return bSeen ? pTile->getDrawnType() : -1;
+        },
+        [](int tileX, int tileY) -> Uint8 {
+            return currentGameMap->getTile(tileX, tileY)->isFoggedByTeam(pLocalHouse->getTeamID()) ? 110 : 0;
+        });
 }
 
 
@@ -180,7 +209,11 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
         if(pObject == nullptr || color == COLOR_BLACK) {
             return color;   // terrain or black
         }
-        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit() });
+        int angle = -1;
+        if(pObject->isAUnit() && !pObject->isInfantry()) {
+            angle = static_cast<UnitBase*>(pObject)->getAngle();
+        }
+        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit(), angle });
         return (bRadar || debug) ? getColorByTerrainType(pTile->getType()) : COLOR_BLACK;
     };
 
