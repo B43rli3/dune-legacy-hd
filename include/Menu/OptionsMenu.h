@@ -49,6 +49,7 @@ private:
     void    onRestoreDefaults();
 
     void    saveConfiguration2File();
+    std::string getSelectedLightMood() const;
 
     void onChildWindowClose(Window* pChildWindow) override;
 
@@ -95,6 +96,10 @@ private:
     Checkbox    playMusicCheckbox;
     HBox        audioHBox2;
     Checkbox    playCreditsSFXCheckbox;
+
+    HBox        effectsHBox;
+    DropDownBox effectStrengthDropDownBox;
+    DropDownBox lightMoodDropDownBox;
 
     HBox        networkPortHBox;
     TextBox     portTextBox;

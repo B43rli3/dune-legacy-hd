@@ -3012,4 +3012,43 @@ msgstr ""
 
 #: src/GameInterface.cpp
 msgid "Power"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Effects"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Low"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Normal"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Strong"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Daylight"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Each map"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Noon"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Morning"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Evening"
+msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Haze"
 msgstr ""

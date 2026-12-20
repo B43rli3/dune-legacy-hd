@@ -23,6 +23,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <string>
 #include <vector>
 
 /**
@@ -49,6 +50,18 @@ public:
         float emberGlow = 1.0f;             ///< brightness of glowing embers after explosions
         float bloomGlow = 1.0f;             ///< brightness of the pulsing light of spice blooms
     };
+
+    /// light of the day on a map; only colors, the game is the same
+    enum class Mood { Auto = -1, Noon, Morning, Evening, Haze };
+
+    /// Noon is the default look, the others change tint, saturation, contrast, darker corners and veils
+    static Look lookFor(Mood mood);
+
+    /// "noon", "morning", "evening", "haze"; anything else is Auto
+    static Mood moodFromName(const std::string& name);
+
+    /// the same map always gets the same mood: key is e.g. the map file or house and mission
+    static Mood moodForMap(const std::string& key);
 
     /// a ring that runs away from a big explosion and bends the picture
     struct Wave {

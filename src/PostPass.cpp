@@ -117,6 +117,53 @@ namespace {
     }
 }
 
+PostPass::Look PostPass::lookFor(Mood mood) {
+    Look look;
+    switch(mood) {
+        case Mood::Morning: {       // cool and fresh, soft shadows
+            look.tint[0] = 0.97f; look.tint[1] = 1.0f; look.tint[2] = 1.04f;
+            look.saturation = 0.98f;
+            look.contrast = 0.2f;
+            look.vignette = 0.20f;
+        } break;
+        case Mood::Evening: {       // low golden sun, deeper colors
+            look.tint[0] = 1.09f; look.tint[1] = 0.97f; look.tint[2] = 0.87f;
+            look.saturation = 1.10f;
+            look.contrast = 0.27f;
+            look.vignette = 0.30f;
+        } break;
+        case Mood::Haze: {          // dust in the air, flat light, more veils
+            look.tint[0] = 1.04f; look.tint[1] = 0.99f; look.tint[2] = 0.92f;
+            look.saturation = 0.88f;
+            look.contrast = 0.08f;
+            look.vignette = 0.18f;
+            look.veil = 0.32f;
+        } break;
+        case Mood::Auto:
+        case Mood::Noon:
+        default: break;
+    }
+    return look;
+}
+
+PostPass::Mood PostPass::moodFromName(const std::string& name) {
+    if(name == "noon") return Mood::Noon;
+    if(name == "morning") return Mood::Morning;
+    if(name == "evening") return Mood::Evening;
+    if(name == "haze") return Mood::Haze;
+    return Mood::Auto;
+}
+
+PostPass::Mood PostPass::moodForMap(const std::string& key) {
+    Uint32 hash = 2166136261u;      // FNV-1a
+    for(const char c : key) {
+        hash = (hash ^ static_cast<Uint8>(c)) * 16777619u;
+    }
+    // noon is the most common, it is the look the units were made for
+    constexpr Mood moods[] = { Mood::Noon, Mood::Noon, Mood::Morning, Mood::Evening, Mood::Haze };
+    return moods[(hash >> 8) % (sizeof(moods) / sizeof(moods[0]))];
+}
+
 void PostPass::destroy() {
     // the effects use the textures
     bright.destroy();

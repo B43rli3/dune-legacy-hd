@@ -3718,3 +3718,43 @@ msgstr "Elige tu próxima conquista"
 #: src/GameInterface.cpp
 msgid "Power"
 msgstr "Energía"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Effects"
+msgstr "Efectos"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Low"
+msgstr "Bajos"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Normal"
+msgstr "Normales"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Strong"
+msgstr "Fuertes"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Daylight"
+msgstr "Luz del día"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Each map"
+msgstr "Según el mapa"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Noon"
+msgstr "Mediodía"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Morning"
+msgstr "Mañana"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Evening"
+msgstr "Tarde"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Haze"
+msgstr "Calima"
