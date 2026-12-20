@@ -284,6 +284,9 @@ public:
     /// Draws the map with everything on it and the fog of war, but no user interface
     void drawWorld();
 
+    /// tells postPass where rock and sand are
+    void updatePostGround();
+
     /// Draws the world in the middle of the zoom animation
     void drawWorldZooming();
 
@@ -913,7 +916,8 @@ private:
     bool    bSelectionChanged = false;                  ///< Has the selected list changed (and must be retransmitted to other plays in multiplayer games)
     std::set<Uint32> selectedList;                      ///< A set of all selected units/structures
     std::set<Uint32> selectedByOtherPlayerList;         ///< This is only used in multiplayer games where two players control one house
-    PostPass            postPass;                       ///< glow and color grading, only with the light quality High
+    PostPass            postPass;                       ///< flying sand, glow and color grading, only with the light quality High
+    Uint32              postGroundCycle = INVALID_GAMECYCLE;    ///< when postPass got the ground the last time
     ParticleSystem      particleSystem;                 ///< HD effects; only drawn, never saved
     RobustList<Explosion*> explosionList;               ///< A list containing all the explosions that must be drawn
 

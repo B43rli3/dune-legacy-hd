@@ -552,7 +552,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "HD Graphics = true          # Classic/HD switch (F8 in game): false = original graphics everywhere\n"
                                 "HD Units = true             # Use HD unit sprites from data/hd/units where available\n"
                                 "HD Effects = true           # Particles, light and smoke on explosions and rockets\n"
-                                "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow and warmer colors)\n"
+                                "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow, flying sand and warmer colors)\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"

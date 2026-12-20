@@ -22,9 +22,12 @@
 
 #include <SDL3/SDL.h>
 
+#include <vector>
+
 /**
-    The finishing touch for the picture of the world, before fog and user interface are drawn: fire, shots and lamps
-    glow a little, the colors become warmer and the corners darker. Every pixel of the screen is drawn once more, so
+    The finishing touch for the picture of the world, before fog and user interface are drawn: thin veils of sand drift
+    over the map, hot air trembles over rock, fire, shots and lamps glow a little, the colors become warmer and the
+    corners darker. Every pixel of the screen is drawn once more, so
     it is meant for fast graphics cards only. Needs SDL's "gpu" renderer (Metal, Direct3D 12, Vulkan).
 */
 class PostPass {
@@ -37,6 +40,15 @@ public:
         float saturation = 1.04f;
         float contrast = 0.2f;
         float vignette = 0.22f;
+        float veil = 0.24f;
+        float heat = 0.07f;
+    };
+
+    /// where the picture lies on the map
+    struct MapView {
+        float  left = 0.0f, top = 0.0f;     ///< map position of the left upper corner of the scene, in tiles
+        float  tilePixels = 64.0f;          ///< size of a tile in pixels of the scene
+        double seconds = 0.0;               ///< moves veils and hot air
     };
 
     PostPass() = default;
@@ -48,18 +60,26 @@ public:
     void destroy();
 
     /**
+        Where hot air and veils are, one pixel per map tile: R = hot rock, G = amount of flying sand. Without it there
+        are none. Cheap if nothing changed.
+    */
+    void setGround(int mapWidth, int mapHeight, const std::vector<SDL_Color>& newGround);
+
+    /**
         Changes the scene. Afterwards the scene is the render target, the render scale is the same as before.
         \param scene    a render target; may be exchanged for another texture of the same size and settings, the old
                         one then belongs to this object
         \param view     the visible part of the world in pixels of the scene
+        \param map      position of the scene on the map
         \return false if the scene was not changed
     */
-    bool render(SDL_Renderer* renderer, SDL_Texture*& scene, const SDL_FRect& view);
+    bool render(SDL_Renderer* renderer, SDL_Texture*& scene, const SDL_FRect& view, const MapView& map);
 
     Look look;
 
 private:
     bool prepare(SDL_Renderer* newRenderer, const SDL_Texture* scene);
+    bool createPatterns();
     bool drawWith(ShaderEffect& effect, SDL_Texture* source, SDL_Texture* target, const void* uniforms, Uint32 size);
 
     SDL_Renderer*   renderer = nullptr;
@@ -69,6 +89,12 @@ private:
     SDL_Texture*    glow = nullptr;         ///< about 360 rows, independent of the screen
     SDL_Texture*    glowRows = nullptr;     ///< glow after the blur of the rows
     SDL_Texture*    spareScene = nullptr;   ///< target of the last step, changes places with the scene
+    SDL_Texture*    noise = nullptr;
+    SDL_Texture*    groundTexture = nullptr;
+    bool            groundChanged = false;
+    int             groundWidth = 1;
+    int             groundHeight = 1;
+    std::vector<SDL_Color> ground = { SDL_Color{ 0, 0, 0, 255 } };
     ShaderEffect    bright;
     ShaderEffect    blur;
     ShaderEffect    grade;
