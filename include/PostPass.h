@@ -46,6 +46,8 @@ public:
         float glitter = 0.9f;               ///< sparks on spice
         float storm = 1.0f;                 ///< how strong the strongest sand storm is
         float fireHeat = 0.05f;             ///< way of the trembling pixels above fire, in tiles
+        float emberGlow = 1.0f;             ///< brightness of glowing embers after explosions
+        float bloomGlow = 1.0f;             ///< brightness of the pulsing light of spice blooms
     };
 
     /// a ring that runs away from a big explosion and bends the picture
@@ -57,6 +59,7 @@ public:
     static constexpr int MAX_WAVES = 8;     ///< same as in the shader
     static constexpr int MAX_HEAT = 8;      ///< same as in the shader
     static constexpr int MAX_DEVILS = 4;    ///< same as in the shader
+    static constexpr int MAX_EMBERS = 12;   ///< same as in the shader
 
     /// where the picture lies on the map
     struct MapView {
@@ -75,7 +78,7 @@ public:
 
     /**
         Where hot air, veils and glittering spice are, one pixel per map tile: R = hot rock, G = amount of flying sand,
-        B = amount of spice. Without it there are none. Cheap if nothing changed.
+        B = amount of spice, A = 255 minus spice bloom. Without it there are none. Cheap if nothing changed.
     */
     void setGround(int mapWidth, int mapHeight, const std::vector<SDL_Color>& newGround);
 
@@ -94,6 +97,9 @@ public:
 
     /// air that trembles above fires and explosions (strength 0..1), the first MAX_HEAT count
     void setHeatSpots(const std::vector<Wave>& spots);
+
+    /// glowing embers where something was destroyed (strength 0..1), the first MAX_EMBERS count
+    void setEmbers(const std::vector<Wave>& newEmbers);
 
     /// small whirls of sand that wander over the desert (strength 0..1), the first MAX_DEVILS count
     void setDustDevils(const std::vector<Wave>& newDevils);
@@ -124,6 +130,7 @@ private:
     std::vector<Wave> waves;
     std::vector<Wave> heatSpots;
     std::vector<Wave> devils;
+    std::vector<Wave> embers;
     float           storm = 0.0f;
     double          lastSeconds = 0.0;
     std::array<double, 4> drift = {};       ///< how far the patterns have moved, see shaders/post_grade.frag.hlsl

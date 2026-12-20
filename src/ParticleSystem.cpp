@@ -308,6 +308,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
             }
             shake = 2.5f;
             addShockWave(x, y, 2.2f, 0.16f, cycle);
+            addEmbers(x, y, 0.55f, cycle, MILLI2CYCLES(9000));
         } break;
 
         case Explosion_Large1:
@@ -323,6 +324,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
             }
             shake = 5.0f;
             addShockWave(x, y, 3.2f, 0.26f, cycle);
+            addEmbers(x, y, 0.8f, cycle, MILLI2CYCLES(14000));
         } break;
 
         default: return;
@@ -354,6 +356,47 @@ void ParticleSystem::addShockWave(float x, float y, float radius, float strength
     waveStarts.erase(std::remove_if(waveStarts.begin(), waveStarts.end(), [&](const WaveStart& wave) { return cycle - wave.birth >= WAVE_CYCLES; }),
                      waveStarts.end());
     waveStarts.push_back({ x, y, radius, strength, cycle });
+}
+
+void ParticleSystem::addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life) {
+    constexpr size_t MAX_STORED = 48;
+    embers.erase(std::remove_if(embers.begin(), embers.end(), [&](const Ember& e) { return cycle - e.birth >= e.life; }), embers.end());
+    // a structure explodes on all its tiles at once: one spot from its middle that grows with the structure
+    for(Ember& e : embers) {
+        if((cycle - e.birth <= 2) && (std::fabs(e.x - x) <= 2.5f * TILESIZE) && (std::fabs(e.y - y) <= 2.5f * TILESIZE)) {
+            const float n = static_cast<float>(e.parts);
+            e.x = (e.x * n + x) / (n + 1.0f);
+            e.y = (e.y * n + y) / (n + 1.0f);
+            e.parts++;
+            e.radius = std::min(radius * (0.8f + 0.25f * std::sqrt(static_cast<float>(e.parts))), 1.6f);
+            e.life = std::max(e.life, life);
+            return;
+        }
+    }
+    if(embers.size() >= MAX_STORED) {
+        embers.erase(embers.begin());
+    }
+    embers.push_back({ x, y, radius, cycle, life, 1 });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getEmbers(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(getLightQuality() != LightQuality::High) {
+        return visible;
+    }
+    for(const Ember& e : embers) {
+        const Uint32 age = cycle - e.birth;
+        const int size = static_cast<int>(2.0f * e.radius * TILESIZE);
+        if((age >= e.life) || !screenborder->isInsideScreen(Coord(static_cast<int>(e.x), static_cast<int>(e.y)), Coord(size, size))
+           || Tile::isWorldPosHiddenInHD(e.x, e.y)) {
+            continue;
+        }
+        const float rest = 1.0f - static_cast<float>(age) / e.life;
+        const float rise = std::min(1.0f, static_cast<float>(age) / 20.0f);      // the fire of the explosion comes first
+        visible.push_back({ e.x / TILESIZE, e.y / TILESIZE, e.radius, rise * rest * std::sqrt(rest) });
+    }
+    std::sort(visible.begin(), visible.end(), [](const HeatSpot& a, const HeatSpot& b) { return a.strength > b.strength; });
+    return visible;
 }
 
 std::vector<ParticleSystem::ShockWave> ParticleSystem::getShockWaves(Uint32 cycle) const {

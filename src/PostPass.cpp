@@ -63,8 +63,13 @@ namespace {
         float devilTime;
         float heatSpots[PostPass::MAX_HEAT][4];
         float devils[PostPass::MAX_DEVILS][4];
+        float emberCount;
+        float emberGlow;
+        float bloomGlow;
+        float unused2;
+        float embers[PostPass::MAX_EMBERS][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 128 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS)),
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS)),
                   "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
@@ -178,7 +183,7 @@ void PostPass::setGround(int mapWidth, int mapHeight, const std::vector<SDL_Colo
         destroy();      // the shader is bound to the texture with the old size
         groundWidth = mapWidth;
         groundHeight = mapHeight;
-    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g) && (a.b == b.b); })) {
+    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g) && (a.b == b.b) && (a.a == b.a); })) {
         return;
     }
     ground = newGround;
@@ -191,6 +196,10 @@ void PostPass::setWaves(const std::vector<Wave>& newWaves) {
 
 void PostPass::setHeatSpots(const std::vector<Wave>& spots) {
     heatSpots.assign(spots.begin(), spots.begin() + std::min(spots.size(), static_cast<size_t>(MAX_HEAT)));
+}
+
+void PostPass::setEmbers(const std::vector<Wave>& newEmbers) {
+    embers.assign(newEmbers.begin(), newEmbers.begin() + std::min(newEmbers.size(), static_cast<size_t>(MAX_EMBERS)));
 }
 
 void PostPass::setDustDevils(const std::vector<Wave>& newDevils) {
@@ -258,7 +267,8 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
         look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
         look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {},
-        static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {}
+        static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {},
+        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, 0.0f, {}
     };
     const auto copy = [](const std::vector<Wave>& from, float (*to)[4]) {
         for(size_t i = 0; i < from.size(); i++) {
@@ -271,6 +281,7 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
     copy(waves, gradeUniforms.waves);
     copy(heatSpots, gradeUniforms.heatSpots);
     copy(devils, gradeUniforms.devils);
+    copy(embers, gradeUniforms.embers);
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);

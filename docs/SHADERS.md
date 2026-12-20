@@ -49,7 +49,8 @@ before selection marks, fog and user interface, so those keep their colors and u
 2. `post_blur.frag.hlsl` blurs rows and columns, twice.
 3. `post_grade.frag.hlsl` draws the veils and the hot air, adds the glow and changes the colors, every pixel of the
    screen once. `Game::updatePostGround()` tells it where rock and sand are; there is no hot air over structures and in
-   the fog, because a gap in it would give away a hidden structure. Everything moves with the game cycles, so it stands
+   the fog, because a gap in it would give away a hidden structure, and no flying sand in the fog, so the fog looks the same
+   over sand and rock. Everything moves with the game cycles, so it stands
    still while the game is paused.
 
 The same step also draws:
@@ -71,6 +72,10 @@ The same step also draws:
   them a little and throw a soft shadow. Up to one per 32 x 32 tiles, never on rock, under structures, in the fog or during
   a sand storm. Only a picture like the storm, and `Sand Storms = false` turns them off too. `--test-devil` puts one in
   the middle of the view.
+
+- **Embers**: where a vehicle or structure was destroyed the ground is scorched and embers glow in cracks for 9 or 14
+  seconds, flicker and light what stands next to them (`ParticleSystem::getEmbers()`, up to 12 on the screen).
+- **Spice blooms** breathe a warm light (alpha channel of the ground texture: 255 minus bloom). Not in the fog.
 
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 

@@ -1676,7 +1676,11 @@ void Game::updatePostGround() {
             const bool hot = pTile->isRock() && !hidden && !pTile->hasAStructure();
             const int drawnType = pTile->getDrawnType();
             const Uint8 spice = hidden ? 0 : (drawnType == Terrain_ThickSpice) ? 255 : (drawnType == Terrain_Spice) ? 150 : 0;
-            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), spice, 255 });
+            const Uint8 bloom = (hidden || ((drawnType != Terrain_SpiceBloom) && (drawnType != Terrain_SpecialBloom))) ? 0 : 255;
+            // no flying sand under the fog either: the fog would show whether sand or rock lies below
+            const Uint8 flying = hidden ? 0 : pTile->isRock() ? 110 : 255;
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), flying, spice,
+                               static_cast<Uint8>(255 - bloom) });
         }
     }
     postPass.setGround(width, height, ground);
@@ -1827,6 +1831,11 @@ void Game::drawWorld()
             heatSpots.push_back({ spot.x, spot.y, spot.radius, spot.strength });
         }
         postPass.setHeatSpots(heatSpots);
+        std::vector<PostPass::Wave> embers;
+        for(const ParticleSystem::HeatSpot& ember : particleSystem.getEmbers(gameCycleCount)) {
+            embers.push_back({ ember.x, ember.y, ember.radius, ember.strength });
+        }
+        postPass.setEmbers(embers);
         const float storm = getSandStorm();
         postPass.setStorm(storm);
         postPass.setDustDevils(getDustDevils(1.0f - storm));
