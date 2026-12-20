@@ -81,6 +81,7 @@ struct HDSpriteInfo {
     std::string accent;             ///< accent mask file name (markings in the second house color), empty = none
     std::string emissive;           ///< glow atlas file name (RGB = light color, A = strength), empty = none
     std::string normal;             ///< normal atlas file name, empty = none
+    bool  softEmissive = false;     ///< explosions: the glow is soft and weak, half the resolution is enough
 };
 
 namespace HDSpriteUtil {
@@ -189,8 +190,11 @@ private:
     /// one picture of the pack (color, house color, glow, ...) in all levels, without the transparent parts
     struct Layer {
         bool used = false;
-        mutable std::array<HDImage, NUM_LODS> images;           ///< freed once the textures exist
-        mutable std::array<sdl2::texture_ptr, NUM_LODS> textures;
+        mutable HDImage image;              ///< all levels in one picture, freed once the texture exists
+        mutable sdl2::texture_ptr texture;
+        int rowX = 0;                       ///< where pack() goes on
+        int rowY = 0;
+        int rowHeight = 0;
         std::array<std::vector<Cell>, NUM_LODS> cells;
     };
 
@@ -204,7 +208,7 @@ private:
     };
     Placement place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const;
 
-    void pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) const;
+    void pack(Layer& layer, int lod, const HDImage& atlas, int frameSize, bool bAdditive) const;
     static SDL_FRect cellDest(const Cell& cell, const SDL_FRect& frameDest);
     static void drawLayer(SDL_Renderer* renderer, const Layer& layer, const Placement& placement);
 

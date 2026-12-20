@@ -307,6 +307,7 @@ void ParticleSystem::loadAnimations() {
             count++;
         }
     }
+    HDSpriteManager::finishUploads();
     SDL_Log("HD effects: %d explosion animations loaded in %d ms", count, static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
 }
 

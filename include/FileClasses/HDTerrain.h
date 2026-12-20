@@ -58,6 +58,13 @@ public:
     /// loads all layers; returns false if the pack is missing or incomplete
     bool load();
 
+    /// uploads the textures (done automatically on the first draw); must run on the render thread
+    void preload(SDL_Renderer* renderer) const {
+        if(loaded && !unsupported && !texturesCreated) {
+            createTextures(renderer);
+        }
+    }
+
     /**
         Draws the HD ground of one tile.
         \return false if HD terrain cannot be used (caller draws the classic tile)
