@@ -488,6 +488,16 @@ void Bullet::update()
         const float y = realY.toFloat() + offset * muzzleOffsetY;
         currentGame->getParticleSystem().addRocketTrail(x, y, nextX + nextOffset * muzzleOffsetX - x, nextY + nextOffset * muzzleOffsetY - y,
                                                         trailScale, currentGame->getGameCycleCount());
+    } else if((bulletID == Bullet_ShellSmall) || (bulletID == Bullet_ShellMedium) || (bulletID == Bullet_ShellLarge) || (bulletID == Bullet_ShellTurret)) {
+        const float tracerScale = (bulletID == Bullet_ShellSmall) ? 0.6f : ((bulletID == Bullet_ShellLarge) ? 1.3f : 1.0f);
+        const float nextX = (realX + xSpeed).toFloat();
+        const float nextY = (realY + ySpeed).toFloat();
+        const float offset = getMuzzleOffsetFactor(realX.toFloat(), realY.toFloat());
+        const float nextOffset = getMuzzleOffsetFactor(nextX, nextY);
+        const float x = realX.toFloat() + offset * muzzleOffsetX;
+        const float y = realY.toFloat() + offset * muzzleOffsetY;
+        currentGame->getParticleSystem().addTracer(x, y, nextX + nextOffset * muzzleOffsetX - x, nextY + nextOffset * muzzleOffsetY - y,
+                                                   tracerScale, currentGame->getGameCycleCount());
     }
 
     realX += xSpeed;  //keep the bullet moving by its current speeds

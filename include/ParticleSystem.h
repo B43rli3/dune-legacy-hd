@@ -116,6 +116,14 @@ public:
     */
     void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle);
 
+    /**
+        Adds the glowing trace of a shell for one game cycle.
+        \param x, y     drawn position of the shell before this cycle in world coordinates
+        \param dx, dy   movement in this cycle
+        \param scale    size, 1 = shell of a tank
+    */
+    void addTracer(float x, float y, float dx, float dy, float scale, Uint32 cycle);
+
     /// smoke at the barrel after a shot of this bullet type
     void addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle);
 
@@ -136,7 +144,17 @@ public:
         \param start       game cycle when it began to smoke
         \param end         game cycle when the source stops
     */
-    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle);
+    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, float gray = 24.0f, float alpha = 0.85f);
+
+    /**
+        Shows the damage of a structure in the next draw() only: below half of its health it smokes, below a quarter it
+        burns. Call it in every frame; the picture depends only on the arguments, so it is the same after loading a game.
+        \param seed        e.g. the object ID: where the smoke and fire come from
+        \param x, y        left upper corner of the structure in world coordinates
+        \param sizeX, sizeY size of the structure in tiles
+        \param health      0..1
+    */
+    void showDamage(Uint32 seed, float x, float y, int sizeX, int sizeY, float health, Uint32 cycle);
 
     /// visual test: muzzle flashes stay for a second
     void holdMuzzleFlashes(bool hold) { muzzleFlashesHeld = hold; }
@@ -158,6 +176,23 @@ public:
         \param radius      the puffs start at about this distance (world pixels) from x, y: 0 = above the worm, larger = ring around the mouth
     */
     void addWormSand(float x, float y, float radius, float scale, int count, Uint32 cycle);
+
+    /**
+        A sandworm burrows here: it leaves a track of moved sand that calms down after a few seconds. Call it once per
+        game cycle while the worm moves under the sand.
+        \param worm   object ID of the worm
+        \param x, y   middle of the worm in world coordinates
+    */
+    void addWormTrack(Uint32 worm, float x, float y, Uint32 cycle);
+
+    /// tracks of sandworms visible on the screen at this game cycle, the youngest first (strength 1 = the worm is here now)
+    std::vector<HeatSpot> getWormTrack(Uint32 cycle) const;
+
+    /**
+        A sandworm comes out of the sand to eat: a fountain of sand and a ring of dust.
+        \param x, y   middle of the mouth in world coordinates
+    */
+    void addSandFountain(float x, float y, Uint32 cycle);
 
     /// draws all living particles; smoke and dust first, glowing particles on top
     void draw(Uint32 cycle);
@@ -205,6 +240,9 @@ private:
     void addSparks(float x, float y, int count, float speed, Uint32 cycle);
     void addPuff(float x, float y, float size0, float size1, SDL_Color color, float alpha, float rise, Uint32 birth, Uint32 life);
     void addDust(float x, float y, float scale, int count, Uint32 cycle);
+
+    /// what a hit throws up depends on what is there: sand sprays, rock splinters, metal throws sparks
+    void addImpact(float x, float y, float scale, Uint32 cycle);
     void addDebris(float x, float y, float scale, int count, Uint32 cycle);
     void addDestruction(Uint32 explosionID, const Coord& position, int house, Uint32 cycle);
 
@@ -241,6 +279,19 @@ private:
         int    parts;           ///< explosions in this spot, e.g. the tiles of a structure
     };
     std::vector<Ember>      embers;         ///< oldest first
+    struct TrackPoint {
+        float  x, y;            ///< world pixels
+        Uint32 worm;            ///< object ID
+        Uint32 birth;           ///< game cycle
+    };
+    std::vector<TrackPoint> wormTrack;      ///< oldest first
+    std::vector<TrackPoint> wormHeads;      ///< where each worm was in the last game cycle
+    struct ShownFlame {
+        Coord  position;        ///< world pixels
+        float  scale;
+        Uint32 seed;
+    };
+    std::vector<ShownFlame> shownFlames;    ///< fires of damaged structures for the next draw()
     void addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life);
     void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 
