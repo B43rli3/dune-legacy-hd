@@ -20,6 +20,7 @@
 #include <misc/Scaler.h>
 #include <misc/draw_util.h>
 #include <Colors.h>
+#include <FileClasses/Wsafile.h>
 #include <globals.h>
 
 #include <algorithm>
@@ -37,6 +38,12 @@ FadeOutVideoEvent::FadeOutVideoEvent(SDL_Surface* pSurface, int numFrames2FadeOu
     currentFrame = 0;
 }
 
+FadeOutVideoEvent::FadeOutVideoEvent(const Wsafile* pWsafile, int frame, int numFrames2FadeOut, bool bCenterVertical, bool bFadeWhite)
+ : FadeOutVideoEvent(pWsafile->getPicture(frame).get(), numFrames2FadeOut, bCenterVertical, bFadeWhite)
+{
+    setHD(HDCutscene::ref(pWsafile, frame));
+}
+
 FadeOutVideoEvent::~FadeOutVideoEvent() = default;
 
 int FadeOutVideoEvent::draw()
@@ -44,6 +51,11 @@ int FadeOutVideoEvent::draw()
     SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
 
     int alpha = std::max(0, 255 - (255*currentFrame)/numFrames2FadeOut);
+    if(HDCutscene::draw(hdPicture, dest, static_cast<Uint8>(alpha), bFadeWhite)) {
+        currentFrame++;
+        return 100;
+    }
+
     if(bFadeWhite) {
         // fade to white
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);

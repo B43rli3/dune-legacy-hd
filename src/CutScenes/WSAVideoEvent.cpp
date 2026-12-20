@@ -34,6 +34,12 @@ WSAVideoEvent::~WSAVideoEvent() = default;
 
 int WSAVideoEvent::draw()
 {
+    const SDL_Rect hdDest = calcAlignedDrawingRect(pStreamingTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
+    if(HDCutscene::draw(HDCutscene::ref(pWsafile, currentFrame), hdDest)) {
+        currentFrame++;
+        return 170;
+    }
+
     sdl2::surface_ptr pSurface = convertSurfaceToDisplayFormat(Scaler::defaultDoubleSurface(pWsafile->getPicture(currentFrame).get()).get());
 
     SDL_UpdateTexture(pStreamingTexture.get(), nullptr, pSurface->pixels, pSurface->pitch);

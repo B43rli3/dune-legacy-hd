@@ -19,6 +19,7 @@
 #define VIDEOEVENT_H
 
 #include <misc/SDL2pp.h>
+#include <CutScenes/HDCutscene.h>
 
 /**
     This class is the base class for all video events/effects.
@@ -42,6 +43,16 @@ public:
         \return true, if there are no more frames to draw with this VideoEvent
     */
     virtual bool isFinished();
+
+    /**
+        Sets the HD picture drawn in place of the classic picture while the HD look is on (see HDCutscene.h).
+        \param  hdEnd   for blends: the picture to blend to
+    */
+    void setHD(const HDCutsceneRef& hd, const HDCutsceneRef& hdEnd = HDCutsceneRef()) { hdPicture = hd; hdEndPicture = hdEnd; }
+
+protected:
+    HDCutsceneRef hdPicture;        ///< HD picture (empty = always classic)
+    HDCutsceneRef hdEndPicture;     ///< HD picture blended to (CrossBlendVideoEvent)
 };
 
 #endif // VIDEOEVENT_H
