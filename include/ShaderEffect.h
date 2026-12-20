@@ -72,7 +72,6 @@ public:
 private:
     SDL_Renderer*       renderer = nullptr;
     SDL_GPUDevice*      device = nullptr;
-    SDL_GPUShader*      shader = nullptr;
     SDL_GPUSampler*     sampler = nullptr;
     SDL_GPURenderState* state = nullptr;
 };

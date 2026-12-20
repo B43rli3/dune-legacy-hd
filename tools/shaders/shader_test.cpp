@@ -274,6 +274,42 @@ namespace {
         return ok;
     }
 
+    /// effects come and go with every new window size: each one has to get its own shader, not the one of an older effect
+    bool testNewEffects(SDL_Renderer* renderer, const char* driver) {
+        constexpr int ROUNDS = 300;
+        int wrong = 0;
+        SDL_Texture* pScene = createTarget(renderer, SIZE, SIZE);
+        for(int i = 0; i < ROUNDS; i++) {
+            SDL_SetRenderTarget(renderer, pScene);
+            SDL_SetRenderDrawColor(renderer, SCENE[0], SCENE[1], SCENE[2], SCENE_ALPHA);
+            SDL_RenderClear(renderer);
+            float want = 0.0f;
+            if(i % 2 == 0) {
+                LightPass lightPass;
+                lightPass.prepare(renderer, SIZE, SIZE, (i % 4 == 0) ? LightQuality::High : LightQuality::Medium);
+                lightPass.render(pScene, SDL_FColor{ 0.5f, 0.5f, 0.5f, 1.0f });
+                want = SCENE[0] * 0.5f;
+            } else {
+                PostPass postPass;
+                postPass.render(renderer, pScene, SDL_FRect{ 0.0f, 0.0f, SIZE, SIZE });
+                float color[3];
+                graded(postPass.look, SCENE, SIZE / 2, SIZE / 2, color);
+                want = color[0];
+            }
+            const SDL_Rect middle = { SIZE / 2, SIZE / 2, 1, 1 };
+            SDL_Surface* pPixel = SDL_RenderReadPixels(renderer, &middle);
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            if((pPixel == nullptr) || !SDL_ReadSurfacePixel(pPixel, 0, 0, &r, &g, &b, &a) || (std::fabs(r - want) > 2.0f)) {
+                wrong++;
+            }
+            SDL_DestroySurface(pPixel);
+        }
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(pScene);
+        SDL_Log("%s: %d new effects in a row %s, %d wrong", driver, ROUNDS, (wrong == 0) ? "ok" : "FAILED", wrong);
+        return (wrong == 0);
+    }
+
     void benchPostPass(SDL_Renderer* renderer, const char* driver, int w, int h) {
         constexpr int FRAMES = 300;
         const SDL_Rect onePixel = { 0, 0, 1, 1 };
@@ -363,6 +399,7 @@ namespace {
         ok = testLightPass(renderer, driver) && ok;
         ok = testRelief(renderer, driver) && ok;
         ok = testPostPass(renderer, driver) && ok;
+        ok = testNewEffects(renderer, driver) && ok;
         if(withBench && ok) {
             bench(renderer, driver);
             benchPostPass(renderer, driver, 2560, 1600);
