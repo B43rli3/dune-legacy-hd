@@ -11,6 +11,7 @@
 #define SOFTFOG_H
 
 #include <misc/SDL2pp.h>
+#include <ShaderEffect.h>
 
 #include <vector>
 
@@ -45,6 +46,9 @@ public:
 private:
     bool createCloudTexture();
     bool drawHaze(const SDL_Rect& dest);
+    /// shader clouds (gpu renderer only); creates the effect on the first call; false = not available
+    bool isShaderFogAvailable();
+    bool drawShaderFog(const SDL_Rect& dest, int firstTileX, int firstTileY, int tilesX, int tilesY);
 
     static constexpr int TEXELS_PER_TILE = 4;   ///< resolution of the alpha texture
     static constexpr int BLUR_RADIUS = 1;       ///< box blur radius in texels, applied twice
@@ -59,6 +63,8 @@ private:
     int                 layerW = 0;
     int                 layerH = 0;
     bool                hazeFailed = false;     ///< renderer cannot do it: plain black fog
+    ShaderEffect        fogEffect;              ///< shader clouds, see shaders/fog.frag.hlsl
+    bool                fogEffectTried = false;
     int                 textureW = 0;
     int                 textureH = 0;
 
