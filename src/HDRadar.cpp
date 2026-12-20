@@ -241,6 +241,40 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
         }
     }
 
+    // alerts: three rings run out from the place, then fade; the place keeps a small blinking dot meanwhile
+    constexpr Uint64 PING_TIME = 3000;
+    const Uint64 now = SDL_GetTicks();
+    pings.erase(std::remove_if(pings.begin(), pings.end(), [now](const Ping& ping) { return now - ping.start > PING_TIME; }), pings.end());
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    for(const Ping& ping : pings) {
+        const float t = static_cast<float>(now - ping.start) / 1000.0f;
+        const float cx = originX + (ping.x + 0.5f) * s;
+        const float cy = originY + (ping.y + 0.5f) * s;
+        for(int ringIndex = 0; ringIndex < 3; ringIndex++) {
+            const float rt = t - ringIndex * 0.33f;
+            if(rt < 0.0f || rt > 2.3f) {
+                continue;
+            }
+            const float local = std::fmod(rt, 1.0f);
+            const float radius = 2.0f + local * 9.0f;
+            const Uint8 alpha = static_cast<Uint8>(230.0f * (1.0f - local) * std::clamp(3.0f - t, 0.0f, 1.0f));
+            constexpr int SEGMENTS = 24;
+            SDL_FPoint points[SEGMENTS + 1];
+            SDL_SetRenderDrawColor(renderer, ping.color.r, ping.color.g, ping.color.b, alpha);
+            for(const float width : { 0.0f, 0.6f }) {     // two lines: a ring that is visible on the sand too
+                for(int i = 0; i <= SEGMENTS; i++) {
+                    const float a = i * 6.2831853f / SEGMENTS;
+                    points[i] = SDL_FPoint{ cx + std::cos(a) * (radius + width), cy + std::sin(a) * (radius + width) };
+                }
+                SDL_RenderLines(renderer, points, SEGMENTS + 1);
+            }
+        }
+        if(std::fmod(t, 0.5f) < 0.3f) {
+            SDL_SetRenderDrawColor(renderer, ping.color.r, ping.color.g, ping.color.b, 255);
+            fillRect(cx - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+        }
+    }
+
     // camera frame, clipped to the map
     float left = std::max(0.0f, viewTiles.x);
     float top = std::max(0.0f, viewTiles.y);
@@ -249,6 +283,16 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     if(right > left && bottom > top) {
         drawViewFrame(SDL_FRect{ originX + left * s, originY + top * s, (right - left) * s, (bottom - top) * s });
     }
+}
+
+void HDRadar::addPing(float tileX, float tileY, SDL_Color color) {
+    const Uint64 now = SDL_GetTicks();
+    for(const Ping& ping : pings) {
+        if((now - ping.start < 4000) && (std::abs(ping.x - tileX) < 6.0f) && (std::abs(ping.y - tileY) < 6.0f)) {
+            return;
+        }
+    }
+    pings.push_back(Ping{ tileX, tileY, now, color });
 }
 
 void HDRadar::drawViewFrame(const SDL_FRect& rect) {

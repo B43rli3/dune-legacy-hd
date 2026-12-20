@@ -32,6 +32,11 @@
 class RadarView : public RadarViewBase
 {
 public:
+    /// HD look: an alert ring on the mini map at this tile (see HDRadar::addPing)
+    void addPing(int tileX, int tileY, SDL_Color color) {
+        hdRadar.addPing(static_cast<float>(tileX), static_cast<float>(tileY), color);
+    }
+
     /**
         Constructor
     */

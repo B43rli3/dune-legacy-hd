@@ -74,6 +74,10 @@ public:
         detailFog = std::move(fogCover);
     }
 
+    /// an alert on the mini map (e.g. "under attack"): rings pulse out from the tile for a few seconds;
+    /// a new alert close to a recent one (6 tiles, 4 seconds) is skipped so a battle does not flood the map
+    void addPing(float tileX, float tileY, SDL_Color color);
+
     /// draws only the camera frame (also used while the radar shows its static animation)
     static void drawViewFrame(const SDL_FRect& rect);
 
@@ -93,6 +97,14 @@ private:
     int detailMapY = 0;
     std::vector<int> detailKeys;            ///< tile keys the detail texture was drawn with
     std::vector<Uint8> coverPixels;
+
+    struct Ping {
+        float x;
+        float y;
+        Uint64 start;
+        SDL_Color color;
+    };
+    std::vector<Ping> pings;
     int textureWidth = 0;
     int textureHeight = 0;
     std::vector<Uint8> pixels;

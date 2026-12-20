@@ -22,6 +22,8 @@
 #include <GUI/dune/ChatManager.h>
 
 #include <Game.h>
+#include <GameInterface.h>
+#include <HDUI.h>
 #include <Map.h>
 #include <SoundPlayer.h>
 
@@ -74,6 +76,12 @@ void HumanPlayer::update() {
 }
 
 void HumanPlayer::onDamage(const ObjectBase* pObject, int damage, Uint32 damagerID) {
+    // HD mini map: a red alert ring where something of the local player is hit (drawing only, not part of the game state)
+    if((getHouse() == pLocalHouse) && (pObject->getOwner() == getHouse()) && (HDUI::get() != nullptr) && (currentGame != nullptr)) {
+        const Coord location = pObject->getLocation();
+        currentGame->getGameInterface().getRadarView().addPing(location.x, location.y, HDUI::get()->getColor("bad"));
+    }
+
     if((lastAttackNotificationCycle != INVALID_GAMECYCLE)
         && (getGameCycleCount() - lastAttackNotificationCycle < ATTACKNOTIFICATIONTIME)) {
         return;
