@@ -41,6 +41,7 @@ ModMenu::ModMenu() : MenuBase(), selectedModIndex(-1) {
     // Title
     titleLabel.setText(_("MODS"));
     titleLabel.setAlignment(Alignment_HCenter);
+    titleLabel.setHDTitle(true);
     mainVBox.addWidget(&titleLabel);
     mainVBox.addWidget(VSpacer::create(15));
 

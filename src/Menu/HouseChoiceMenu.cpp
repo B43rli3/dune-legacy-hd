@@ -103,7 +103,7 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     houseLeftButton.setHDArrow(-2);
     houseLeftButton.setOnClick(std::bind(&HouseChoiceMenu::onHouseLeft, this));
     houseLeftButton.setVisible(true);
-    windowWidget.addWidget( &houseLeftButton, Point(320 - getWidth(pArrowLeft) - 85, 340), getTextureSize(pArrowLeft));
+    windowWidget.addWidget( &houseLeftButton, Point(320 - getWidth(pArrowLeft) - 100, 340), getTextureSize(pArrowLeft));
 
     SDL_Texture *pArrowRight = pGFXManager->getUIGraphic(UI_Herald_ArrowRightLarge);
     SDL_Texture *pArrowRightHighlight = pGFXManager->getUIGraphic(UI_Herald_ArrowRightHighlightLarge);
@@ -111,11 +111,11 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     houseRightButton.setHDArrow(2);
     houseRightButton.setOnClick(std::bind(&HouseChoiceMenu::onHouseRight, this));
     houseRightButton.setVisible(true);
-    windowWidget.addWidget( &houseRightButton, Point(320 + 85, 340), getTextureSize(pArrowRight));
+    windowWidget.addWidget( &houseRightButton, Point(320 + 100, 340), getTextureSize(pArrowRight));
 
     // Add AI options below the house selection and arrows
     // Centered between the arrows, everything has to fit into 640x480
-    int optionsX = 240;  // Centered at 320 (half of 640) - 80 (half of 160)
+    int optionsX = 225;  // Centered at 320 (half of 640) - 95 (half of 190)
     int optionsY = 345;
     
     // AI Support label
@@ -123,7 +123,7 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     supportLabel->setTextColor(COLOR_WHITE);
     supportLabel->setTextFontSize(12);
     supportLabel->setAlignment(Alignment_HCenter);
-    windowWidget.addWidget(supportLabel, Point(optionsX, optionsY - 11), Point(160, 16));
+    windowWidget.addWidget(supportLabel, Point(optionsX, optionsY - 11), Point(190, 16));
     
     // AI Support dropdown (gap increased by 3 pixels = 29 pixel gap total)
     supportBotDropDown.addEntry(_("AI Support: None"), 0);
@@ -133,14 +133,14 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     supportBotDropDown.addEntry(_("AI Support: Brutal"), 4);
     supportBotDropDown.setSelectedItem(s_supportBotIndex);
     supportBotDropDown.setOnSelectionChange(std::bind(&HouseChoiceMenu::onSupportBotSelectionChanged, this, std::placeholders::_1));
-    windowWidget.addWidget(&supportBotDropDown, Point(optionsX, optionsY + 18), Point(160, 20));
+    windowWidget.addWidget(&supportBotDropDown, Point(optionsX, optionsY + 18), Point(190, 20));
 
     // Enemy AI label
     Label* enemyAILabel = Label::create(_("Enemy AI"));
     enemyAILabel->setTextColor(COLOR_WHITE);
     enemyAILabel->setTextFontSize(12);
     enemyAILabel->setAlignment(Alignment_HCenter);
-    windowWidget.addWidget(enemyAILabel, Point(optionsX, optionsY + 43), Point(160, 16));
+    windowWidget.addWidget(enemyAILabel, Point(optionsX, optionsY + 43), Point(190, 16));
     
     // Enemy AI dropdown (gap increased by 3 pixels = 29 pixel gap total)
     enemyAIDropDown.addEntry(_("Enemy AI: Campaign AI"), 0);
@@ -150,12 +150,12 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     enemyAIDropDown.addEntry(_("Enemy AI: QuantBot Brutal"), 4);
     enemyAIDropDown.setSelectedItem(s_enemyAIIndex);
     enemyAIDropDown.setOnSelectionChange(std::bind(&HouseChoiceMenu::onEnemyAISelectionChanged, this, std::placeholders::_1));
-    windowWidget.addWidget(&enemyAIDropDown, Point(optionsX, optionsY + 72), Point(160, 20));
+    windowWidget.addWidget(&enemyAIDropDown, Point(optionsX, optionsY + 72), Point(190, 20));
 
     // Game Options button
     gameOptionsButton.setText(_("Game Options"));
     gameOptionsButton.setOnClick(std::bind(&HouseChoiceMenu::onGameOptions, this));
-    windowWidget.addWidget(&gameOptionsButton, Point(optionsX, optionsY + 100), Point(160, 20));
+    windowWidget.addWidget(&gameOptionsButton, Point(optionsX, optionsY + 100), Point(190, 20));
 
     updateHouseChoice();
 }

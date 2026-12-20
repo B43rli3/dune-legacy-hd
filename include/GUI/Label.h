@@ -108,6 +108,11 @@ public:
         hdText = bHDText;
     }
 
+    /// HD look: draw the text as a menu caption (title font with glow) instead of body text
+    void setHDTitle(bool bHDTitle) {
+        hdTitle = bHDTitle;
+    }
+
     /**
         Get the text of this label.
         \return the text of this button
@@ -256,6 +261,14 @@ protected:
 
 private:
     void drawHD(HDUI& ui, Point position) {
+        if(hdTitle) {
+            SDL_Color glow = ui.getGlowColor();
+            glow.a = 150;
+            const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y) - 4.0f,
+                                     static_cast<float>(getSize().x), static_cast<float>(getSize().y) + 8.0f };
+            ui.drawTitle(text, std::max(22.0f, fontSize * 1.9f), rect, glow);
+            return;
+        }
         const float sizePx = static_cast<float>(fontSize) * 1.05f;
         const float lineHeight = sizePx * 1.25f;
         std::vector<std::string> lines = greedyWordWrap(text, getSize().x, [&ui, sizePx](const std::string& tmp) {
@@ -283,6 +296,7 @@ private:
     }
 
     bool hdText = true;                 ///< use the HD font in the HD look
+    bool hdTitle = false;               ///< HD look: draw as a menu caption
     int fontSize = 14;                  ///< the size of the font to use
     Uint32 textcolor = COLOR_DEFAULT;           ///< the text color
     Uint32 textshadowcolor = COLOR_DEFAULT;     ///< the color of the shadow of the text

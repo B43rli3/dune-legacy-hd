@@ -45,6 +45,7 @@ ModEditorMenu::ModEditorMenu(const std::string& modName)
     // Title
     titleLabel.setText(_("EDIT MOD"));
     titleLabel.setAlignment(Alignment_HCenter);
+    titleLabel.setHDTitle(true);
     mainVBox.addWidget(&titleLabel);
     mainVBox.addWidget(VSpacer::create(20));
 
