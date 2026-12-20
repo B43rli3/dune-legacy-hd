@@ -49,6 +49,7 @@ msgstr ""
 
 #: src/GameInterface.cpp
 msgid "Power"
+msgstr ""
 
 #: src/Menu/OptionsMenu.cpp
 msgid "Effects"

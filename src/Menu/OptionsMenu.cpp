@@ -233,6 +233,8 @@ OptionsMenu::OptionsMenu() : MenuBase()
 
     mainVBox.addWidget(&audioHBox2, 0.01);
 
+    mainVBox.addWidget(Spacer::create(), 0.2);
+
     // HD look with light quality High: how strong sand, hot air, storms and embers are, and the colors of the daylight
     effectsHBox.addWidget(Spacer::create(), 0.5);
     effectsHBox.addWidget(Label::create(_("Effects")), 110);

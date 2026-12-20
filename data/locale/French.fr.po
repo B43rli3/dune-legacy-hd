@@ -3047,7 +3047,7 @@ msgstr "Faibles"
 
 #: src/Menu/OptionsMenu.cpp
 msgid "Normal"
-msgstr "Normaux"
+msgstr "Normal"
 
 #: src/Menu/OptionsMenu.cpp
 msgid "Strong"
