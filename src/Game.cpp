@@ -1603,16 +1603,27 @@ std::vector<PostPass::Wave> Game::getDustDevils(float strength) const {
         // it drifts with the wind and wobbles
         const float x = 2.0f + part(8) * (mapWidth - 4) + age * 0.32f + 0.6f * std::sin(age * 0.9f + 6.0f * part(16));
         const float y = 2.0f + part(24) * (mapHeight - 4) + age * 0.12f + 0.6f * std::cos(age * 0.7f + 6.0f * part(4));
-        const int tileX = static_cast<int>(x);
-        const int tileY = static_cast<int>(y);
-        if(!currentGameMap->tileExists(tileX, tileY)) {
+        // only over open sand, and never in the fog: it fades out smoothly near rock, structures and fog
+        const auto open = [&](int tileX, int tileY) {
+            if(!currentGameMap->tileExists(tileX, tileY)) {
+                return 0.0f;
+            }
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            return (pTile->isRock() || pTile->hasAStructure() || Tile::isWorldPosHiddenInHD((tileX + 0.5f) * TILESIZE, (tileY + 0.5f) * TILESIZE))
+                   ? 0.0f : 1.0f;
+        };
+        const float gridX = x - 0.5f;
+        const float gridY = y - 0.5f;
+        const int left = static_cast<int>(std::floor(gridX));
+        const int top = static_cast<int>(std::floor(gridY));
+        const float fx = gridX - left;
+        const float fy = gridY - top;
+        const float openness = (open(left, top) * (1.0f - fx) + open(left + 1, top) * fx) * (1.0f - fy)
+                             + (open(left, top + 1) * (1.0f - fx) + open(left + 1, top + 1) * fx) * fy;
+        const float fade = std::min({ 1.0f, age / 3.0f, (life - age) / 3.0f, openness });
+        if(fade <= 0.0f) {
             continue;
         }
-        const Tile* pTile = currentGameMap->getTile(tileX, tileY);
-        if(pTile->isRock() || pTile->hasAStructure() || Tile::isWorldPosHiddenInHD(x * TILESIZE, y * TILESIZE)) {
-            continue;       // only over open sand, and never in the fog
-        }
-        const float fade = std::min({ 1.0f, age / 3.0f, (life - age) / 3.0f });
         devils.push_back({ x, y, 0.9f + 0.5f * part(12), strength * fade * fade * (3.0f - 2.0f * fade) });
     }
     return devils;
