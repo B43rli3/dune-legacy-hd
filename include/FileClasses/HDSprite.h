@@ -98,6 +98,9 @@ namespace HDSpriteUtil {
 
     HDImage decodePNG(const ByteBuffer& fileData);
 
+    /// decodes a JPEG (no alpha; the result is opaque RGBA)
+    HDImage decodeJPEG(const ByteBuffer& fileData);
+
     /// builds the paint layer: RGB = clamp(luminance * PaintGain), A = mask * alpha
     HDImage buildPaintImage(const HDImage& color, const HDImage& mask);
 

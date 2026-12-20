@@ -54,7 +54,8 @@ namespace {
     }
 
     sdl2::texture_ptr loadTexture(const std::string& filename) {
-        const HDImage img = HDSpriteUtil::decodePNG(readWholeFile(filename));
+        const bool bJPEG = (filename.size() > 4) && (filename.compare(filename.size() - 4, 4, ".jpg") == 0);
+        const HDImage img = bJPEG ? HDSpriteUtil::decodeJPEG(readWholeFile(filename)) : HDSpriteUtil::decodePNG(readWholeFile(filename));
         if(img.empty()) {
             throw std::runtime_error("cannot decode " + filename);
         }
@@ -703,12 +704,14 @@ bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 
         std::unique_ptr<HDAnimation> anim;
         const std::string base = "hd/ui/briefing/" + name;
         try {
-            if(pFileManager->exists(base + ".png")) {
+            const std::string file = pFileManager->exists(base + ".png") ? base + ".png" : pFileManager->exists(base + ".jpg") ? base + ".jpg" : std::string();
+            if(!file.empty()) {
                 anim = std::make_unique<HDAnimation>();
-                anim->tex = loadTexture(base + ".png");
+                anim->tex = loadTexture(file);
                 if(pFileManager->exists(base + ".ini")) {
                     INIFile ini(pFileManager->openFile(base + ".ini").get());
                     anim->frames = std::max(1, ini.getIntValue("Animation", "Frames", 1));
+                    anim->columns = std::clamp(ini.getIntValue("Animation", "Columns", anim->frames), 1, anim->frames);
                     anim->fps = std::max(0.1f, static_cast<float>(ini.getDoubleValue("Animation", "FPS", 8.0)));
                     anim->loop = ini.getBoolValue("Animation", "Loop", true);
                 }
@@ -726,10 +729,13 @@ bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 
 
     int frame = static_cast<int>(static_cast<float>(elapsedMs) * pAnim->fps / 1000.0f);
     frame = pAnim->loop ? (frame % pAnim->frames) : std::min(frame, pAnim->frames - 1);
+    // frames left to right, row by row (Columns per row)
     float tw = 0.0f, th = 0.0f;
     SDL_GetTextureSize(pAnim->tex.get(), &tw, &th);
-    const float fw = tw / static_cast<float>(pAnim->frames);
-    const SDL_FRect src = { fw * static_cast<float>(frame), 0.0f, fw, th };
+    const int rows = (pAnim->frames + pAnim->columns - 1) / pAnim->columns;
+    const float fw = tw / static_cast<float>(pAnim->columns);
+    const float fh = th / static_cast<float>(rows);
+    const SDL_FRect src = { fw * static_cast<float>(frame % pAnim->columns), fh * static_cast<float>(frame / pAnim->columns), fw, fh };
     SDL_RenderTexture(renderer, pAnim->tex.get(), &src, &rect);
     return true;
 }
