@@ -18,6 +18,7 @@
 #ifndef HDSPRITE_H
 #define HDSPRITE_H
 
+#include <misc/LargeMemory.h>
 #include <misc/SDL2pp.h>
 #include <LightPass.h>
 
@@ -58,7 +59,7 @@
 struct HDImage {
     int width = 0;
     int height = 0;
-    std::vector<uint8_t> pixels;    ///< RGBA, row-major, width*height*4
+    ByteBuffer pixels;    ///< RGBA, row-major, width*height*4
 
     bool empty() const { return pixels.empty(); }
 };
@@ -94,7 +95,7 @@ namespace HDSpriteUtil {
     /// second house color for accent markings (accent.png); the house color itself except for the Fremen
     extern const std::array<SDL_Color, 6> accentColors;
 
-    HDImage decodePNG(const std::vector<uint8_t>& fileData);
+    HDImage decodePNG(const ByteBuffer& fileData);
 
     /// builds the paint layer: RGB = clamp(luminance * PaintGain), A = mask * alpha
     HDImage buildPaintImage(const HDImage& color, const HDImage& mask);

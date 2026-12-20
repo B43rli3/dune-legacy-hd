@@ -30,9 +30,9 @@
 #include <atomic>
 #include <exception>
 
-static std::vector<uint8_t> readWholeFile(const std::string& filename) {
+static ByteBuffer readWholeFile(const std::string& filename) {
     sdl2::RWops_ptr rw = pFileManager->openFile(filename);
-    std::vector<uint8_t> data;
+    ByteBuffer data;
     const Sint64 size = SDL_GetIOSize(rw.get());
     if(size > 0) {
         data.resize(static_cast<size_t>(size));
@@ -47,11 +47,11 @@ static std::vector<uint8_t> readWholeFile(const std::string& filename) {
 struct HDSpriteManager::PackFiles {
     std::string name;
     HDSpriteInfo info;
-    std::vector<uint8_t> color;
-    std::vector<uint8_t> mask;
-    std::vector<uint8_t> accent;
-    std::vector<uint8_t> emissive;
-    std::vector<uint8_t> normal;
+    ByteBuffer color;
+    ByteBuffer mask;
+    ByteBuffer accent;
+    ByteBuffer emissive;
+    ByteBuffer normal;
     int maxFrame = 0;
 };
 
@@ -95,7 +95,7 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
         info.softEmissive = (name.rfind("fx/", 0) == 0);
 
         const auto readOptional = [&dir](const std::string& filename) {
-            return filename.empty() ? std::vector<uint8_t>{} : readWholeFile(dir + filename);
+            return filename.empty() ? ByteBuffer{} : readWholeFile(dir + filename);
         };
         files->color = readWholeFile(dir + "color.png");
         files->mask = readOptional(info.mask);
@@ -113,7 +113,7 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
 std::unique_ptr<HDSprite> HDSpriteManager::decodePack(PackFiles& files) {
     try {
         const HDSpriteInfo& info = files.info;
-        const auto decodeOptional = [](const std::string& filename, const std::vector<uint8_t>& data) {
+        const auto decodeOptional = [](const std::string& filename, const ByteBuffer& data) {
             return filename.empty() ? HDImage{} : HDSpriteUtil::decodePNG(data);
         };
         auto sprite = std::make_unique<HDSprite>(info, HDSpriteUtil::decodePNG(files.color), decodeOptional(info.mask, files.mask), files.maxFrame,
