@@ -868,6 +868,9 @@ private:
 public:
     /// Automated visual test (--test-map): save the rendered screen to this file at testScreenshotCycle and quit
     std::string testScreenshotFile;
+    /// Automated determinism test (--test-savegame): save the game to this file right after game cycle testScreenshotCycle
+    /// and quit; two runs (e.g. HD and classic) must give the same file
+    std::string testSavegameFile;
     Uint32      testScreenshotCycle = 0;
     /// --test-select: select all own units once the game runs (to check selection boxes)
     bool        testSelectAll = false;

@@ -130,7 +130,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -699,9 +699,21 @@ static bool testDustDevil = false;   ///< --test-devil
 static std::string testCutscene;          ///< --test-cutscene=intro | meanwhile,HOUSE,1|2 | finale,HOUSE: play that cut scene (then quit)
 static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
 static std::string testMapChoice;         ///< --test-mapchoice=HOUSE,MISSION: show the campaign map choice after that mission (then quit)
+static std::string testSavegame;          ///< --test-savegame=<file>: save the game after --test-seconds (determinism test, then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
 
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
+    // a savegame instead of a map: the game goes on from there (test of loading old savegames)
+    const bool bSavegame = (mapFile.size() > 4) && (mapFile.compare(mapFile.size() - 4, 4, ".dls") == 0);
+    std::unique_ptr<GameInitSettings> pInit;
+    if(bSavegame) {
+        try {
+            pInit = std::make_unique<GameInitSettings>(mapFile);
+        } catch(std::exception& e) {
+            SDL_Log("Test savegame '%s' cannot be loaded: %s", mapFile.c_str(), e.what());
+            return;
+        }
+    } else {
     std::ifstream in(mapFile, std::ios::binary);
     if(!in) {
         SDL_Log("Test map '%s' cannot be opened", mapFile.c_str());
@@ -711,7 +723,8 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     buffer << in.rdbuf();
 
     INIFile mapIni(mapFile);
-    GameInitSettings init(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+    pInit = std::make_unique<GameInitSettings>(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+    GameInitSettings& init = *pInit;
     // same seed in every test run: two builds can be compared screenshot against screenshot
     init.setRandomSeed(0x44554E45);
 
@@ -730,13 +743,20 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
         }
         init.addHouseInfo(houseInfo);
     }
+    }
 
     SDL_Log("Starting test map '%s'...", mapFile.c_str());
     currentGame = new Game();
-    currentGame->initGame(init);
+    currentGame->initGame(*pInit);
+    // counted from the start of the test (a savegame starts later)
+    const Uint32 testCycle = currentGame->getGameCycleCount() + MILLI2CYCLES(seconds * 1000);
     if(!screenshotFile.empty()) {
         currentGame->testScreenshotFile = testStats.empty() ? screenshotFile : screenshotFile + ".game.png";
-        currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
+        currentGame->testScreenshotCycle = testCycle;
+    }
+    if(!testSavegame.empty()) {
+        currentGame->testSavegameFile = testSavegame;
+        currentGame->testScreenshotCycle = testCycle;
     }
     currentGame->testSelectAll = testSelectAllUnits;
     currentGame->testSelectOne = testSelectOne;
@@ -802,7 +822,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1015,6 +1035,8 @@ int main(int argc, char *argv[]) {
                     testMapFile = parameter.substr(11);
                 } else if(parameter.compare(0, 18, "--test-screenshot=") == 0) {
                     testScreenshotFile = parameter.substr(18);
+                } else if(parameter.compare(0, 16, "--test-savegame=") == 0) {
+                    testSavegame = parameter.substr(16);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
                 } else if(parameter.compare(0, 16, "--test-cutscene=") == 0) {

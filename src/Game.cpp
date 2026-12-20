@@ -3039,6 +3039,13 @@ void Game::updateGameState() {
     }
 
     gameCycleCount++;
+
+    if(!testSavegameFile.empty() && (gameCycleCount == testScreenshotCycle)) {
+        saveGame(testSavegameFile);
+        SDL_Log("Test savegame saved to '%s' at game cycle %u", testSavegameFile.c_str(), gameCycleCount);
+        testSavegameFile.clear();
+        quitGame();
+    }
     
     // Apply any pending budget changes (deterministic, cycle-based)
     applyPendingBudgetChanges();
