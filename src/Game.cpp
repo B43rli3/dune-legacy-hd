@@ -2242,10 +2242,8 @@ void Game::runMainLoop() {
     }
 
     // load the HD graphics now, not when they are drawn for the first time
-    pGFXManager->preloadHDUnits();
-    if(settings.video.hdGraphics && settings.video.hdEffects) {
-        particleSystem.loadAnimations();
-    }
+    preloadHDGraphics();
+    preloadTime = 0;
 
     int frameStart = SDL_GetTicks();
     int frameTime = 0;
@@ -2277,7 +2275,9 @@ void Game::runMainLoop() {
         renderFrame();
 
         const int frameEnd = SDL_GetTicks();
-        const int actualFrameTime = frameEnd - frameStart;  // Actual time for this frame
+        // the game does not have to catch up the time for loading the HD graphics after F8
+        const int actualFrameTime = std::max(0, frameEnd - frameStart - preloadTime);  // Actual time for this frame
+        preloadTime = 0;
         frameTime += actualFrameTime;
         frameStart = frameEnd;  // Reset for next frame's game logic timing
 
@@ -2569,6 +2569,15 @@ void Game::copyScreen(SDL_Texture*& texture) {
     setRenderTarget(pOldTarget);
 }
 
+void Game::preloadHDGraphics() {
+    const int start = SDL_GetTicks();
+    pGFXManager->preloadHDUnits();
+    if(settings.video.hdGraphics && settings.video.hdEffects) {
+        particleSystem.loadAnimations();
+    }
+    preloadTime += static_cast<int>(SDL_GetTicks()) - start;
+}
+
 void Game::toggleHDGraphics() {
     // keep the last frame to fade it out over the new look
     copyScreen(hdSwitchFadeTexture);
@@ -2578,6 +2587,11 @@ void Game::toggleHDGraphics() {
     }
 
     settings.video.hdGraphics = !settings.video.hdGraphics;
+
+    preloadHDGraphics();
+    if(hdSwitchFadeStart != 0) {
+        hdSwitchFadeStart = std::max<Uint32>(SDL_GetTicks(), 1);     // the first time loading takes longer than the fade
+    }
 
     INIFile myINIFile(getConfigFilepath());
     myINIFile.setBoolValue("Video", "HD Graphics", settings.video.hdGraphics);

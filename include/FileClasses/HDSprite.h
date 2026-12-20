@@ -101,6 +101,9 @@ namespace HDSpriteUtil {
     /// halves an atlas whose frames are frameSize wide (alpha-weighted 2x2 box filter)
     HDImage downscaleHalf(const HDImage& src);
 
+    /// makes every frame of an atlas smaller, at most to a quarter (alpha-weighted area filter that does not mix neighboring frames)
+    HDImage resizeFrames(const HDImage& src, int columns, int rows, int frameSize, int newSize);
+
     /// drawn direction (0..directions-1) for an angle where 8 = 360 degrees
     int directionForAngle(float angle8, int directions);
 
@@ -125,7 +128,7 @@ namespace HDSpriteUtil {
     SDL_FPoint cannonOffset(const HDSpriteInfo& info, float angle8);
 
     /// largest frame size worth keeping for this sprite: the same pixel density for every unit
-    /// (battle tank: WorldScale 1.6 -> 128 px, a 2.0 tile unit -> 160 px)
+    /// (battle tank: WorldScale 1.6 -> 92 px, a 2.0 tile unit -> 112 px)
     int maxFrameForScreen(const HDSpriteInfo& info, float displayScale = 1.0f);
 }
 
@@ -138,13 +141,13 @@ public:
         \param info       contents of sprite.ini
         \param color      color atlas
         \param mask       mask atlas (may be empty)
-        \param maxFrame   largest frame size kept on the GPU (frames are halved until they fit)
+        \param maxFrame   largest frame size kept on the GPU (larger frames are made smaller)
         \param accent     accent mask atlas (may be empty): drawn like the mask, in the house's accent color
         \param emissive   glow atlas (may be empty): drawn additively on top
         \param normal     normal atlas (may be empty), see recordSurfaces()
     */
-    HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame = 128, const HDImage& accent = HDImage{}, const HDImage& emissive = HDImage{},
-             const HDImage& normal = HDImage{});
+    HDSprite(const HDSpriteInfo& info, HDImage color, HDImage mask, int maxFrame = 128, HDImage accent = HDImage{}, HDImage emissive = HDImage{},
+             HDImage normal = HDImage{});
 
     /// uploads the textures (done automatically on the first draw); must run on the render thread
     void createTextures(SDL_Renderer* renderer) const;
@@ -171,39 +174,50 @@ public:
     static void recordSurfaces(std::vector<LitSurface>* pSurfaces) { pRecordedSurfaces = pSurfaces; }
 
     const HDSpriteInfo& getInfo() const { return info; }
-    bool hasMask() const { return hasPaint; }
-    bool hasEmissive() const { return hasGlow; }
+    bool hasMask() const { return paint.used; }
+    bool hasEmissive() const { return emissive.used; }
 
 private:
-    /// texture level, part of the atlas and place on the screen for one frame
+    /// part of a frame that is not transparent
+    struct Cell {
+        SDL_Rect src = { 0, 0, 0, 0 };  ///< in the texture; w = 0: nothing to draw
+        int x = 0;                      ///< position inside the frame
+        int y = 0;
+        int frameSize = 1;              ///< size of the whole frame at this level
+    };
+
+    /// one picture of the pack (color, house color, glow, ...) in all levels, without the transparent parts
+    struct Layer {
+        bool used = false;
+        mutable std::array<HDImage, NUM_LODS> images;           ///< freed once the textures exist
+        mutable std::array<sdl2::texture_ptr, NUM_LODS> textures;
+        std::array<std::vector<Cell>, NUM_LODS> cells;
+    };
+
+    /// texture level, number of the frame and place of the whole frame on the screen
     struct Placement {
         int lod;
-        SDL_Rect src;
+        size_t cell;
         SDL_FRect dest;
         float scaleX;
         float scaleY;
     };
     Placement place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const;
 
+    void pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) const;
+    static SDL_FRect cellDest(const Cell& cell, const SDL_FRect& frameDest);
+    static void drawLayer(SDL_Renderer* renderer, const Layer& layer, const Placement& placement);
+
     HDSpriteInfo info;
-    bool hasPaint = false;
-    bool hasAccent = false;
-    bool hasGlow = false;
-    bool hasNormals = false;
     static std::vector<LitSurface>* pRecordedSurfaces;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
-    mutable std::array<HDImage, NUM_LODS> colorImg;   ///< freed once the textures exist
-    mutable std::array<HDImage, NUM_LODS> paintImg;
-    mutable std::array<HDImage, NUM_LODS> accentImg;
-    mutable std::array<HDImage, NUM_LODS> emissiveImg;
-    mutable std::array<HDImage, NUM_LODS> normalImg;
+    Layer color;
+    Layer paint;
+    Layer accent;
+    Layer emissive;
+    Layer normal;       ///< half the resolution of the others
     mutable bool texturesCreated = false;
-    mutable std::array<sdl2::texture_ptr, NUM_LODS> colorTex;
-    mutable std::array<sdl2::texture_ptr, NUM_LODS> paintTex;
-    mutable std::array<sdl2::texture_ptr, NUM_LODS> accentTex;
-    mutable std::array<sdl2::texture_ptr, NUM_LODS> emissiveTex;
-    mutable std::array<sdl2::texture_ptr, NUM_LODS> normalTex;
 };
 
 /// Loads HD packs on demand from data/hd/units/<ObjPicName>/ through the FileManager
@@ -224,12 +238,15 @@ public:
     /// loads all unit and structure packs once, otherwise the game would stutter when a unit appears for the first time
     void preloadUnits();
 
+    /// sends the new textures to the graphics card now, so that SDL frees its copies of the pixels
+    static void finishUploads();
+
 private:
     struct PackFiles;
     /// reads the files of a pack; nullptr if there is none. Not thread-safe
     static std::unique_ptr<PackFiles> readPack(const std::string& name);
     /// decodes the pictures, may run on any thread; nullptr after an error
-    static std::unique_ptr<HDSprite> decodePack(const PackFiles& files);
+    static std::unique_ptr<HDSprite> decodePack(PackFiles& files);
     /// \param name   folder below data/hd/
     std::unique_ptr<HDSprite> load(const std::string& name);
     const HDSprite* getNamed(const std::string& name);

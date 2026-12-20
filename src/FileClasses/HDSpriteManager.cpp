@@ -23,6 +23,7 @@
 #include <FileClasses/INIFile.h>
 
 #include <globals.h>
+#include <misc/draw_util.h>
 
 #include <algorithm>
 #include <atomic>
@@ -107,7 +108,7 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
     }
 }
 
-std::unique_ptr<HDSprite> HDSpriteManager::decodePack(const PackFiles& files) {
+std::unique_ptr<HDSprite> HDSpriteManager::decodePack(PackFiles& files) {
     try {
         const HDSpriteInfo& info = files.info;
         const auto decodeOptional = [](const std::string& filename, const std::vector<uint8_t>& data) {
@@ -157,7 +158,7 @@ void HDSpriteManager::preloadUnits() {
 
     // a few packs at a time: the decoded pictures need a lot of memory until they are on the graphics card
     names.erase(std::remove_if(names.begin(), names.end(), [](const std::string& name) { return !pFileManager->exists("hd/" + name + "/sprite.ini"); }), names.end());
-    constexpr size_t BatchSize = 12;
+    constexpr size_t BatchSize = 16;
     for(size_t i = 0; i < names.size(); i += BatchSize) {
         const std::vector<std::string> batch(names.begin() + i, names.begin() + std::min(names.size(), i + BatchSize));
         preload(batch);
@@ -166,8 +167,22 @@ void HDSpriteManager::preloadUnits() {
                 pSprite->createTextures(renderer);
             }
         }
+        finishUploads();
     }
     SDL_Log("HD units: loaded in %d ms", static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
+}
+
+void HDSpriteManager::finishUploads() {
+    // SDL keeps a copy of all new pixels until the commands are sent; reading a pixel sends them and waits
+    sdl2::texture_ptr target{ SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 1, 1) };
+    if(target == nullptr) {
+        return;
+    }
+    SDL_Texture* pOldTarget = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, target.get());
+    SDL_RenderClear(renderer);
+    sdl2::surface_ptr pixel{ SDL_RenderReadPixels(renderer, nullptr) };
+    setRenderTarget(pOldTarget);
 }
 
 void HDSpriteManager::preload(const std::vector<std::string>& names) {
