@@ -1413,15 +1413,15 @@ msgstr "Options de jeu"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:45
 msgid "Start with Explored Map"
-msgstr ""
+msgstr "Commencer avec la carte explorée"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:46
 msgid "If checked the complete map is unhidden at the beginning of the game."
-msgstr ""
+msgstr "Si coché, toute la carte est visible dès le début de la partie."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:51
 msgid "Structures Degrade On Concrete"
-msgstr ""
+msgstr "Les bâtiments se dégradent sur béton"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:52
 msgid ""
@@ -1431,31 +1431,31 @@ msgstr ""
 
 #: src/GUI/dune/GameOptionsWindow.cpp:57
 msgid "Killed Sandworms Respawn"
-msgstr ""
+msgstr "Les vers des sables tués réapparaissent"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:58
 msgid "If checked killed sandworms respawn after some time."
-msgstr ""
+msgstr "Si coché, les vers des sables tués réapparaissent après un certain temps."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:63
 msgid "Killed Sandworms Drop Spice"
-msgstr ""
+msgstr "Les vers des sables tués laissent de l'épice"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:64
 msgid "If checked killed sandworms drop some spice."
-msgstr ""
+msgstr "Si coché, les vers des sables tués laissent un peu d'épice."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:69
 msgid "Manual Carryall Drops"
-msgstr ""
+msgstr "Largages manuels par Carryall"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:70
 msgid "If checked player can request carryall to transport units."
-msgstr ""
+msgstr "Si coché, le joueur peut demander un Carryall pour transporter des unités."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:75
 msgid "Override max. number of units"
-msgstr ""
+msgstr "Remplacer le nombre max. d'unités"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:76
 msgid ""
@@ -1485,27 +1485,27 @@ msgstr ""
 
 #: src/GUI/dune/GameOptionsWindow.cpp:103
 msgid "Instant Build"
-msgstr ""
+msgstr "Construction instantanée"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:104
 msgid "If checked the building of structures and units does not take any time."
-msgstr ""
+msgstr "Si coché, la construction des bâtiments et des unités est immédiate."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:109
 msgid "Rocket-Turrets Need Power"
-msgstr ""
+msgstr "Les tourelles lance-roquettes ont besoin d'énergie"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:110
 msgid "If checked rocket turrets are dysfunctional on power shortage."
-msgstr ""
+msgstr "Si coché, les tourelles lance-roquettes ne fonctionnent pas en cas de manque d'énergie."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:115
 msgid "Only One Palace per House"
-msgstr ""
+msgstr "Un seul palais par maison"
 
 #: src/GUI/dune/GameOptionsWindow.cpp:116
 msgid "If checked only one palace can be build per house."
-msgstr ""
+msgstr "Si coché, chaque maison ne peut construire qu'un seul palais."
 
 #: src/GUI/dune/GameOptionsWindow.cpp:143
 #: src/GUI/dune/InGameSettingsMenu.cpp:86 src/MapEditor/ChoamWindow.cpp:131
@@ -1576,7 +1576,7 @@ msgstr "Sauvegarder"
 #: src/GUI/dune/LoadSaveWindow.cpp:154 src/MapEditor/LoadMapWindow.cpp:153
 #, c-format
 msgid "Do you really want to delete '%s' ?"
-msgstr ""
+msgstr "Voulez-vous vraiment supprimer « %s » ?"
 
 #: src/GUI/dune/LoadSaveWindow.cpp:219
 msgid ""
@@ -1586,11 +1586,11 @@ msgstr ""
 #: src/GUI/dune/WaitingForOtherPlayers.cpp:41
 #: src/MapEditor/ReinforcementsWindow.cpp:99 src/MapEditor/TeamsWindow.cpp:91
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 #: src/GUI/dune/WaitingForOtherPlayers.cpp:64
 msgid "Waiting for other players... "
-msgstr ""
+msgstr "En attente des autres joueurs... "
 
 #: src/House.cpp:331
 msgid ""
@@ -1604,7 +1604,7 @@ msgstr "Maison '%s' a été défait."
 
 #: src/MapEditor/ChoamWindow.cpp:58 src/MapEditor/MapEditorInterface.cpp:151
 msgid "Choam"
-msgstr ""
+msgstr "CHOAM"
 
 #: src/MapEditor/ChoamWindow.cpp:67
 msgid ""
@@ -1615,7 +1615,7 @@ msgstr ""
 #: src/MapEditor/LoadMapWindow.cpp:55 src/MapEditor/MapEditorInterface.cpp:109
 #: src/MapEditor/NewMapWindow.cpp:211
 msgid "Load Map"
-msgstr ""
+msgstr "Charger une carte"
 
 #: src/MapEditor/LoadMapWindow.cpp:67 src/Menu/CustomGameMenu.cpp:74
 msgid "SP User Maps"
@@ -1661,43 +1661,43 @@ msgstr "Carte pas dispo."
 #: src/MapEditor/MapEditor.cpp:111 src/MapEditor/MapEditorInterface.cpp:102
 #: src/MapEditor/NewMapWindow.cpp:57
 msgid "New Map"
-msgstr ""
+msgstr "Nouvelle carte"
 
 #: src/MapEditor/MapEditorInterface.cpp:95
 msgid "Leave Mapeditor"
-msgstr ""
+msgstr "Quitter l'éditeur de cartes"
 
 #: src/MapEditor/MapEditorInterface.cpp:116
 #: src/MapEditor/MapEditorInterface.cpp:909
 msgid "Save Map"
-msgstr ""
+msgstr "Enregistrer la carte"
 
 #: src/MapEditor/MapEditorInterface.cpp:123
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 #: src/MapEditor/MapEditorInterface.cpp:130
 msgid "Redo"
-msgstr ""
+msgstr "Rétablir"
 
 #: src/MapEditor/MapEditorInterface.cpp:137
 #: src/MapEditor/PlayerSettingsWindow.cpp:53
 msgid "Player Settings"
-msgstr ""
+msgstr "Réglages des joueurs"
 
 #: src/MapEditor/MapEditorInterface.cpp:144
 #: src/MapEditor/MapSettingsWindow.cpp:55
 msgid "Map Settings"
-msgstr ""
+msgstr "Réglages de la carte"
 
 #: src/MapEditor/MapEditorInterface.cpp:158
 #: src/MapEditor/ReinforcementsWindow.cpp:54
 msgid "Reinforcements"
-msgstr ""
+msgstr "Renforts"
 
 #: src/MapEditor/MapEditorInterface.cpp:165 src/MapEditor/TeamsWindow.cpp:53
 msgid "Teams"
-msgstr ""
+msgstr "Équipes"
 
 #: src/MapEditor/MapEditorInterface.cpp:174
 #: src/MapEditor/MapEditorInterface.cpp:183
@@ -1705,47 +1705,47 @@ msgstr ""
 #: src/MapEditor/MapEditorInterface.cpp:201
 #: src/MapEditor/MapEditorInterface.cpp:210 src/MapEditor/NewMapWindow.cpp:158
 msgid "Mirror mode"
-msgstr ""
+msgstr "Mode miroir"
 
 #: src/MapEditor/MapEditorInterface.cpp:174 src/MapEditor/NewMapWindow.cpp:161
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 #: src/MapEditor/MapEditorInterface.cpp:183 src/MapEditor/NewMapWindow.cpp:162
 msgid "Horizontal"
-msgstr ""
+msgstr "Horizontal"
 
 #: src/MapEditor/MapEditorInterface.cpp:192 src/MapEditor/NewMapWindow.cpp:163
 msgid "Vertical"
-msgstr ""
+msgstr "Vertical"
 
 #: src/MapEditor/MapEditorInterface.cpp:201 src/MapEditor/NewMapWindow.cpp:164
 msgid "Horizontal and vertical"
-msgstr ""
+msgstr "Horizontal et vertical"
 
 #: src/MapEditor/MapEditorInterface.cpp:210 src/MapEditor/NewMapWindow.cpp:165
 msgid "Inverse"
-msgstr ""
+msgstr "Inversé"
 
 #: src/MapEditor/MapEditorInterface.cpp:351
 msgid "Set starting screen"
-msgstr ""
+msgstr "Définir la vue de départ"
 
 #: src/MapEditor/MapEditorInterface.cpp:680
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 #: src/MapEditor/MapEditorInterface.cpp:693
 msgid "Attack mode"
-msgstr ""
+msgstr "Mode d'attaque"
 
 #: src/MapEditor/MapEditorInterface.cpp:710
 msgid "Rotate left"
-msgstr ""
+msgstr "Tourner à gauche"
 
 #: src/MapEditor/MapEditorInterface.cpp:717
 msgid "Rotate right"
-msgstr ""
+msgstr "Tourner à droite"
 
 #: src/MapEditor/MapEditorInterface.cpp:745
 #: src/MapEditor/ReinforcementsWindow.cpp:109 src/MapEditor/TeamsWindow.cpp:101
@@ -1755,7 +1755,7 @@ msgstr "Joueur"
 
 #: src/MapEditor/MapEditorInterface.cpp:869
 msgid "Do you really want to quit and lose unsaved changes to this map?"
-msgstr ""
+msgstr "Voulez-vous vraiment quitter et perdre les modifications non enregistrées de cette carte ?"
 
 #: src/MapEditor/MapEditorInterface.cpp:885 src/Menu/CustomGameMenu.cpp:69
 msgid "SP Maps"
@@ -1767,50 +1767,50 @@ msgstr "MP cartes"
 
 #: src/MapEditor/MapSettingsWindow.cpp:65
 msgid "Picture on winning"
-msgstr ""
+msgstr "Image en cas de victoire"
 
 #: src/MapEditor/MapSettingsWindow.cpp:91
 msgid "Picture on losing"
-msgstr ""
+msgstr "Image en cas de défaite"
 
 #: src/MapEditor/MapSettingsWindow.cpp:117
 msgid "Picture for briefing"
-msgstr ""
+msgstr "Image du briefing"
 
 #: src/MapEditor/MapSettingsWindow.cpp:149
 msgid "Conditions for finishing the game"
-msgstr ""
+msgstr "Conditions de fin de partie"
 
 #: src/MapEditor/MapSettingsWindow.cpp:154
 #: src/MapEditor/MapSettingsWindow.cpp:192
 msgid "Timeout reached"
-msgstr ""
+msgstr "Temps écoulé"
 
 #: src/MapEditor/MapSettingsWindow.cpp:165
 #: src/MapEditor/MapSettingsWindow.cpp:199
 msgid "Spice quota reached"
-msgstr ""
+msgstr "Quota d'épice atteint"
 
 #: src/MapEditor/MapSettingsWindow.cpp:172
 msgid "Player has no units/structures left"
-msgstr ""
+msgstr "Le joueur n'a plus d'unités ni de bâtiments"
 
 #: src/MapEditor/MapSettingsWindow.cpp:179
 #: src/MapEditor/MapSettingsWindow.cpp:213
 msgid "Others have no units/structures left"
-msgstr ""
+msgstr "Les autres n'ont plus d'unités ni de bâtiments"
 
 #: src/MapEditor/MapSettingsWindow.cpp:187
 msgid "Conditions for winning the game (in case it is finished)"
-msgstr ""
+msgstr "Conditions de victoire (une fois la partie terminée)"
 
 #: src/MapEditor/MapSettingsWindow.cpp:206
 msgid "Player has units/structures left"
-msgstr ""
+msgstr "Le joueur a encore des unités ou des bâtiments"
 
 #: src/MapEditor/MapSettingsWindow.cpp:221
 msgid "Tech Level"
-msgstr ""
+msgstr "Niveau technologique"
 
 #: src/MapEditor/MapSettingsWindow.cpp:227
 msgid "Level 1:  Concrete, Windtrap, Refinery"
@@ -1855,51 +1855,51 @@ msgstr "Licence:"
 
 #: src/MapEditor/NewMapWindow.cpp:69
 msgid "Empty Map"
-msgstr ""
+msgstr "Carte vide"
 
 #: src/MapEditor/NewMapWindow.cpp:73
 msgid "Random Map"
-msgstr ""
+msgstr "Carte aléatoire"
 
 #: src/MapEditor/NewMapWindow.cpp:77
 msgid "Dune2-compatible  Map"
-msgstr ""
+msgstr "Carte compatible Dune 2"
 
 #: src/MapEditor/NewMapWindow.cpp:89
 msgid "Map Width:"
-msgstr ""
+msgstr "Largeur :"
 
 #: src/MapEditor/NewMapWindow.cpp:97
 msgid "Map Height:"
-msgstr ""
+msgstr "Hauteur :"
 
 #: src/MapEditor/NewMapWindow.cpp:107
 msgid "Map Scale:"
-msgstr ""
+msgstr "Taille :"
 
 #: src/MapEditor/NewMapWindow.cpp:110
 msgid "Tiny (21x21)"
-msgstr ""
+msgstr "Minuscule (21x21)"
 
 #: src/MapEditor/NewMapWindow.cpp:111
 msgid "Small (32x32)"
-msgstr ""
+msgstr "Petite (32x32)"
 
 #: src/MapEditor/NewMapWindow.cpp:112
 msgid "Normal (62x62)"
-msgstr ""
+msgstr "Normale (62x62)"
 
 #: src/MapEditor/NewMapWindow.cpp:119
 msgid "Random Seed:"
-msgstr ""
+msgstr "Graine aléatoire :"
 
 #: src/MapEditor/NewMapWindow.cpp:131
 msgid "Rock:"
-msgstr ""
+msgstr "Roche :"
 
 #: src/MapEditor/NewMapWindow.cpp:143
 msgid "Spice:"
-msgstr ""
+msgstr "Épice :"
 
 #: src/MapEditor/NewMapWindow.cpp:219
 msgid "Create"
@@ -1918,11 +1918,11 @@ msgstr "Joueur %d:"
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:79
 msgid "any"
-msgstr ""
+msgstr "au choix"
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:97
 msgid "Credits"
-msgstr ""
+msgstr "Crédits"
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:109
 #: src/Menu/CustomGamePlayers.cpp:232 src/Menu/CustomGamePlayers.cpp:239
@@ -1931,21 +1931,21 @@ msgstr "L'équipe"
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:142
 msgid "Quota"
-msgstr ""
+msgstr "Quota"
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:150
 msgid "Max Units"
-msgstr ""
+msgstr "Unités max."
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:180
 #: src/MapEditor/PlayerSettingsWindow.cpp:205
 #: src/MapEditor/PlayerSettingsWindow.cpp:224
 msgid "Advanced..."
-msgstr ""
+msgstr "Avancé..."
 
 #: src/MapEditor/PlayerSettingsWindow.cpp:206
 msgid "Basic..."
-msgstr ""
+msgstr "Simple..."
 
 #: src/MapEditor/ReinforcementsWindow.cpp:63
 msgid ""
@@ -1955,15 +1955,15 @@ msgstr ""
 
 #: src/MapEditor/ReinforcementsWindow.cpp:79 src/MapEditor/TeamsWindow.cpp:71
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:85 src/MapEditor/TeamsWindow.cpp:77
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:93 src/MapEditor/TeamsWindow.cpp:85
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:117
 #: src/MapEditor/ReinforcementsWindow.cpp:348 src/MapEditor/TeamsWindow.cpp:110
@@ -1974,15 +1974,15 @@ msgstr "Joueur %d"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:124
 msgid "Unit"
-msgstr ""
+msgstr "Unité"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:142
 msgid "Drop Location"
-msgstr ""
+msgstr "Lieu de largage"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:158
 msgid "Time"
-msgstr ""
+msgstr "Temps"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:166
 msgid "Repeat"
@@ -1990,47 +1990,47 @@ msgstr "Répéter"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:258 src/MapEditor/TeamsWindow.cpp:251
 msgid "Dune2-compatible maps support only up to 16 entries!"
-msgstr ""
+msgstr "Les cartes compatibles Dune 2 n'acceptent que 16 entrées au maximum !"
 
 #: src/MapEditor/TeamsWindow.cpp:117
 msgid "Team Behavior"
-msgstr ""
+msgstr "Comportement"
 
 #: src/MapEditor/TeamsWindow.cpp:135
 msgid "Team Type"
-msgstr ""
+msgstr "Type d'équipe"
 
 #: src/MapEditor/TeamsWindow.cpp:140
 msgid "Foot (Infantry, Troopers)"
-msgstr ""
+msgstr "À pied (infanterie, troopers)"
 
 #: src/MapEditor/TeamsWindow.cpp:141
 msgid "Wheeled (Trike, Raider, Quad)"
-msgstr ""
+msgstr "Sur roues (trike, raider, quad)"
 
 #: src/MapEditor/TeamsWindow.cpp:142
 msgid "Tracked (Tank, Launcher, Siege Tank,...)"
-msgstr ""
+msgstr "Chenillé (tank, lance-missiles, tank de siège...)"
 
 #: src/MapEditor/TeamsWindow.cpp:143
 msgid "Winged (Carryall, Ornithopter, Frigate)"
-msgstr ""
+msgstr "Volant (carryall, ornithoptère, frégate)"
 
 #: src/MapEditor/TeamsWindow.cpp:144
 msgid "Slither (Sandworm)"
-msgstr ""
+msgstr "Rampant (ver des sables)"
 
 #: src/MapEditor/TeamsWindow.cpp:145
 msgid "Harvester (Harvester)"
-msgstr ""
+msgstr "Moissonneuse (moissonneuse)"
 
 #: src/MapEditor/TeamsWindow.cpp:149
 msgid "Units"
-msgstr ""
+msgstr "Unités"
 
 #: src/MapEditor/TeamsWindow.cpp:156
 msgid "to"
-msgstr ""
+msgstr "à"
 
 #: src/Menu/CampaignStatsMenu.cpp:56
 #, c-format
@@ -2134,7 +2134,7 @@ msgstr "Plusieurs joueurs par maison"
 
 #: src/Menu/CustomGameMenu.cpp:101
 msgid "Game Options..."
-msgstr ""
+msgstr "Options de jeu..."
 
 #: src/Menu/CustomGameMenu.cpp:138 src/Menu/CustomGamePlayers.cpp:152
 #: src/Menu/MultiPlayerMenu.cpp:98 src/Menu/OptionsMenu.cpp:224
@@ -2176,15 +2176,15 @@ msgstr "Aléatoire"
 
 #: src/Menu/CustomGameStatsMenu.cpp:63
 msgid "Built Objects"
-msgstr ""
+msgstr "Objets construits"
 
 #: src/Menu/CustomGameStatsMenu.cpp:68
 msgid "Destroyed"
-msgstr ""
+msgstr "Détruits"
 
 #: src/Menu/CustomGameStatsMenu.cpp:72
 msgid "Harvested Spice"
-msgstr ""
+msgstr "Épice récoltée"
 
 #: src/Menu/MainMenu.cpp:65
 msgid "SINGLE PLAYER"
@@ -2252,27 +2252,27 @@ msgstr "Rejoindre"
 
 #: src/Menu/MultiPlayerMenu.cpp:156 src/Menu/MultiPlayerMenu.cpp:179
 msgid "Connecting..."
-msgstr ""
+msgstr "Connexion..."
 
 #: src/Menu/MultiPlayerMenu.cpp:370
 msgid "The game host quit the game!"
-msgstr ""
+msgstr "L'hôte a quitté la partie !"
 
 #: src/Menu/MultiPlayerMenu.cpp:374
 msgid "The server timed out!"
-msgstr ""
+msgstr "Le serveur ne répond plus !"
 
 #: src/Menu/MultiPlayerMenu.cpp:378
 msgid "A player with the same name as yours already exists!"
-msgstr ""
+msgstr "Un joueur portant le même nom existe déjà !"
 
 #: src/Menu/MultiPlayerMenu.cpp:382
 msgid "There is no free player slot in this game left!"
-msgstr ""
+msgstr "Il n'y a plus de place libre dans cette partie !"
 
 #: src/Menu/MultiPlayerMenu.cpp:386
 msgid "The connection to the game host was lost!"
-msgstr ""
+msgstr "La connexion avec l'hôte a été perdue !"
 
 #: src/Menu/OptionsMenu.cpp:65
 msgid "Player Name"
@@ -2280,11 +2280,11 @@ msgstr "Nom de joueur"
 
 #: src/Menu/OptionsMenu.cpp:78
 msgid "Default Game Options"
-msgstr ""
+msgstr "Options de jeu par défaut"
 
 #: src/Menu/OptionsMenu.cpp:79
 msgid "Change..."
-msgstr ""
+msgstr "Modifier..."
 
 #: src/Menu/OptionsMenu.cpp:92
 msgid "Language"
@@ -2292,7 +2292,7 @@ msgstr "Langue"
 
 #: src/Menu/OptionsMenu.cpp:111
 msgid "Campaign AI"
-msgstr ""
+msgstr "IA de campagne"
 
 #: src/Menu/OptionsMenu.cpp:119
 msgid "Play Intro"
@@ -2320,11 +2320,11 @@ msgstr "Jouer musique"
 
 #: src/Menu/OptionsMenu.cpp:200
 msgid "Port"
-msgstr ""
+msgstr "Port"
 
 #: src/Menu/OptionsMenu.cpp:213
 msgid "MetaServer"
-msgstr ""
+msgstr "Métaserveur"
 
 #: src/Menu/OptionsMenu.cpp:230
 msgid "Accept"
@@ -2332,7 +2332,7 @@ msgstr "Accepter"
 
 #: src/Menu/OptionsMenu.cpp:284
 msgid "Please enter a Player Name."
-msgstr ""
+msgstr "Veuillez saisir un nom de joueur."
 
 #: src/Menu/OptionsMenu.cpp:290
 #, c-format
@@ -2343,7 +2343,7 @@ msgstr ""
 
 #: src/Menu/OptionsMenu.cpp:296
 msgid "Please enter a MetaServer."
-msgstr ""
+msgstr "Veuillez saisir un métaserveur."
 
 #: src/Menu/SinglePlayerMenu.cpp:70
 msgid "CAMPAIGN"
@@ -2646,19 +2646,19 @@ msgstr "@DUNE.FRE|201"
 
 #: src/sand.cpp:532
 msgid "top edge"
-msgstr ""
+msgstr "bord supérieur"
 
 #: src/sand.cpp:533
 msgid "right edge"
-msgstr ""
+msgstr "bord droit"
 
 #: src/sand.cpp:534
 msgid "bottom edge"
-msgstr ""
+msgstr "bord inférieur"
 
 #: src/sand.cpp:535
 msgid "left edge"
-msgstr ""
+msgstr "bord gauche"
 
 #: src/sand.cpp:536
 msgid "random"
@@ -2666,15 +2666,15 @@ msgstr "aléatoire"
 
 #: src/sand.cpp:537
 msgid "middle"
-msgstr ""
+msgstr "centre"
 
 #: src/sand.cpp:538
 msgid "enemy base"
-msgstr ""
+msgstr "base ennemie"
 
 #: src/sand.cpp:539
 msgid "home base"
-msgstr ""
+msgstr "base alliée"
 
 #: src/structures/BuilderBase.cpp:244 src/structures/StarPort.cpp:109
 msgid "Not enough money"
@@ -2702,7 +2702,7 @@ msgstr "@DUNE.FRE|79"
 
 #: src/structures/StarPort.cpp:101
 msgid "This unit is sold out"
-msgstr ""
+msgstr "Cette unité est épuisée"
 
 #: src/structures/StarPort.cpp:263
 msgid "@DUNE.ENG|80#Frigate has arrived"

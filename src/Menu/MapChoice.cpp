@@ -297,7 +297,7 @@ void MapChoice::drawSpecificStuff() {
 
                 if(pHD != nullptr && mapChoiceState == MAPCHOICESTATE_ARROWS) {
                     // HD: the regions that can be attacked breathe in the player's color
-                    drawHDRegion(*pHD, regionNum, house, 0.25f + 0.35f * HDUI::pulse(1.4f), true);
+                    drawHDRegion(*pHD, regionNum, house, 0.15f + 0.25f * HDUI::pulse(1.4f), true);
                 }
                 drawArrow(i, pHD);
             }
@@ -575,7 +575,7 @@ void MapChoice::drawHDRegion(HDMap& hd, int region, int houseID, float alpha, bo
     SDL_Texture* pRegion = hd.region[region].get();
     SDL_SetTextureColorMod(pRegion, color.r, color.g, color.b);
     SDL_SetTextureAlphaMod(pRegion, a);
-    SDL_SetTextureBlendMode(pRegion, bBright ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
+    SDL_SetTextureBlendMode(pRegion, SDL_BLENDMODE_BLEND);
     SDL_RenderTexture(renderer, pRegion, nullptr, &dest);
 
     if(SDL_Texture* pRand = hd.rand[region].get()) {

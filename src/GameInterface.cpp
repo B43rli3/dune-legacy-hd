@@ -238,6 +238,14 @@ void GameInterface::drawHDIndicators() {
         powerColor = SDL_Color{ static_cast<Uint8>(powerColor.r * p), static_cast<Uint8>(powerColor.g * p), static_cast<Uint8>(powerColor.b * p), 255 };
     }
     drawVerticalBar(sideX + 13.0f, power, powerColor);
+    if(power < 0.5f) {
+        // the frame of the track pulses too, so the warning is visible even with no power at all (empty bar)
+        const SDL_Color bad = pUI->getColor("bad");
+        const SDL_FRect frame = { sideX + 13.0f - 1.0f, 145.0f, 7.0f, screenH - 146.0f - 2.0f };
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, bad.r, bad.g, bad.b, static_cast<Uint8>(60.0f + 160.0f * HDUI::pulse(0.9f)));
+        SDL_RenderRect(renderer, &frame);
+    }
 
     float spice = 0.0f;
     if(pLocalHouse->getCapacity() > 0) {
