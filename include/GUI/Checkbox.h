@@ -202,7 +202,7 @@ private:
             const SDL_FRect tick = { box.x + 2.0f, box.y + 2.0f, box.w - 4.0f, box.h - 4.0f };
             ui.drawIcon(HDIcon::Check, tick, !isEnabled());
         }
-        const SDL_FRect textRect = { box.x + side + 7.0f, static_cast<float>(position.y), static_cast<float>(getSize().x) - side - 8.0f, h };
+        const SDL_FRect textRect = { box.x + side + 7.0f, static_cast<float>(position.y), static_cast<float>(getSize().x) - side - 14.0f, h };  // keeps a gap to the next widget
         // the HD font is wider than the classic one: shrink long texts to the width of the checkbox
         float sizePx = std::clamp(h * 0.62f, 11.0f, 15.0f);
         const float width = ui.getTextWidth(text, HDUI::Body, sizePx);
