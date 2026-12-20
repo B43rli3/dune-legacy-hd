@@ -52,8 +52,14 @@ namespace {
         float veil;
         float heat;
         float drift[4];
+        float glitter;
+        float glitterTime;
+        float storm;
+        float waveCount;
+        float waves[PostPass::MAX_WAVES][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 96), "must match the shaders");
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 112 + 16 * PostPass::MAX_WAVES),
+                  "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
     constexpr int NOISE_SIZE = 256;
@@ -166,11 +172,15 @@ void PostPass::setGround(int mapWidth, int mapHeight, const std::vector<SDL_Colo
         destroy();      // the shader is bound to the texture with the old size
         groundWidth = mapWidth;
         groundHeight = mapHeight;
-    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g); })) {
+    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g) && (a.b == b.b); })) {
         return;
     }
     ground = newGround;
     groundChanged = true;
+}
+
+void PostPass::setWaves(const std::vector<Wave>& newWaves) {
+    waves.assign(newWaves.begin(), newWaves.begin() + std::min(newWaves.size(), static_cast<size_t>(MAX_WAVES)));
 }
 
 bool PostPass::drawWith(ShaderEffect& effect, SDL_Texture* source, SDL_Texture* target, const void* uniforms, Uint32 size) {
@@ -212,15 +222,35 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         ok = ok && drawWith(blur, glow, glowRows, &rows, sizeof(rows)) && drawWith(blur, glowRows, glow, &columns, sizeof(columns));
     }
 
-    // the patterns repeat after 1, so the numbers stay small and exact in long games
-    const auto drift = [&](double perSecond) { return static_cast<float>(std::fmod(map.seconds * perSecond, 1.0)); };
-    const GradeUniforms gradeUniforms = {
+    // the patterns repeat after 1, so the numbers stay small and exact in long games; a storm drives the sand faster
+    double passed = map.seconds - lastSeconds;
+    if((passed < 0.0) || (passed > 2.0)) {      // a new game or a jump: no sudden leap of the patterns
+        passed = 0.0;
+        if(map.seconds < lastSeconds) {
+            drift = { map.seconds * 0.05, map.seconds * 0.14, map.seconds * 0.35, map.seconds * 0.04 };
+        }
+    }
+    lastSeconds = map.seconds;
+    const double faster = 1.0 + 3.0 * storm;
+    drift[0] = std::fmod(drift[0] + passed * 0.05 * faster, 1.0);
+    drift[1] = std::fmod(drift[1] + passed * 0.14 * faster, 1.0);
+    drift[2] = std::fmod(drift[2] + passed * 0.35 * faster, 1.0);
+    drift[3] = std::fmod(drift[3] + passed * 0.04, 1.0);
+
+    GradeUniforms gradeUniforms = {
         { look.tint[0], look.tint[1], look.tint[2] }, look.glowStrength,
         { (view.x + view.w * 0.5f) / width, (view.y + view.h * 0.5f) / height }, { 2.0f * width / view.w, 2.0f * height / view.h },
         look.saturation, look.contrast, look.vignette, 0.0f,
         { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
-        look.veil, look.heat, { drift(0.05), drift(0.14), drift(0.35), drift(0.04) }
+        look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
+        look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {}
     };
+    for(size_t i = 0; i < waves.size(); i++) {
+        gradeUniforms.waves[i][0] = waves[i].x;
+        gradeUniforms.waves[i][1] = waves[i].y;
+        gradeUniforms.waves[i][2] = waves[i].radius;
+        gradeUniforms.waves[i][3] = waves[i].strength;
+    }
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);

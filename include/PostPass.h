@@ -22,6 +22,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <vector>
 
 /**
@@ -42,7 +43,17 @@ public:
         float vignette = 0.22f;
         float veil = 0.24f;
         float heat = 0.07f;
+        float glitter = 0.9f;               ///< sparks on spice
+        float storm = 1.0f;                 ///< how strong the strongest sand storm is
     };
+
+    /// a ring that runs away from a big explosion and bends the picture
+    struct Wave {
+        float x = 0.0f, y = 0.0f;           ///< center, map position in tiles
+        float radius = 0.0f;                ///< in tiles
+        float strength = 0.0f;              ///< how far the pixels move, in tiles
+    };
+    static constexpr int MAX_WAVES = 8;     ///< same as in the shader
 
     /// where the picture lies on the map
     struct MapView {
@@ -60,8 +71,8 @@ public:
     void destroy();
 
     /**
-        Where hot air and veils are, one pixel per map tile: R = hot rock, G = amount of flying sand. Without it there
-        are none. Cheap if nothing changed.
+        Where hot air, veils and glittering spice are, one pixel per map tile: R = hot rock, G = amount of flying sand,
+        B = amount of spice. Without it there are none. Cheap if nothing changed.
     */
     void setGround(int mapWidth, int mapHeight, const std::vector<SDL_Color>& newGround);
 
@@ -74,6 +85,12 @@ public:
         \return false if the scene was not changed
     */
     bool render(SDL_Renderer* renderer, SDL_Texture*& scene, const SDL_FRect& view, const MapView& map);
+
+    /// shock waves for the next frames, the first MAX_WAVES count
+    void setWaves(const std::vector<Wave>& newWaves);
+
+    /// sand storm for the next frames: 0 = none, 1 = strongest; thick dust over the whole map, the sand flies faster
+    void setStorm(float newStorm) { storm = newStorm; }
 
     Look look;
 
@@ -95,6 +112,10 @@ private:
     int             groundWidth = 1;
     int             groundHeight = 1;
     std::vector<SDL_Color> ground = { SDL_Color{ 0, 0, 0, 255 } };
+    std::vector<Wave> waves;
+    float           storm = 0.0f;
+    double          lastSeconds = 0.0;
+    std::array<double, 4> drift = {};       ///< how far the patterns have moved, see shaders/post_grade.frag.hlsl
     ShaderEffect    bright;
     ShaderEffect    blur;
     ShaderEffect    grade;
