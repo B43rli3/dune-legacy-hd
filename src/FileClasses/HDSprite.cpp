@@ -124,6 +124,58 @@ HDImage downscaleHalf(const HDImage& src) {
     return dst;
 }
 
+HDImage resizeFrames(const HDImage& src, int columns, int rows, int frameSize, int newSize) {
+    HDImage dst;
+    dst.width = columns * newSize;
+    dst.height = rows * newSize;
+    dst.pixels.assign(static_cast<size_t>(dst.width) * dst.height * 4, 0);
+
+    // the pixels of the old frame that are covered by each new pixel, and how much of them
+    struct Span { int first; int count; float weights[4]; };
+    const float ratio = static_cast<float>(frameSize) / newSize;
+    std::vector<Span> spans(newSize);
+    for(int i = 0; i < newSize; i++) {
+        const float from = i * ratio;
+        const float to = std::min(static_cast<float>(frameSize), (i + 1) * ratio);
+        Span& span = spans[i];
+        span.first = std::min(frameSize - 1, static_cast<int>(from));
+        span.count = std::clamp(static_cast<int>(std::ceil(to - 0.0001f)) - span.first, 1, 4);
+        for(int k = 0; k < span.count; k++) {
+            span.weights[k] = (std::min(to, span.first + k + 1.0f) - std::max(from, static_cast<float>(span.first + k))) / ratio;
+        }
+    }
+
+    for(int y = 0; y < dst.height; y++) {
+        const Span& spanY = spans[y % newSize];
+        const int originY = (y / newSize) * frameSize + spanY.first;
+        uint8_t* d = &dst.pixels[static_cast<size_t>(y) * dst.width * 4];
+        for(int x = 0; x < dst.width; x++, d += 4) {
+            const Span& spanX = spans[x % newSize];
+            const int originX = (x / newSize) * frameSize + spanX.first;
+            float sum[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+            for(int ky = 0; ky < spanY.count; ky++) {
+                const uint8_t* s = &src.pixels[(static_cast<size_t>(originY + ky) * src.width + originX) * 4];
+                for(int kx = 0; kx < spanX.count; kx++, s += 4) {
+                    if(s[3] != 0) {
+                        const float a = s[3] * spanY.weights[ky] * spanX.weights[kx];
+                        sum[0] += s[0] * a;
+                        sum[1] += s[1] * a;
+                        sum[2] += s[2] * a;
+                        sum[3] += a;
+                    }
+                }
+            }
+            if(sum[3] > 0.0f) {
+                for(int k = 0; k < 3; k++) {
+                    d[k] = static_cast<uint8_t>(std::min(255L, std::lround(sum[k] / sum[3])));
+                }
+                d[3] = static_cast<uint8_t>(std::min(255L, std::lround(sum[3])));
+            }
+        }
+    }
+    return dst;
+}
+
 std::vector<int> parseClassicFrames(const std::string& list, int frames) {
     std::vector<int> result;
     std::istringstream stream(list);
@@ -190,15 +242,15 @@ SDL_FPoint muzzleOffset(const HDSpriteInfo& info, float angle8, int barrel) {
 
 
 int HDSpriteUtil::maxFrameForScreen(const HDSpriteInfo& info, float displayScale) {
-    // 80 px per tile keeps about 1.7x the size the largest zoom level (48 px per tile) shows;
-    // displayScale = physical pixels per logical pixel (2-4 on 4K/Retina)
-    return std::max(16, static_cast<int>(std::lround(info.worldScale * 80.0f * std::max(1.0f, displayScale))));
+    // 56 px per tile keeps about 1.2x the size the largest zoom level (48 px per tile) shows;
+    // displayScale = physical pixels per logical pixel (2-4 on 4K/Retina). Divisible by 4 for the smaller levels
+    return std::max(16, static_cast<int>(std::ceil(info.worldScale * 56.0f * std::max(1.0f, displayScale) / 4.0f)) * 4);
 }
 
 std::vector<LitSurface>* HDSprite::pRecordedSurfaces = nullptr;
 
-HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage& mask, int maxFrame, const HDImage& accent, const HDImage& emissive,
-                   const HDImage& normal)
+HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtlas, int maxFrame, HDImage accentAtlas, HDImage emissiveAtlas,
+                   HDImage normalAtlas)
  : info(info) {
 
     if(info.directions <= 0 || info.frames <= 0 || info.frameSize <= 0 || info.columns <= 0) {
@@ -206,61 +258,151 @@ HDSprite::HDSprite(const HDSpriteInfo& info, const HDImage& color, const HDImage
     }
     const int cells = info.directions * info.frames;
     const int rows = (cells + info.columns - 1) / info.columns;
-    if(color.width < info.columns * info.frameSize || color.height < rows * info.frameSize) {
+    if(colorAtlas.width < info.columns * info.frameSize || colorAtlas.height < rows * info.frameSize) {
         throw std::runtime_error("HDSprite: color atlas is smaller than Directions/Columns/FrameSize say");
     }
-
-    hasPaint = !mask.empty();
-    hasAccent = !accent.empty();
-    hasGlow = !emissive.empty();
-    if(hasGlow && (emissive.width != color.width || emissive.height != color.height)) {
+    if(!emissiveAtlas.empty() && (emissiveAtlas.width != colorAtlas.width || emissiveAtlas.height != colorAtlas.height)) {
         throw std::runtime_error("HDSprite: the emissive atlas must have the same size as color.png");
     }
-
-    hasNormals = !normal.empty();
-    if(hasNormals && (normal.width != color.width || normal.height != color.height)) {
+    if(!normalAtlas.empty() && (normalAtlas.width != colorAtlas.width || normalAtlas.height != colorAtlas.height)) {
         throw std::runtime_error("HDSprite: the normal atlas must have the same size as color.png");
     }
-
-    HDImage c = color;
-    HDImage p = hasPaint ? HDSpriteUtil::buildPaintImage(color, mask) : HDImage{};
-    HDImage a = hasAccent ? HDSpriteUtil::buildPaintImage(color, accent) : HDImage{};
-    HDImage e = hasGlow ? emissive : HDImage{};
-    HDImage n = hasNormals ? normal : HDImage{};
-    for(size_t i = 3; i < n.pixels.size(); i += 4) {
-        n.pixels[i] = color.pixels[i];      // the opacity of the sprite
+    if(!maskAtlas.empty()) {
+        maskAtlas = HDSpriteUtil::buildPaintImage(colorAtlas, maskAtlas);
     }
-    int frame = info.frameSize;
+    if(!accentAtlas.empty()) {
+        accentAtlas = HDSpriteUtil::buildPaintImage(colorAtlas, accentAtlas);
+    }
+    for(size_t i = 3; i < normalAtlas.pixels.size(); i += 4) {
+        normalAtlas.pixels[i] = colorAtlas.pixels[i];       // the opacity of the sprite
+    }
 
     // drop resolution we never show (the largest zoom level shows a tank at about 80 px)
-    while(frame > maxFrame && frame % 2 == 0) {
-        c = HDSpriteUtil::downscaleHalf(c);
-        if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
-        if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
-        if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
-        if(hasNormals) { n = HDSpriteUtil::downscaleHalf(n); }
-        frame /= 2;
+    int firstFrame = info.frameSize;
+    int halvings = 0;
+    while(firstFrame >= 2 * maxFrame && firstFrame % 2 == 0) {
+        firstFrame /= 2;
+        halvings++;
+    }
+    firstFrame = std::min(firstFrame, maxFrame);
+    numLods = 1;
+    lodFrameSize[0] = firstFrame;
+    while((numLods < NUM_LODS) && (lodFrameSize[numLods - 1] >= 32) && (lodFrameSize[numLods - 1] % 2 == 0)) {
+        lodFrameSize[numLods] = lodFrameSize[numLods - 1] / 2;
+        numLods++;
     }
 
-    numLods = 0;
-    while(numLods < NUM_LODS) {
-        lodFrameSize[numLods] = frame;
-        colorImg[numLods] = c;
-        if(hasPaint) { paintImg[numLods] = p; }
-        if(hasAccent) { accentImg[numLods] = a; }
-        if(hasGlow) { emissiveImg[numLods] = e; }
-        if(hasNormals) { normalImg[numLods] = n; }
-        numLods++;
-
-        if(frame < 32 || frame % 2 != 0) {
-            break;
+    // one picture after the other, so that the big ones are freed early
+    const auto build = [&](Layer& layer, HDImage& atlas, bool bHalfSize) {
+        layer.used = !atlas.empty();
+        if(!layer.used) {
+            return;
         }
-        c = HDSpriteUtil::downscaleHalf(c);
-        if(hasPaint) { p = HDSpriteUtil::downscaleHalf(p); }
-        if(hasAccent) { a = HDSpriteUtil::downscaleHalf(a); }
-        if(hasGlow) { e = HDSpriteUtil::downscaleHalf(e); }
-        if(hasNormals) { n = HDSpriteUtil::downscaleHalf(n); }
-        frame /= 2;
+        int frame = info.frameSize;
+        const auto halve = [&]() {
+            atlas = HDSpriteUtil::downscaleHalf(atlas);
+            frame /= 2;
+        };
+        for(int i = 0; i < halvings; i++) {
+            halve();
+        }
+        if(frame > firstFrame) {
+            atlas = HDSpriteUtil::resizeFrames(atlas, info.columns, rows, frame, firstFrame);
+            frame = firstFrame;
+        }
+        if(bHalfSize && (frame >= 32) && (frame % 2 == 0)) {
+            halve();
+        }
+        for(int lod = 0; lod < numLods; lod++) {
+            pack(layer, lod, atlas, frame);
+            if((lod + 1 < numLods) && (frame > lodFrameSize[lod + 1]) && (frame % 2 == 0)) {
+                halve();
+            } else if((lod + 1 < numLods) && bHalfSize && (frame >= 32) && (frame % 2 == 0)) {
+                halve();
+            }
+        }
+        atlas = HDImage{};
+    };
+    build(color, colorAtlas, false);
+    build(paint, maskAtlas, false);
+    build(accent, accentAtlas, false);
+    build(emissive, emissiveAtlas, false);
+    build(normal, normalAtlas, true);       // the light is soft anyway
+}
+
+void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) const {
+    // most of a frame is transparent, above all in the masks: keep only the part that is needed
+    constexpr int Padding = 1;      // repeats the edge, otherwise the neighbor would shine through when scaled
+    const int numCells = info.directions * info.frames;
+    std::vector<Cell>& cells = layer.cells[lod];
+    cells.assign(numCells, Cell{});
+
+    int widest = 1;
+    size_t area = 0;
+    std::vector<int> order;
+    for(int i = 0; i < numCells; i++) {
+        const int originX = (i % info.columns) * frameSize;
+        const int originY = (i / info.columns) * frameSize;
+        int left = frameSize, top = frameSize, right = -1, bottom = -1;
+        for(int y = 0; y < frameSize; y++) {
+            const uint8_t* row = &atlas.pixels[(static_cast<size_t>(originY + y) * atlas.width + originX) * 4];
+            for(int x = 0; x < frameSize; x++) {
+                if(row[x*4 + 3] != 0) {
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    top = std::min(top, y);
+                    bottom = y;
+                }
+            }
+        }
+        Cell& cell = cells[i];
+        cell.frameSize = frameSize;
+        if(right < 0) {
+            continue;
+        }
+        // one transparent pixel around it, so that the edge is as smooth as before
+        cell.x = std::max(0, left - 1);
+        cell.y = std::max(0, top - 1);
+        cell.src.w = std::min(frameSize, right + 2) - cell.x;
+        cell.src.h = std::min(frameSize, bottom + 2) - cell.y;
+        widest = std::max(widest, cell.src.w + 2*Padding);
+        area += static_cast<size_t>(cell.src.w + 2*Padding) * (cell.src.h + 2*Padding);
+        order.push_back(i);
+    }
+
+    // rows of similar height
+    std::stable_sort(order.begin(), order.end(), [&cells](int a, int b) { return cells[a].src.h > cells[b].src.h; });
+    const int width = std::max(widest, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(area)) * 1.05)));
+    int x = 0, y = 0, rowHeight = 0, usedWidth = 1;
+    for(const int i : order) {
+        Cell& cell = cells[i];
+        if(x + cell.src.w + 2*Padding > width) {
+            x = 0;
+            y += rowHeight;
+            rowHeight = 0;
+        }
+        cell.src.x = x + Padding;
+        cell.src.y = y + Padding;
+        x += cell.src.w + 2*Padding;
+        usedWidth = std::max(usedWidth, x);
+        rowHeight = std::max(rowHeight, cell.src.h + 2*Padding);
+    }
+
+    HDImage& image = layer.images[lod];
+    image.width = usedWidth;
+    image.height = std::max(1, y + rowHeight);
+    image.pixels.assign(static_cast<size_t>(image.width) * image.height * 4, 0);
+    for(const int i : order) {
+        const Cell& cell = cells[i];
+        const int originX = (i % info.columns) * frameSize + cell.x;
+        const int originY = (i / info.columns) * frameSize + cell.y;
+        for(int row = -Padding; row < cell.src.h + Padding; row++) {
+            const uint8_t* from = &atlas.pixels[(static_cast<size_t>(originY + std::clamp(row, 0, cell.src.h - 1)) * atlas.width + originX) * 4];
+            uint8_t* to = &image.pixels[(static_cast<size_t>(cell.src.y + row) * image.width + cell.src.x) * 4];
+            std::copy_n(from, cell.src.w * 4, to);
+            std::copy_n(from, 4, to - 4);
+            std::copy_n(from + (cell.src.w - 1) * 4, 4, to + cell.src.w * 4);
+        }
     }
 }
 
@@ -281,27 +423,14 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
     if(texturesCreated) {
         return;
     }
-    for(int i = 0; i < numLods; i++) {
-        colorTex[i] = createTextureFromImage(renderer, colorImg[i]);
-        if(hasPaint) {
-            paintTex[i] = createTextureFromImage(renderer, paintImg[i]);
+    for(const Layer* pLayer : { &color, &paint, &accent, &emissive, &normal }) {
+        for(int i = 0; pLayer->used && (i < numLods); i++) {
+            pLayer->textures[i] = createTextureFromImage(renderer, pLayer->images[i]);
+            pLayer->images[i] = HDImage{};      // the pixels live on the GPU now
+            if(pLayer == &emissive) {
+                SDL_SetTextureBlendMode(pLayer->textures[i].get(), SDL_BLENDMODE_ADD);
+            }
         }
-        // the pixels live on the GPU now: free the CPU copies
-        colorImg[i] = HDImage{};
-        paintImg[i] = HDImage{};
-        if(hasAccent) {
-            accentTex[i] = createTextureFromImage(renderer, accentImg[i]);
-        }
-        accentImg[i] = HDImage{};
-        if(hasGlow) {
-            emissiveTex[i] = createTextureFromImage(renderer, emissiveImg[i]);
-            SDL_SetTextureBlendMode(emissiveTex[i].get(), SDL_BLENDMODE_ADD);
-        }
-        emissiveImg[i] = HDImage{};
-        if(hasNormals) {
-            normalTex[i] = createTextureFromImage(renderer, normalImg[i]);
-        }
-        normalImg[i] = HDImage{};
     }
     texturesCreated = true;
 }
@@ -322,12 +451,23 @@ HDSprite::Placement HDSprite::place(SDL_Renderer* renderer, float angle8, int sc
         lod++;
     }
 
-    const int frameSize = lodFrameSize[lod];
     const int dir = HDSpriteUtil::directionForAngle(angle8, info.directions);
     const int cell = (((frame % info.frames) + info.frames) % info.frames) * info.directions + dir;
-    const SDL_Rect src = { (cell % info.columns) * frameSize, (cell / info.columns) * frameSize, frameSize, frameSize };
     const SDL_FRect dest = { screenX - info.anchorX * size, screenY - info.anchorY * size, size, size };
-    return { lod, src, dest, scaleX, scaleY };
+    return { lod, static_cast<size_t>(cell), dest, scaleX, scaleY };
+}
+
+SDL_FRect HDSprite::cellDest(const Cell& cell, const SDL_FRect& frameDest) {
+    const float scale = frameDest.w / cell.frameSize;
+    return { frameDest.x + cell.x * scale, frameDest.y + cell.y * scale, cell.src.w * scale, cell.src.h * scale };
+}
+
+void HDSprite::drawLayer(SDL_Renderer* renderer, const Layer& layer, const Placement& placement) {
+    const Cell& cell = layer.cells[placement.lod][placement.cell];
+    if(cell.src.w > 0) {
+        const SDL_FRect dest = cellDest(cell, placement.dest);
+        sdl3::renderTexture(renderer, layer.textures[placement.lod].get(), &cell.src, &dest);
+    }
 }
 
 void HDSprite::drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame, float alpha) const {
@@ -336,10 +476,10 @@ void HDSprite::drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int
     }
 
     const Placement p = place(renderer, angle8, screenX, screenY, tilePixels, frame);
-    SDL_Texture* pTexture = colorTex[p.lod].get();
+    SDL_Texture* pTexture = color.textures[p.lod].get();
     SDL_SetTextureColorMod(pTexture, 0, 0, 0);
     SDL_SetTextureAlphaModFloat(pTexture, alpha);
-    sdl3::renderTexture(renderer, pTexture, &p.src, &p.dest);
+    drawLayer(renderer, color, p);
     SDL_SetTextureColorMod(pTexture, 255, 255, 255);
 }
 
@@ -349,33 +489,39 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         createTextures(renderer);
     }
 
-    const auto [lod, src, dest, scaleX, scaleY] = place(renderer, angle8, screenX, screenY, tilePixels, frame);
+    const Placement placement = place(renderer, angle8, screenX, screenY, tilePixels, frame);
+    const int lod = placement.lod;
 
     if(pRecordedSurfaces != nullptr) {
-        pRecordedSurfaces->push_back({ hasNormals ? normalTex[lod].get() : colorTex[lod].get(), hasNormals,
-                                       { static_cast<float>(src.x), static_cast<float>(src.y), static_cast<float>(src.w), static_cast<float>(src.h) },
-                                       { dest.x * scaleX, dest.y * scaleY, dest.w * scaleX, dest.h * scaleY }, alpha });
+        const Layer& layer = normal.used ? normal : color;
+        const Cell& cell = layer.cells[lod][placement.cell];
+        if(cell.src.w > 0) {
+            const SDL_FRect dest = cellDest(cell, placement.dest);
+            pRecordedSurfaces->push_back({ layer.textures[lod].get(), normal.used,
+                                           { static_cast<float>(cell.src.x), static_cast<float>(cell.src.y), static_cast<float>(cell.src.w), static_cast<float>(cell.src.h) },
+                                           { dest.x * placement.scaleX, dest.y * placement.scaleY, dest.w * placement.scaleX, dest.h * placement.scaleY }, alpha });
+        }
     }
 
-    SDL_SetTextureAlphaModFloat(colorTex[lod].get(), alpha);
-    sdl3::renderTexture(renderer, colorTex[lod].get(), &src, &dest);
+    SDL_SetTextureAlphaModFloat(color.textures[lod].get(), alpha);
+    drawLayer(renderer, color, placement);
 
-    if(hasPaint && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
+    if(paint.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
-        SDL_SetTextureColorMod(paintTex[lod].get(), hc.r, hc.g, hc.b);
-        SDL_SetTextureAlphaModFloat(paintTex[lod].get(), alpha);
-        sdl3::renderTexture(renderer, paintTex[lod].get(), &src, &dest);
+        SDL_SetTextureColorMod(paint.textures[lod].get(), hc.r, hc.g, hc.b);
+        SDL_SetTextureAlphaModFloat(paint.textures[lod].get(), alpha);
+        drawLayer(renderer, paint, placement);
     }
 
-    if(hasAccent && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
+    if(accent.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
         const SDL_Color& ac = HDSpriteUtil::accentColors[house];
-        SDL_SetTextureColorMod(accentTex[lod].get(), ac.r, ac.g, ac.b);
-        SDL_SetTextureAlphaModFloat(accentTex[lod].get(), alpha);
-        sdl3::renderTexture(renderer, accentTex[lod].get(), &src, &dest);
+        SDL_SetTextureColorMod(accent.textures[lod].get(), ac.r, ac.g, ac.b);
+        SDL_SetTextureAlphaModFloat(accent.textures[lod].get(), alpha);
+        drawLayer(renderer, accent, placement);
     }
 
-    if(hasGlow && (emissiveStrength > 0.0f)) {
-        SDL_SetTextureAlphaModFloat(emissiveTex[lod].get(), alpha * emissiveStrength);
-        sdl3::renderTexture(renderer, emissiveTex[lod].get(), &src, &dest);
+    if(emissive.used && (emissiveStrength > 0.0f)) {
+        SDL_SetTextureAlphaModFloat(emissive.textures[lod].get(), alpha * emissiveStrength);
+        drawLayer(renderer, emissive, placement);
     }
 }
