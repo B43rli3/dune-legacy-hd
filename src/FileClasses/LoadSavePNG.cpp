@@ -18,6 +18,7 @@
 #include <misc/SDL3Compat.h>
 #include <FileClasses/LoadSavePNG.h>
 #include <FileClasses/lodepng.h>
+#include <misc/LargeMemory.h>
 #include <misc/draw_util.h>
 #include <misc/exceptions.h>
 #include <Colors.h>
@@ -27,7 +28,7 @@
 
 struct free_deleter
 {
-    void operator()(void* p) const { std::free(p); }
+    void operator()(void* p) const { LargeMemory::release(p); }     // allocated by lodepng
 };
 
 typedef std::unique_ptr<unsigned char, free_deleter> lodepng_ptr;
@@ -185,16 +186,16 @@ int SavePNG_RW(SDL_Surface* surface, SDL_IOStream* RWop) {
     unsigned int error = lodepng_encode32(&ppngFile, &pngFileSize, image.data(), width, height);
     if(error != 0) {
         SDL_Log("%s", lodepng_error_text(error));
-        free(ppngFile);
+        LargeMemory::release(ppngFile);
         return -1;
     }
 
     if(sdl3::writeIO(RWop, ppngFile, 1, pngFileSize) != pngFileSize) {
         SDL_Log("%s", SDL_GetError());
-        free(ppngFile);
+        LargeMemory::release(ppngFile);
         return -1;
     }
 
-    free(ppngFile);
+    LargeMemory::release(ppngFile);
     return 0;
 }

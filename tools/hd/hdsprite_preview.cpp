@@ -36,12 +36,12 @@
 #include <sstream>
 #include <string>
 
-static std::vector<uint8_t> readFile(const std::string& path) {
+static ByteBuffer readFile(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if(!f) {
         throw std::runtime_error("cannot open " + path);
     }
-    return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    return ByteBuffer(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
 // tiny reader for the [Sprite] section; the game itself uses INIFile

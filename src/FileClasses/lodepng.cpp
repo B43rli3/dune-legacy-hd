@@ -29,6 +29,7 @@ Rename this file to lodepng.cpp to use it for C++, or to lodepng.c to use it for
 */
 
 #include <FileClasses/lodepng.h>
+#include <misc/LargeMemory.h>
 
 #include <limits.h>
 #include <stdio.h>
@@ -62,17 +63,17 @@ from here.*/
 #ifdef LODEPNG_COMPILE_ALLOCATORS
 static void* lodepng_malloc(size_t size)
 {
-  return malloc(size);
+  return LargeMemory::allocate(size);   // Dune Legacy: see misc/LargeMemory.h
 }
 
 static void* lodepng_realloc(void* ptr, size_t new_size)
 {
-  return realloc(ptr, new_size);
+  return LargeMemory::reallocate(ptr, new_size);
 }
 
 static void lodepng_free(void* ptr)
 {
-  free(ptr);
+  LargeMemory::release(ptr);
 }
 #else /*LODEPNG_COMPILE_ALLOCATORS*/
 void* lodepng_malloc(size_t size);

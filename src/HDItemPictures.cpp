@@ -53,9 +53,9 @@ struct Pack {
 
 std::unordered_map<int, Pack> packs;
 
-std::vector<uint8_t> readWholeFile(const std::string& filename) {
+ByteBuffer readWholeFile(const std::string& filename) {
     sdl2::RWops_ptr rw = pFileManager->openFile(filename);
-    std::vector<uint8_t> data;
+    ByteBuffer data;
     const Sint64 size = SDL_GetIOSize(rw.get());
     if(size > 0) {
         data.resize(static_cast<size_t>(size));
@@ -89,7 +89,7 @@ void load(int picID, Pack& pack) {
 
 /// color with the masked parts in the house color (luminance times house color, as the unit paint layer)
 sdl2::texture_ptr createTexture(const Pack& pack, int house) {
-    std::vector<uint8_t> pixels = pack.color.pixels;
+    ByteBuffer pixels = pack.color.pixels;
     if(!pack.mask.empty() && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color hc = HDSpriteUtil::houseColors[house];
         const size_t numPixels = static_cast<size_t>(pack.color.width) * pack.color.height;

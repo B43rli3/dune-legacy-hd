@@ -19,6 +19,7 @@
 #define HDUI_H
 
 #include <misc/SDL2pp.h>
+#include <misc/LargeMemory.h>
 #include <HDIcons.h>
 
 #include <SDL3/SDL.h>
@@ -149,7 +150,7 @@ private:
     std::array<SDL_Color, 6> houseGlow{};
 
     struct FontDeleter { void operator()(TTF_Font* p) const { if(p) TTF_CloseFont(p); } };
-    std::array<std::vector<uint8_t>, 2> fontData;                                       ///< TTF files in memory
+    std::array<ByteBuffer, 2> fontData;                                       ///< TTF files in memory
     std::unordered_map<int, std::unique_ptr<TTF_Font, FontDeleter>> fonts;              ///< key: font * 1000 + pixel size
 
     struct CachedText { sdl2::texture_ptr tex; float w = 0, h = 0; };

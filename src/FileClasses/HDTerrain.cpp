@@ -35,9 +35,9 @@
 namespace {
     const char* const layerNames[HDTerrain::NUM_LAYERS] = { "Sand", "Spice", "ThickSpice", "Dunes", "Rock", "Mountain" };
 
-    std::vector<uint8_t> readFile(const std::string& filename) {
+    ByteBuffer readFile(const std::string& filename) {
         sdl2::RWops_ptr rw = pFileManager->openFile(filename);
-        std::vector<uint8_t> data;
+        ByteBuffer data;
         const Sint64 size = SDL_GetIOSize(rw.get());
         if(size > 0) {
             data.resize(static_cast<size_t>(size));
