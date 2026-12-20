@@ -13,6 +13,7 @@
 #include <misc/SDL2pp.h>
 #include <ShaderEffect.h>
 
+#include <cstdint>
 #include <vector>
 
 /**
@@ -45,6 +46,8 @@ public:
 
 private:
     bool createCloudTexture();
+    /// calculates the soft borders from tiles and writes them into pTexture
+    bool updateTexture(int tilesX, int tilesY, bool bShader);
     bool drawHaze(const SDL_Rect& dest);
     /// shader clouds (gpu renderer only); creates the effect on the first call; false = not available
     bool isShaderFogAvailable();
@@ -68,8 +71,15 @@ private:
     int                 textureW = 0;
     int                 textureH = 0;
 
+    static constexpr uint8_t TILE_SHROUD = 1;
+    static constexpr uint8_t TILE_FOG = 2;
+    std::vector<uint8_t> tiles;                 ///< what covers the visible tiles
+    std::vector<uint8_t> drawnTiles;            ///< the tiles pTexture was made from
+    bool                bShaderTexture = false; ///< pTexture was made for the shader clouds
+
     std::vector<float>  shroud;     ///< 1 = unexplored, per texel
     std::vector<float>  fog;        ///< 1 = fogged, per texel
+    std::vector<float>  hard;       ///< the covered texels and their neighbors
     std::vector<float>  tmp;        ///< scratch buffer for the blur
 };
 

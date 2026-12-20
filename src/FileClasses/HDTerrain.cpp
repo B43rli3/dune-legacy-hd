@@ -24,8 +24,6 @@
 
 #include <globals.h>
 #include <Game.h>
-#include <Map.h>
-#include <Tile.h>
 
 #include <algorithm>
 #include <cmath>
@@ -410,18 +408,29 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
     return true;
 }
 
-bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const {
-    const Coord& loc = tile.getLocation();
-    // fogged tiles: as the player saw them last
-    return draw(renderer, loc.x, loc.y, [](int x, int y) {
-        return currentGameMap->tileExists(x, y) ? currentGameMap->getTile(x, y)->getDrawnType() : -1;
-    }, xPos, yPos, tilePixels);
+void HDTerrain::drawStep(SDL_Renderer* renderer, SDL_Texture* texture, std::vector<SDL_Vertex>& vertices) const {
+    if(vertices.empty()) {
+        return;
+    }
+    const int numTiles = static_cast<int>(vertices.size() / 4);
+    for(int i = static_cast<int>(indices.size() / 6); i < numTiles; i++) {
+        for(const int corner : { 0, 1, 2, 0, 2, 3 }) {
+            indices.push_back(4*i + corner);
+        }
+    }
+    SDL_RenderGeometry(renderer, texture, vertices.data(), static_cast<int>(vertices.size()), indices.data(), 6*numTiles);
+    vertices.clear();
 }
 
 bool HDTerrain::draw(SDL_Renderer* renderer, int tileX, int tileY, const std::function<int (int, int)>& typeAt,
                      int xPos, int yPos, int tilePixels) const {
-    const int tileType = typeAt(tileX, tileY);
-    if(!loaded || unsupported || !coversTerrain(tileType)) {
+    return coversTerrain(typeAt(tileX, tileY))
+           && drawArea(renderer, SDL_Rect{ tileX, tileY, 1, 1 }, typeAt, [](int, int) { return true; }, xPos, yPos, tilePixels);
+}
+
+bool HDTerrain::drawArea(SDL_Renderer* renderer, const SDL_Rect& area, const std::function<int (int, int)>& typeAt,
+                         const std::function<bool (int, int)>& isWanted, int xPos, int yPos, int tilePixels) const {
+    if(!loaded || unsupported) {
         return false;
     }
     if(!texturesCreated && !createTextures(renderer)) {
@@ -432,125 +441,163 @@ bool HDTerrain::draw(SDL_Renderer* renderer, int tileX, int tileY, const std::fu
     float scaleY = 1.0f;
     SDL_GetRenderScale(renderer, &scaleX, &scaleY);
     const float physicalTile = tilePixels * std::max(1.0f, std::max(scaleX, scaleY));
-
-    const Coord loc(tileX, tileY);
-    const int tx = ((loc.x % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
-    const int ty = ((loc.y % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
-    const SDL_Rect dest = { xPos, yPos, tilePixels, tilePixels };
-
-    // terrain type of a neighbor, -1 outside the map
-    auto neighbor = [&](int dx, int dy) -> int {
-        return typeAt(loc.x + dx, loc.y + dy);
-    };
-    const int nUp = neighbor(0, -1);
-    const int nRight = neighbor(1, 0);
-    const int nDown = neighbor(0, 1);
-    const int nLeft = neighbor(-1, 0);
-
-    const LayerData* pAlphaRestore = nullptr;
-    int alphaRestoreLod = 0;
-
+    std::array<int, NUM_LAYERS> lods = {};
     for(int l = 0; l < NUM_LAYERS; l++) {
-        const LayerData& layer = layers[l];
-        if(!layer.present) {
-            continue;
+        while(lods[l] + 1 < layers[l].numLods && layers[l].lodTileSize[lods[l] + 1] >= physicalTile) {
+            lods[l]++;
         }
-        // draw the layer on tiles that belong to it, and under the edges of higher layers next to it
-        bool drawLayer = inLayer(tileType, l);
-        if(!drawLayer && topLayer(tileType) > l) {
-            for(int dy = -1; dy <= 1 && !drawLayer; dy++) {
-                for(int dx = -1; dx <= 1 && !drawLayer; dx++) {
-                    const int n = neighbor(dx, dy);
-                    drawLayer = (n >= 0) && ((dx != 0) || (dy != 0)) && inLayer(n, l);
-                }
+    }
+
+    // every tile is asked for by all of its neighbors: look the types up once
+    const int stride = area.w + 2;
+    types.resize(static_cast<size_t>(stride) * (area.h + 2));
+    for(int y = -1; y <= area.h; y++) {
+        for(int x = -1; x <= area.w; x++) {
+            types[(y + 1) * stride + (x + 1)] = typeAt(area.x + x, area.y + y);
+        }
+    }
+
+    for(int y = 0; y < area.h; y++) {
+        for(int x = 0; x < area.w; x++) {
+            const int* pType = &types[(y + 1) * stride + (x + 1)];
+            const int tileType = *pType;
+            const Coord loc(area.x + x, area.y + y);
+            if(!coversTerrain(tileType) || !isWanted(loc.x, loc.y)) {
+                continue;
             }
-        }
-        if(!drawLayer) {
-            continue;
-        }
+            const int tx = ((loc.x % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
+            const int ty = ((loc.y % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
+            const SDL_FRect dest = { static_cast<float>(xPos + x * tilePixels), static_cast<float>(yPos + y * tilePixels),
+                                     static_cast<float>(tilePixels), static_cast<float>(tilePixels) };
 
-        int lod = 0;
-        while(lod + 1 < layer.numLods && layer.lodTileSize[lod + 1] >= physicalTile) {
-            lod++;
-        }
-        const int ts = layer.lodTileSize[lod];
-        const SDL_Rect colorSrc = { tx * ts, ty * ts, ts, ts };
+            // one cell of a texture with cells x cells cells
+            const auto add = [&dest](std::vector<SDL_Vertex>& vertices, int cellX, int cellY, int cells, float brightness) {
+                const SDL_FColor color = { brightness, brightness, brightness, 1.0f };
+                const float u1 = static_cast<float>(cellX) / cells;
+                const float v1 = static_cast<float>(cellY) / cells;
+                const float u2 = static_cast<float>(cellX + 1) / cells;
+                const float v2 = static_cast<float>(cellY + 1) / cells;
+                vertices.push_back({ { dest.x, dest.y }, color, { u1, v1 } });
+                vertices.push_back({ { dest.x + dest.w, dest.y }, color, { u2, v1 } });
+                vertices.push_back({ { dest.x + dest.w, dest.y + dest.h }, color, { u2, v2 } });
+                vertices.push_back({ { dest.x, dest.y + dest.h }, color, { u1, v2 } });
+            };
 
-        if(l == Layer_Sand || !layer.hasMasks) {
-            sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
-            continue;
-        }
+            // terrain type of a neighbor, -1 outside the map
+            const auto neighbor = [pType, stride](int dx, int dy) { return pType[dy * stride + dx]; };
+            const int nUp = neighbor(0, -1);
+            const int nRight = neighbor(1, 0);
+            const int nDown = neighbor(0, 1);
+            const int nLeft = neighbor(-1, 0);
+            const int top = topLayer(tileType);
 
-        const bool up = sameFor(nUp, l);
-        const bool right = sameFor(nRight, l);
-        const bool down = sameFor(nDown, l);
-        const bool left = sameFor(nLeft, l);
-        const int maskIndex = (up ? 1 : 0) | (right ? 2 : 0) | (down ? 4 : 0) | (left ? 8 : 0);
-        const SDL_Rect maskSrc = { (maskIndex % 4) * ts, (maskIndex / 4) * ts, ts, ts };
-        // fixed per position (render only, MP safe): integer hash, masks and shade use the same variant
-        uint32_t h = (static_cast<uint32_t>(loc.x) * 73856093u) ^ (static_cast<uint32_t>(loc.y) * 19349663u);
-        h ^= h >> 13;
-        h *= 0x5bd1e995u;
-        h ^= h >> 15;
-        const int variant = static_cast<int>(h % static_cast<uint32_t>(layer.numVariants));
-
-        // inner corners: both sides belong to the layer, the diagonal neighbor does not
-        const bool cornerNeeded[4] = {
-            layer.hasCorners && up && left && !sameFor(neighbor(-1, -1), l),
-            layer.hasCorners && up && right && !sameFor(neighbor(1, -1), l),
-            layer.hasCorners && down && right && !sameFor(neighbor(1, 1), l),
-            layer.hasCorners && down && left && !sameFor(neighbor(-1, 1), l),
-        };
-        auto multiplyCorners = [&]() {
-            static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
-            static const int cellY[4] = { 0, 0, 1, 1 };
-            for(int c = 0; c < 4; c++) {
-                if(cornerNeeded[c]) {
-                    const SDL_Rect cornerSrc = { cellX[c] * ts, cellY[c] * ts, ts, ts };
-                    sdl3::renderTexture(renderer, layer.cornerTex[lod].get(), &cornerSrc, &dest);
+            int lastMaskedLayer = -1;
+            for(int l = 0; l < NUM_LAYERS; l++) {
+                const LayerData& layer = layers[l];
+                if(!layer.present) {
+                    continue;
                 }
-            }
-        };
-
-        if(layer.hasShade) {
-            // drop shadow: below *= 1 - max(shade * corner, cornerShade) (black drawn with the shadow as alpha)
-            sdl3::renderTexture(renderer, layer.shadeTex[variant][lod].get(), &maskSrc, &dest);
-            multiplyCorners();
-            if(layer.hasCornerShade) {
-                static const int cellX[4] = { 0, 1, 0, 1 };   // atlas in index order: top row 0 1, bottom row 2 3
-                static const int cellY[4] = { 0, 0, 1, 1 };
-                for(int c = 0; c < 4; c++) {
-                    if(cornerNeeded[c]) {
-                        const SDL_Rect cornerSrc = { cellX[c] * ts, cellY[c] * ts, ts, ts };
-                        sdl3::renderTexture(renderer, layer.cornerShadeTex[lod].get(), &cornerSrc, &dest);
+                // draw the layer on tiles that belong to it, and under the edges of higher layers next to it
+                bool drawLayer = inLayer(tileType, l);
+                if(!drawLayer && top > l) {
+                    for(int dy = -1; dy <= 1 && !drawLayer; dy++) {
+                        for(int dx = -1; dx <= 1 && !drawLayer; dx++) {
+                            const int n = neighbor(dx, dy);
+                            drawLayer = (n >= 0) && ((dx != 0) || (dy != 0)) && inLayer(n, l);
+                        }
                     }
                 }
+                if(!drawLayer) {
+                    continue;
+                }
+
+                auto& layerSteps = steps[l];
+                if(l == Layer_Sand || !layer.hasMasks) {
+                    add(layerSteps[Step_Color], tx, ty, tilesPerTexture, 1.0f);
+                    continue;
+                }
+
+                const bool up = sameFor(nUp, l);
+                const bool right = sameFor(nRight, l);
+                const bool down = sameFor(nDown, l);
+                const bool left = sameFor(nLeft, l);
+                const int maskIndex = (up ? 1 : 0) | (right ? 2 : 0) | (down ? 4 : 0) | (left ? 8 : 0);
+                // fixed per position (render only, MP safe): integer hash, masks and shade use the same variant
+                uint32_t h = (static_cast<uint32_t>(loc.x) * 73856093u) ^ (static_cast<uint32_t>(loc.y) * 19349663u);
+                h ^= h >> 13;
+                h *= 0x5bd1e995u;
+                h ^= h >> 15;
+                const int variant = static_cast<int>(h % static_cast<uint32_t>(layer.numVariants));
+
+                // inner corners: both sides belong to the layer, the diagonal neighbor does not
+                const bool cornerNeeded[4] = {
+                    layer.hasCorners && up && left && !sameFor(neighbor(-1, -1), l),
+                    layer.hasCorners && up && right && !sameFor(neighbor(1, -1), l),
+                    layer.hasCorners && down && right && !sameFor(neighbor(1, 1), l),
+                    layer.hasCorners && down && left && !sameFor(neighbor(-1, 1), l),
+                };
+                const auto addCorners = [&](std::vector<SDL_Vertex>& vertices) {
+                    for(int i = 0; i < 4; i++) {
+                        if(cornerNeeded[i]) {
+                            add(vertices, i % 2, i / 2, 2, 1.0f);       // atlas in index order: top row 0 1, bottom row 2 3
+                        }
+                    }
+                };
+
+                if(layer.hasShade) {
+                    // drop shadow: below *= 1 - max(shade * corner, cornerShade) (black drawn with the shadow as alpha)
+                    add(layerSteps[Step_Shade + variant], maskIndex % 4, maskIndex / 4, 4, 1.0f);
+                    addCorners(layerSteps[Step_ShadeCorners]);
+                    if(layer.hasCornerShade) {
+                        addCorners(layerSteps[Step_CornerShade]);
+                    }
+                    add(layerSteps[Step_Darken], tx, ty, tilesPerTexture, 0.0f);
+                }
+
+                // below * (1 - mask * corner) + color * mask * corner
+                add(layerSteps[Step_Mask + variant], maskIndex % 4, maskIndex / 4, 4, 1.0f);
+                addCorners(layerSteps[Step_MaskCorners]);
+                add(layerSteps[Step_Color], tx, ty, tilesPerTexture, 1.0f);
+                lastMaskedLayer = l;
             }
-            SDL_SetTextureColorMod(layer.colorTex[lod].get(), 0, 0, 0);
-            sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
-            SDL_SetTextureColorMod(layer.colorTex[lod].get(), 255, 255, 255);
+
+            // the screen texture must stay opaque (it is copied to the window and read by effects):
+            // write alpha = 1 again with mask cell 15 (no edge on any side = fully opaque)
+            if(lastMaskedLayer >= 0) {
+                add(opaqueAgain[lastMaskedLayer], 3, 3, 4, 1.0f);
+            }
         }
-
-        // below * (1 - mask * corner) + color * mask * corner
-        sdl3::renderTexture(renderer, layer.maskTex[variant][lod].get(), &maskSrc, &dest);
-        multiplyCorners();
-
-        sdl3::renderTexture(renderer, layer.colorTex[lod].get(), &colorSrc, &dest);
-        pAlphaRestore = &layer;
-        alphaRestoreLod = lod;
     }
 
-    // the screen texture must stay opaque (it is copied to the window and read by effects):
-    // write alpha = 1 again with mask cell 15 (no edge on any side = fully opaque)
-    if(pAlphaRestore != nullptr) {
-        const int ts = pAlphaRestore->lodTileSize[alphaRestoreLod];
-        const SDL_Rect fullSrc = { 3 * ts, 3 * ts, ts, ts };
-        sdl3::renderTexture(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
+    // the order of the steps is the same for every tile
+    for(int l = 0; l < NUM_LAYERS; l++) {
+        const LayerData& layer = layers[l];
+        const int lod = lods[l];
+        auto& layerSteps = steps[l];
+        for(int v = 0; v < MAX_VARIANTS; v++) {
+            drawStep(renderer, layer.shadeTex[v][lod].get(), layerSteps[Step_Shade + v]);
+        }
+        drawStep(renderer, layer.cornerTex[lod].get(), layerSteps[Step_ShadeCorners]);
+        drawStep(renderer, layer.cornerShadeTex[lod].get(), layerSteps[Step_CornerShade]);
+        drawStep(renderer, layer.colorTex[lod].get(), layerSteps[Step_Darken]);
+        for(int v = 0; v < MAX_VARIANTS; v++) {
+            drawStep(renderer, layer.maskTex[v][lod].get(), layerSteps[Step_Mask + v]);
+        }
+        drawStep(renderer, layer.cornerTex[lod].get(), layerSteps[Step_MaskCorners]);
+        drawStep(renderer, layer.colorTex[lod].get(), layerSteps[Step_Color]);
+    }
+    for(int l = 0; l < NUM_LAYERS; l++) {
+        drawStep(renderer, layers[l].maskTex[0][lods[l]].get(), opaqueAgain[l]);
     }
 
-    if((tileType == Terrain_SpiceBloom) || (tileType == Terrain_SpecialBloom)) {
-        drawBloom(renderer, tileType, loc, dest);
+    for(int y = 0; y < area.h; y++) {
+        for(int x = 0; x < area.w; x++) {
+            const int type = types[(y + 1) * stride + (x + 1)];
+            const Coord loc(area.x + x, area.y + y);
+            if(((type == Terrain_SpiceBloom) || (type == Terrain_SpecialBloom)) && isWanted(loc.x, loc.y)) {
+                drawBloom(renderer, type, loc, SDL_Rect{ xPos + x * tilePixels, yPos + y * tilePixels, tilePixels, tilePixels });
+            }
+        }
     }
-
     return true;
 }

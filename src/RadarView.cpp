@@ -64,7 +64,10 @@ RadarView::RadarView()
             }
             const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
             const int type = pTile->getDrawnType();
-            if((pHDTerrain == nullptr) || !HDTerrain::coversTerrain(type) || !pHDTerrain->draw(renderer, *pTile, x, y, px)) {
+            if((pHDTerrain == nullptr) || !HDTerrain::coversTerrain(type) || !pHDTerrain->draw(renderer, tileX, tileY, [](int nx, int ny) {
+                    // fogged tiles: as the player saw them last
+                    return currentGameMap->tileExists(nx, ny) ? currentGameMap->getTile(nx, ny)->getDrawnType() : -1;
+                }, x, y, px)) {
                 const SDL_Color c = RGBA2SDL(getColorByTerrainType(type));
                 SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
                 SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
@@ -207,8 +210,17 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
     const bool bRadar = (currentRadarMode == RadarMode::RadarOn) || (currentRadarMode == RadarMode::AnimationRadarOff);
     const int teamID = pLocalHouse->getTeamID();
 
+    // looking at every tile of a large map takes longer than drawing the whole ground: 20 times per second is enough,
+    // the camera frame still moves with every picture
+    const Uint64 now = SDL_GetTicks();
+    const bool bRefresh = (hdRefreshTime == 0) || (now - hdRefreshTime >= HD_REFRESH_MS) || (bRadar != bHDRadarShown);
+    if(bRefresh) {
+        hdRefreshTime = now;
+        bHDRadarShown = bRadar;
+        hdMarks.clear();
+    }
+
     // the terrain callback also collects the units and structures; HDRadar draws them after the terrain
-    hdMarks.clear();
     auto terrainColor = [&](int tileX, int tileY) -> Uint32 {
         Tile* pTile = currentGameMap->getTile(tileX, tileY);
         const Uint32 color = pTile->getRadarColor(pLocalHouse, bRadar);
@@ -240,7 +252,7 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
     const SDL_FRect viewTiles = { screenborder->getLeft() / static_cast<float>(TILESIZE), screenborder->getTop() / static_cast<float>(TILESIZE),
                                   (screenborder->getRight() - screenborder->getLeft()) / static_cast<float>(TILESIZE),
                                   (screenborder->getBottom() - screenborder->getTop()) / static_cast<float>(TILESIZE) };
-    hdRadar.draw(radarPosition, scaleInfo, mapSizeX, mapSizeY, terrainColor, hdMarks, viewTiles);
+    hdRadar.draw(radarPosition, scaleInfo, mapSizeX, mapSizeY, terrainColor, hdMarks, viewTiles, bRefresh);
 }
 
 void RadarView::update() {

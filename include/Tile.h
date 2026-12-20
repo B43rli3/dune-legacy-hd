@@ -246,8 +246,15 @@ public:
         This method draws the terrain of this tile
         \param xPos the x position of the left top corner of this tile on the screen
         \param yPos the y position of the left top corner of this tile on the screen
+        \param bHDTerrainDrawn  HDTerrain::drawArea() has drawn the HD terrain of the visible tiles before
     */
-    void blitGround(int xPos, int yPos);
+    void blitGround(int xPos, int yPos, bool bHDTerrainDrawn);
+
+    /// a classic structure hides the ground completely, an HD structure is transparent around its body
+    bool isGroundHidden() const;
+
+    /// Is the terrain of this tile drawn (and not only a classic ruin or structure)?
+    bool isTerrainVisible() const;
 
     /**
         This method draws the HD tracks and craters of this tile. They may reach over the edge of the tile, so call it after the
