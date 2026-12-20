@@ -85,6 +85,13 @@ public:
     RadarView& getRadarView() { return radarView; };
 
     /**
+        Build grid hotkeys (HUD variant A): with one builder selected, the keys Q W E / A S D / Z X C
+        (by key position, so they sit the same on QWERTZ and AZERTY) act like a click on the visible build slot.
+        \return true if the key was used
+    */
+    bool handleBuildHotkey(SDL_Scancode scancode);
+
+    /**
         Returns the chat manager
         \return the chat manager
     */

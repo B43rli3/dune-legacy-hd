@@ -131,30 +131,69 @@ bool BuilderList::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
     } else {
         if(mouseLeftButton == getButton(x,y)) {
             // button released
-            assert(pBuilder);
-            if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(mouseLeftButton)] = 1.0f;
-            if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isWaitingToPlace() == true)) {
-                playBuilderClick();
-                if(currentGame->currentCursorMode == Game::CursorMode_Placing) {
-                    currentGame->setCursorMode(Game::CursorMode_Normal);
-                } else {
-                    currentGame->setCursorMode(Game::CursorMode_Placing);
-                }
-            } else if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isOnHold() == true)) {
-                playBuilderClick();
-                pBuilder->handleSetOnHoldClick(false);
-            } else {
-                if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) {
-                    playBuilderClick();
-                    pBuilder->handleProduceItemClick(getItemIDFromIndex(mouseLeftButton), SDL_GetModState() & SDL_KMOD_SHIFT);
-                }
-            }
+            activateButton(mouseLeftButton);
         }
 
         mouseLeftButton = -1;
     }
 
     return true;
+}
+
+void BuilderList::activateButton(int index) {
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder == nullptr || index < 0) {
+        return;
+    }
+    if(getItemIDFromIndex(index) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(index)] = 1.0f;
+    if((getItemIDFromIndex(index) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isWaitingToPlace() == true)) {
+        playBuilderClick();
+        if(currentGame->currentCursorMode == Game::CursorMode_Placing) {
+            currentGame->setCursorMode(Game::CursorMode_Normal);
+        } else {
+            currentGame->setCursorMode(Game::CursorMode_Placing);
+        }
+    } else if((getItemIDFromIndex(index) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isOnHold() == true)) {
+        playBuilderClick();
+        pBuilder->handleSetOnHoldClick(false);
+    } else {
+        if(getItemIDFromIndex(index) != ItemID_Invalid) {
+            playBuilderClick();
+            pBuilder->handleProduceItemClick(getItemIDFromIndex(index), SDL_GetModState() & SDL_KMOD_SHIFT);
+        }
+    }
+}
+
+bool BuilderList::activateHotkeySlot(int column, int row) {
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder == nullptr || column >= getColumns()) {
+        return false;
+    }
+    StarPort* pStarport = dynamic_cast<StarPort*>(pBuilder);
+    if(pStarport && (pStarport->okToOrder() == false)) {
+        return true;    // the key belongs to the list, there is just nothing to order right now
+    }
+    const int slot = row * getColumns() + column;
+    if(slot >= getNumButtons(getSize().y)) {
+        return false;
+    }
+    const int index = currentListPos + slot;
+    if(index >= static_cast<int>(pBuilder->getBuildList().size())) {
+        return true;
+    }
+    activateButton(index);
+    return true;
+}
+
+std::string BuilderList::getHotkeyName(int slot) const {
+    // the build grid uses the left hand block of the keyboard: Q W E / A S D / Z X C, one row of keys per row of slots
+    static const char* const keys[3][3] = { { "Q", "W", "E" }, { "A", "S", "D" }, { "Z", "X", "C" } };
+    const int column = slot % getColumns();
+    const int row = slot / getColumns();
+    if(row >= 3 || column >= 3) {
+        return std::string();
+    }
+    return keys[row][column];
 }
 
 bool BuilderList::handleMouseRight(Sint32 x, Sint32 y, bool pressed) {
@@ -360,6 +399,13 @@ void BuilderList::drawHD(Point position) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
                 SDL_RenderFillRect(renderer, &strip);
                 pUI->drawText(std::to_string(buildItem.price), HDUI::Title, 12.0f, white, strip, HDUI::Align::Center);
+
+                // hotkey plate at the left end of the price strip (Q W E / A S D / Z X C)
+                if(const std::string hotkey = getHotkeyName(i - currentListPos); !hotkey.empty()) {
+                    const SDL_FRect keyPlate = { strip.x + 1.0f, strip.y + 1.5f, 9.0f, 9.0f };
+                    pUI->drawPart(HDUI::PlateSand, keyPlate);
+                    pUI->drawText(hotkey, HDUI::Title, 7.0f, pUI->getColor("text_sand"), keyPlate, HDUI::Align::Center);
+                }
 
                 if(bUnavailable) {
                     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);

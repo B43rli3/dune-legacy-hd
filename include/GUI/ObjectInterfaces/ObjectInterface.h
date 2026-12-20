@@ -38,6 +38,12 @@ public:
         */
         virtual bool update() = 0;
 
+        /**
+            Build grid hotkey (Q W E / A S D / Z X C by key position) for the slot in that column and row.
+            \return true if the interface used the key
+        */
+        virtual bool handleBuildHotkey(int column, int row) { return false; }
+
         /// width of the interface: the HD side bar uses its full width (HUD variant A), the classic one leaves the indicator column free
         static int getInterfaceWidth() {
             return (HDUI::get() != nullptr) ? SIDEBARWIDTH - 8 : SIDEBARWIDTH - 25;

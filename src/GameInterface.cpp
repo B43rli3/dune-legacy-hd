@@ -398,3 +398,21 @@ void GameInterface::removeOldContainer() {
         objectID = NONE_ID;
     }
 }
+
+bool GameInterface::handleBuildHotkey(SDL_Scancode scancode) {
+    if(pObjectContainer == nullptr) {
+        return false;
+    }
+
+    static constexpr SDL_Scancode keys[3][3] = { { SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E },
+                                                 { SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D },
+                                                 { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C } };
+    for(int row = 0; row < 3; row++) {
+        for(int column = 0; column < 3; column++) {
+            if(keys[row][column] == scancode) {
+                return pObjectContainer->handleBuildHotkey(column, row);
+            }
+        }
+    }
+    return false;
+}

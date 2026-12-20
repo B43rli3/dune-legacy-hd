@@ -4137,6 +4137,12 @@ void Game::handleChatInput(SDL_KeyboardEvent& keyboardEvent) {
 
 
 void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
+    // with a builder selected, the left hand block of keys orders from its build grid (Shift = 5 at once like Shift+click)
+    if(((keyboardEvent.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) && (pInterface != nullptr)
+        && pInterface->handleBuildHotkey(keyboardEvent.scancode)) {
+        return;
+    }
+
     switch(keyboardEvent.key) {
 
         case SDLK_0: {

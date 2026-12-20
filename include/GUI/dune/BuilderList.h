@@ -88,6 +88,12 @@ public:
     bool handleKeyPress(SDL_KeyboardEvent& key) override;
 
     /**
+        Build grid hotkey (Q W E / A S D / Z X C by key position): acts like a left click on the visible slot
+        in that column and row. Returns false if there is no such slot, so the key can do its normal job.
+    */
+    bool activateHotkeySlot(int column, int row);
+
+    /**
         Draws this widget to screen. This method is called before drawOverlay().
         \param  Position    Position to draw the widget to
     */
@@ -148,6 +154,9 @@ public:
     BuilderList& operator=(const BuilderList &) = delete;
     BuilderList& operator=(BuilderList &&) = delete;
 private:
+    void activateButton(int index);
+    std::string getHotkeyName(int slot) const;
+
     /// HD look (F8): the build list as metal slots (style package: slot_normal/hover/ready/disabled)
     void drawHD(Point position);
     void updateButtonStates();
