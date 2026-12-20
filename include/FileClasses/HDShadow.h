@@ -76,11 +76,12 @@ public:
     bool empty() const { return casters.empty(); }
 
     /// \param dest     place of the whole shadow frame on the screen
-    /// \param x, y     pivot of the caster: see around()
-    void add(const HDShadowGrid* pGrid, const SDL_FRect& dest, int x, int y) { casters.push_back({ pGrid, dest, x, y }); }
+    /// \param x        pivot of the caster, see around()
+    void add(const HDShadowGrid* pGrid, const SDL_FRect& dest, int x) { casters.push_back({ pGrid, dest, x }); }
 
-    /// only the shadows that may reach this rectangle, without the own one of the object at ownX, ownY
-    HDShadowScene around(const SDL_FRect& rect, int ownX, int ownY) const;
+    /// Only the shadows that may reach this rectangle. The light comes from the left: the pivot of the caster must be
+    /// left of the pivot of the object, otherwise a wall would darken the next one below it
+    HDShadowScene around(const SDL_FRect& rect, int pivotX) const;
 
     /// strength 0..1 at a point of the screen
     float sample(float x, float y) const;
@@ -90,7 +91,6 @@ private:
         const HDShadowGrid* pGrid;
         SDL_FRect dest;
         int x;
-        int y;
     };
     std::vector<Caster> casters;
 };

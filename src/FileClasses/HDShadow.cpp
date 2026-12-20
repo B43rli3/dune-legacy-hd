@@ -300,10 +300,10 @@ HDShadow::Result HDShadow::build(HDImage& color, int columns, int cells, int fra
     return result;
 }
 
-HDShadowScene HDShadowScene::around(const SDL_FRect& rect, int ownX, int ownY) const {
+HDShadowScene HDShadowScene::around(const SDL_FRect& rect, int pivotX) const {
     HDShadowScene result;
     for(const Caster& caster : casters) {
-        if(((caster.x != ownX) || (caster.y != ownY)) && SDL_HasRectIntersectionFloat(&rect, &caster.dest)) {
+        if((caster.x < pivotX) && SDL_HasRectIntersectionFloat(&rect, &caster.dest)) {
             result.casters.push_back(caster);
         }
     }

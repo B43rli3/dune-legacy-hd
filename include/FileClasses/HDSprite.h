@@ -238,7 +238,7 @@ private:
         int rows = 1;
         std::array<SDL_FColor, (MAX_STEPS + 1) * (MAX_STEPS + 1)> colors;
     };
-    Shade getShade(const Placement& placement, int screenX, int screenY, int tilePixels) const;
+    Shade getShade(const Placement& placement, int screenX, int tilePixels) const;
     Placement place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const;
 
     void buildShadow(HDImage& colorAtlas, int objectFrame);

@@ -545,10 +545,10 @@ void HDSprite::addToShadowScene(HDShadowScene& scene, int screenX, int screenY, 
     const float size = std::max(1.0f, info.worldScale * tilePixels);
     const float border = size * (shadowFrameScale - 1.0f) * 0.5f;
     const SDL_FRect dest = { screenX - info.anchorX * size - border, screenY - info.anchorY * size - border, size + 2*border, size + 2*border };
-    scene.add(&shadowGrids[cell], dest, screenX, screenY);
+    scene.add(&shadowGrids[cell], dest, screenX);
 }
 
-HDSprite::Shade HDSprite::getShade(const Placement& placement, int screenX, int screenY, int tilePixels) const {
+HDSprite::Shade HDSprite::getShade(const Placement& placement, int screenX, int tilePixels) const {
     Shade shade;
     const Cell& cell = color.cells[placement.lod][placement.cell];
     if((pShadowScene == nullptr) || (cell.src.w <= 0)) {
@@ -558,7 +558,7 @@ HDSprite::Shade HDSprite::getShade(const Placement& placement, int screenX, int 
     const float shift = shadedHeight * tilePixels;
     shade.area = cellDest(cell, placement.dest);
     const SDL_FRect shifted = { shade.area.x + shift, shade.area.y, shade.area.w, shade.area.h };
-    const HDShadowScene scene = pShadowScene->around(shifted, screenX, screenY);
+    const HDShadowScene scene = pShadowScene->around(shifted, screenX);
     if(scene.empty()) {
         return shade;
     }
@@ -638,7 +638,7 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
         drawLayer(renderer, shadow, shadowPlacement(placement));
     }
 
-    const Shade shade = getShade(placement, screenX, screenY, tilePixels);
+    const Shade shade = getShade(placement, screenX, tilePixels);
     const auto drawPart = [&](const Layer& layer, const SDL_Color& tint) {
         if(shade.used) {
             drawLayerShaded(renderer, layer, placement, shade, tint, alpha);
