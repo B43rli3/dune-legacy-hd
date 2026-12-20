@@ -24,6 +24,7 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/HDTerrain.h>
 
 #include <Game.h>
 #include <Map.h>
@@ -31,6 +32,7 @@
 #include <ScreenBorder.h>
 #include <Tile.h>
 #include <ObjectBase.h>
+#include <units/UnitBase.h>
 #include <sand.h>
 #include <SoundPlayer.h>
 
@@ -51,6 +53,36 @@ RadarView::RadarView()
     SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
 
     radarTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, 128, 128)) };
+
+    // HD look: a real mini map from the HD terrain. Tiles the local team never saw stay black (nothing is drawn for them,
+    // so not even the soft fog edge can give away the terrain); fogged tiles show what was seen last, a little darker.
+    hdRadar.setDetail(
+        [](int tileX, int tileY, int x, int y, int px) {
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            if(!debug && !pTile->isExploredByTeam(pLocalHouse->getTeamID())) {
+                return;
+            }
+            const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+            const int type = pTile->getDrawnType();
+            if((pHDTerrain == nullptr) || !HDTerrain::coversTerrain(type) || !pHDTerrain->draw(renderer, tileX, tileY, [](int nx, int ny) {
+                    // fogged tiles: as the player saw them last
+                    return currentGameMap->tileExists(nx, ny) ? currentGameMap->getTile(nx, ny)->getDrawnType() : -1;
+                }, x, y, px)) {
+                const SDL_Color c = RGBA2SDL(getColorByTerrainType(type));
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+                SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 255);
+                const SDL_FRect cell = { static_cast<float>(x), static_cast<float>(y), static_cast<float>(px), static_cast<float>(px) };
+                SDL_RenderFillRect(renderer, &cell);
+            }
+        },
+        [](int tileX, int tileY) {
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            const bool bSeen = debug || pTile->isExploredByTeam(pLocalHouse->getTeamID());
+            return bSeen ? pTile->getDrawnType() : -1;
+        },
+        [](int tileX, int tileY) -> Uint8 {
+            return currentGameMap->getTile(tileX, tileY)->isFoggedByTeam(pLocalHouse->getTeamID()) ? 110 : 0;
+        });
 }
 
 
@@ -67,14 +99,23 @@ int RadarView::getMapSizeY() const {
 
 void RadarView::draw(Point position)
 {
-    if(HDUI* pUI = HDUI::get()) {
+    HDUI* pUI = HDUI::get();
+    const SDL_FRect hdFrame = { static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
+                                static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f };
+    const bool bBezel = (pUI != nullptr) && (pUI->getHudArt("radar_bezel") != nullptr);
+    if(bBezel) {
+        // HUD variant A: dark backing, the brass bezel goes on top after the map
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(renderer, 12, 9, 6, 255);
+        SDL_RenderFillRect(renderer, &hdFrame);
+    } else if(pUI != nullptr) {
         // HD look: the radar sits in a dark field with a faint house glow
         SDL_Color glow = pUI->getGlowColor();
         glow.a = 110;
-        pUI->drawPart(HDUI::Field, SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
-                                              static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f }, glow);
+        pUI->drawPart(HDUI::Field, hdFrame, glow);
     }
     SDL_Rect radarPosition = { position.x + RADARVIEW_BORDERTHICKNESS, position.y + RADARVIEW_BORDERTHICKNESS, RADARWIDTH, RADARHEIGHT};
+    const SDL_FRect radarFRect = { static_cast<float>(radarPosition.x), static_cast<float>(radarPosition.y), static_cast<float>(radarPosition.w), static_cast<float>(radarPosition.h) };
 
     switch(currentRadarMode) {
         case RadarMode::RadarOff:
@@ -84,8 +125,12 @@ void RadarView::draw(Point position)
 
             RadarScaleInfo scaleInfo = calculateScaleAndOffsets(mapSizeX, mapSizeY);
 
-            if(HDUI::get() != nullptr) {
+            if(pUI != nullptr) {
                 drawHD(radarPosition, scaleInfo, mapSizeX, mapSizeY);
+                if(currentRadarMode == RadarMode::RadarOff) {
+                    // no radar station: a faint static over the dark map, like a screen without signal
+                    pUI->drawHudAnimation("radar_noise", radarFRect, SDL_Color{ 255, 255, 255, 70 });
+                }
                 break;
             }
 
@@ -139,6 +184,9 @@ void RadarView::draw(Point position)
 
         case RadarMode::AnimationRadarOff:
         case RadarMode::AnimationRadarOn: {
+            if(pUI != nullptr && pUI->drawHudAnimation("radar_noise", radarFRect)) {
+                break;  // HD static while the radar switches on or off
+            }
             SDL_Rect source = calcSpriteSourceRect( radarStaticAnimation,
                                                     animFrame % NUM_STATIC_ANIMATIONS_PER_ROW,
                                                     NUM_STATIC_ANIMATIONS_PER_ROW,
@@ -152,14 +200,27 @@ void RadarView::draw(Point position)
             sdl3::renderTexture(renderer, radarStaticAnimation, &source, &dest);
         } break;
     }
+
+    if(bBezel) {
+        pUI->drawHud("radar_bezel", SDL_FRect{ radarFRect.x - 4.0f, radarFRect.y - 4.0f, radarFRect.w + 8.0f, radarFRect.h + 8.0f }, SDL_Color{ 255, 255, 255, 255 }, 0.55f);
+    }
 }
 
 void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY) {
     const bool bRadar = (currentRadarMode == RadarMode::RadarOn) || (currentRadarMode == RadarMode::AnimationRadarOff);
     const int teamID = pLocalHouse->getTeamID();
 
+    // looking at every tile of a large map takes longer than drawing the whole ground: 20 times per second is enough,
+    // the camera frame still moves with every picture
+    const Uint64 now = SDL_GetTicks();
+    const bool bRefresh = (hdRefreshTime == 0) || (now - hdRefreshTime >= HD_REFRESH_MS) || (bRadar != bHDRadarShown);
+    if(bRefresh) {
+        hdRefreshTime = now;
+        bHDRadarShown = bRadar;
+        hdMarks.clear();
+    }
+
     // the terrain callback also collects the units and structures; HDRadar draws them after the terrain
-    hdMarks.clear();
     auto terrainColor = [&](int tileX, int tileY) -> Uint32 {
         Tile* pTile = currentGameMap->getTile(tileX, tileY);
         const Uint32 color = pTile->getRadarColor(pLocalHouse, bRadar);
@@ -180,14 +241,18 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
         if(pObject == nullptr || color == COLOR_BLACK) {
             return color;   // terrain or black
         }
-        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit() });
+        int angle = -1;
+        if(pObject->isAUnit() && !pObject->isInfantry()) {
+            angle = static_cast<UnitBase*>(pObject)->getAngle();
+        }
+        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit(), angle });
         return (bRadar || debug) ? getColorByTerrainType(pTile->getType()) : COLOR_BLACK;
     };
 
     const SDL_FRect viewTiles = { screenborder->getLeft() / static_cast<float>(TILESIZE), screenborder->getTop() / static_cast<float>(TILESIZE),
                                   (screenborder->getRight() - screenborder->getLeft()) / static_cast<float>(TILESIZE),
                                   (screenborder->getBottom() - screenborder->getTop()) / static_cast<float>(TILESIZE) };
-    hdRadar.draw(radarPosition, scaleInfo, mapSizeX, mapSizeY, terrainColor, hdMarks, viewTiles);
+    hdRadar.draw(radarPosition, scaleInfo, mapSizeX, mapSizeY, terrainColor, hdMarks, viewTiles, bRefresh);
 }
 
 void RadarView::update() {

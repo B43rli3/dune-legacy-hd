@@ -382,8 +382,27 @@ namespace {
             }
             SDL_DestroySurface(pHot);
         }
-        SDL_DestroySurface(pCalm);
         postPass.setHeatSpots({});
+        // the wave of a sonic tank ripples the picture in its wake only, not far to its side
+        postPass.setSonicWaves({ PostPass::Wave{ 1.6f, 1.0f, 1.0f, 0.0f } });
+        int sonicNear = 0, sonicSide = 0;
+        SDL_Surface* pSonic = (pCalm != nullptr) ? run(0, 0, 0, &square) : nullptr;
+        for(int y = 0; (pSonic != nullptr) && (y < SIZE); y++) {
+            for(int x = 0; x < SIZE; x++) {
+                Uint8 a1 = 0, a2 = 0, g = 0, b = 0, a = 0;
+                SDL_ReadSurfacePixel(pCalm, x, y, &a1, &g, &b, &a);
+                SDL_ReadSurfacePixel(pSonic, x, y, &a2, &g, &b, &a);
+                if(std::abs(a1 - a2) > 8) {
+                    ((std::abs(y - 64) < 40) ? sonicNear : sonicSide)++;
+                }
+            }
+        }
+        SDL_DestroySurface(pSonic);
+        postPass.setSonicWaves({});
+        const bool sonicOk = (sonicNear > 20) && (sonicSide == 0);
+        SDL_Log("%s: sonic wave %s, rippled pixels in the wake %d, to the side %d", driver, sonicOk ? "ok" : "FAILED", sonicNear, sonicSide);
+        ok = ok && sonicOk;
+        SDL_DestroySurface(pCalm);
         postPass.setDustDevils({ PostPass::Wave{ 1.0f, 1.0f, 0.8f, 1.0f } });
         pPixels = run(0, 0, 0, nullptr);
         int devilMiddle = 0;
@@ -399,6 +418,72 @@ namespace {
             SDL_DestroySurface(pPixels);
         }
         postPass.setDustDevils({});
+
+        // embers glow orange near their center only; a spice bloom lights its tile and nothing far away
+        postPass.setEmbers({ PostPass::Wave{ 1.0f, 1.0f, 0.5f, 1.0f } });
+        int emberMiddle = 0, emberBlue = 255, emberFar = 255;
+        pPixels = run(40, 40, 40, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            int maxR = 0, minB = 255;
+            for(int y = 56; y < 72; y++) {
+                for(int x = 56; x < 72; x++) {
+                    SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                    if(r > maxR) { maxR = r; minB = b; }
+                }
+            }
+            emberMiddle = maxR;
+            emberBlue = minB;
+            SDL_ReadSurfacePixel(pPixels, 64, 2, &r, &g, &b, &a);
+            emberFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setEmbers({});
+        float plain[3];
+        constexpr Uint8 gray[3] = { 40, 40, 40 };
+        graded(postPass.look, gray, 64.0f, 2.0f, plain);
+        postPass.setGround(2, 2, { SDL_Color{ 0, 0, 0, 0 }, SDL_Color{ 0, 0, 0, 255 }, SDL_Color{ 0, 0, 0, 255 }, SDL_Color{ 0, 0, 0, 255 } });
+        int bloomLit = 0, bloomFar = 255;
+        pPixels = run(40, 40, 40, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_ReadSurfacePixel(pPixels, 20, 20, &r, &g, &b, &a);
+            bloomLit = r;
+            SDL_ReadSurfacePixel(pPixels, 110, 110, &r, &g, &b, &a);
+            bloomFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setGround(2, 2, std::vector<SDL_Color>(4, SDL_Color{ 0, 0, 0, 255 }));
+        const int plainRed = static_cast<int>(std::lround(plain[0]));
+        const bool glowOk = (emberMiddle > plainRed + 60) && (emberBlue < emberMiddle / 2) && (std::abs(emberFar - plainRed) <= 2)
+                            && (bloomLit > plainRed + 8) && (std::abs(bloomFar - static_cast<int>(std::lround(plain[0]))) <= 3);
+        SDL_Log("%s: embers and spice bloom %s, ember %d (blue %d), far %d, bloom %d, far %d, without %d", driver, glowOk ? "ok" : "FAILED",
+                emberMiddle, emberBlue, emberFar, bloomLit, bloomFar, plainRed);
+        ok = ok && glowOk;
+
+        // a sandworm track is a ridge: bright towards the sun in the north-west, dark on the other side, nothing far away
+        postPass.setWormTrack({ PostPass::Wave{ 1.0f, 1.0f, 0.5f, 1.0f } });
+        int wormSunny = 0, wormShade = 255, wormFar = 255;
+        pPixels = run(120, 120, 120, nullptr);
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_ReadSurfacePixel(pPixels, 56, 53, &r, &g, &b, &a);
+            wormSunny = r;
+            SDL_ReadSurfacePixel(pPixels, 72, 75, &r, &g, &b, &a);      // steepest part of the ridge, away from the sun
+            wormShade = r;
+            SDL_ReadSurfacePixel(pPixels, 2, 2, &r, &g, &b, &a);
+            wormFar = r;
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setWormTrack({});
+        float plainSand[3];
+        constexpr Uint8 sandGray[3] = { 120, 120, 120 };
+        graded(postPass.look, sandGray, 2.0f, 2.0f, plainSand);
+        const int plainSandRed = static_cast<int>(std::lround(plainSand[0]));
+        const bool wormOk = (wormSunny > plainSandRed + 12) && (wormShade < plainSandRed - 10) && (std::abs(wormFar - plainSandRed) <= 2);
+        SDL_Log("%s: sandworm track %s, sunny side %d, shady side %d, far %d, without %d", driver, wormOk ? "ok" : "FAILED",
+                wormSunny, wormShade, wormFar, plainSandRed);
+        ok = ok && wormOk;
         const bool fireOk = (trembling > 20) && (trembleFar == 0) && (devilMiddle > 60) && (devilOutside == 0);
         SDL_Log("%s: hot air above fire and dust devil %s, trembling pixels near %d, far %d, devil middle %d, outside %d", driver,
                 fireOk ? "ok" : "FAILED", trembling, trembleFar, devilMiddle, devilOutside);
@@ -410,9 +495,10 @@ namespace {
         ok = ok && waveOk;
 
         const auto range = std::minmax_element(std::begin(glow), std::end(glow));
-        ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
+        const bool gradeOk = (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);     // its own result, not that of the tests above
+        ok = ok && gradeOk;
         SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,
-                ok ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
+                gradeOk ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(pScene);
         return ok;

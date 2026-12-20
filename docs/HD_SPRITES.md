@@ -101,8 +101,8 @@ refinery) throw their shadow on it. The classic graphics are not affected. Test 
   picture: the game makes it from the outline, see Shadows. Test map: `tests/maps/hd_aircraft_test.ini`.
 - `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
   except walls: frame 0, then frame 1, then the structure, about 4 seconds in all. The classic graphics blink instead.
-- Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left
-  neighbor and its roof covers the building above it.
+- Structures and ground units are drawn row by row from top to bottom: a roof covers the building and the unit above it,
+  a unit covers the building above it.
 - Pack them like units: `pack_unit.py <sheets> bauhof --layer base=ConstructionYard --out data/hd/units`.
   More than one frame: `--frames 2`, and `--classic-frames 0,0,0,0,0,0,1,1` writes `ClassicFrames`.
   A `_glow.png` sheet becomes `emissive.png`, a `_normal.png` sheet becomes `normal.png`.

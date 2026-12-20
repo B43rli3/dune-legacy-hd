@@ -118,6 +118,9 @@ public:
     /// all structures on the screen, ordered so that overhanging roofs look right
     std::vector<StructureBase*> getVisibleStructures() const;
 
+    /// HD graphics: row by row from top to bottom, so that a roof covers the unit behind it and a unit the structure behind it
+    void drawStructuresAndUnits(const std::vector<StructureBase*>& structures, std::vector<UnitBase*> units, const HDShadowScene* pShadowScene);
+
     /// draws the shadows of these objects on the ground
     void drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units);
 
@@ -289,6 +292,12 @@ public:
     /// tells postPass where rock and sand are
     void updatePostGround();
 
+    /// colors of the daylight for this map, see PostPass::Mood and "Light Mood" in the settings; also the effect strength
+    void applyLightMood();
+
+    /// "Effect Strength" of the settings: 0 = no weather and no effects in the post pass, 1 = normal, up to 1.5
+    float getEffectStrength() const;
+
     /// strength of the sand storm now, 0 = none, 1 = strongest; only a picture
     float getSandStorm() const;
 
@@ -369,6 +378,15 @@ public:
         Selects all currently active ornithopters owned by the local house.
     */
     void selectAllOrnithopters();
+
+    /// hotkeys of the unit modes (W, E, S, B, J, V): sets the mode of all selected own units
+    void setAttackModeOfSelection(ATTACKMODE newAttackMode);
+
+    /// hotkey Q: the selected own MCVs build a construction yard where they stand
+    void deploySelectedMCVs();
+
+    /// hotkey Ctrl+K: the selected own devastators self-destruct
+    void destructSelectedDevastators();
 
     /**
         This method unselects all units/structures in the list aList.
@@ -896,6 +914,7 @@ private:
     bool    bReplay = false;                    ///< Is this game actually a replay
 
     bool    bShowFPS = false;                   ///< Show the FPS
+    bool    bShowHotkeys = false;               ///< HD hotkey overview (F9)
 
     SDL_Texture* hdSwitchFadeTexture = nullptr; ///< last frame before the Classic/HD switch (F8), faded out over the new look
     Uint32  hdSwitchFadeStart = 0;              ///< SDL_GetTicks() of the last Classic/HD switch, 0 = no fade running

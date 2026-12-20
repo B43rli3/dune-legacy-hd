@@ -18,6 +18,8 @@
 #ifndef BUILDERLIST_H
 #define BUILDERLIST_H
 
+#include <algorithm>
+
 #include <GUI/StaticContainer.h>
 #include <GUI/PictureButton.h>
 #include <GUI/dune/HDPictureButton.h>
@@ -34,6 +36,11 @@
 #define ORDERBTN_HEIGHT 16
 
 #define WIDGET_WIDTH (BUILDERBTN_SPACING + BUILDERBTN_WIDTH + BUILDERBTN_SPACING)
+
+// HD look: two columns of smaller slots (side bar variant A)
+#define HD_BUILDERBTN_WIDTH 60
+#define HD_BUILDERBTN_HEIGHT 40
+#define HD_WIDGET_WIDTH (3*BUILDERBTN_SPACING + 2*HD_BUILDERBTN_WIDTH)
 
 class BuilderList : public StaticContainer {
 public:
@@ -81,6 +88,12 @@ public:
     bool handleKeyPress(SDL_KeyboardEvent& key) override;
 
     /**
+        Build grid hotkey (Q W E / A S D / Z X C by key position): acts like a left click on the visible slot
+        in that column and row. Returns false if there is no such slot, so the key can do its normal job.
+    */
+    bool activateHotkeySlot(int column, int row);
+
+    /**
         Draws this widget to screen. This method is called before drawOverlay().
         \param  Position    Position to draw the widget to
     */
@@ -121,6 +134,10 @@ public:
     */
     Point getMinimumSize() const override
     {
+        if(hdGrid) {
+            return Point(   HD_WIDGET_WIDTH,
+                            HD_BUILDERBTN_HEIGHT*2 + (ARROWBTN_HEIGHT+BUILDERBTN_SPACING)*2 + BUILDERBTN_SPACING*3 + ORDERBTN_HEIGHT + BUILDERBTN_SPACING);
+        }
         return Point(   WIDGET_WIDTH,
                         BUILDERBTN_HEIGHT*3 + (ARROWBTN_HEIGHT+BUILDERBTN_SPACING)*2 + BUILDERBTN_SPACING*4 + ORDERBTN_HEIGHT + BUILDERBTN_SPACING);
     };
@@ -137,6 +154,9 @@ public:
     BuilderList& operator=(const BuilderList &) = delete;
     BuilderList& operator=(BuilderList &&) = delete;
 private:
+    void activateButton(int index);
+    std::string getHotkeyName(int slot) const;
+
     /// HD look (F8): the build list as metal slots (style package: slot_normal/hover/ready/disabled)
     void drawHD(Point position);
     void updateButtonStates();
@@ -182,6 +202,13 @@ private:
     std::map<int, float> hdClickFlash;  ///< 1 after a click, fades to 0
     int             hdLastHoverItem = -1;
     Uint64          hdLastDrawTicks = 0;
+
+    /// HD look: the slots sit in two columns; fixed when the list is made (the side bar makes a new list when F8 switches)
+    bool            hdGrid = false;
+    int getColumns() const { return hdGrid ? 2 : 1; }
+    int getButtonWidth() const { return hdGrid ? std::max(HD_BUILDERBTN_WIDTH, (getSize().x - 3*BUILDERBTN_SPACING) / 2) : BUILDERBTN_WIDTH; }
+    int getButtonHeight() const { return hdGrid ? HD_BUILDERBTN_HEIGHT : BUILDERBTN_HEIGHT; }
+    int getListWidth(int width) const { return hdGrid ? width : WIDGET_WIDTH; }
     bool            hdWasReady = true;  ///< true at first: no sound for something that was ready before the list was opened
 };
 

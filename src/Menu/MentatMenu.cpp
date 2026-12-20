@@ -48,6 +48,7 @@ MentatMenu::MentatMenu(int newHouse)
 
     disableQuiting(true);
     house = newHouse;
+    HDUI::animationHouse = house;   // HD briefing pictures in the variant of this house, if there is one
 
     // set up window
     SDL_Texture *pBackground;
@@ -183,7 +184,11 @@ MentatMenu::MentatMenu(int newHouse)
     textLabel.setVisible(false);
 }
 
-MentatMenu::~MentatMenu() = default;
+MentatMenu::~MentatMenu() {
+    if(HDUI::animationHouse == house) {
+        HDUI::animationHouse = -1;
+    }
+}
 
 MentatMenu::HDMentat* MentatMenu::getHDMentat() {
     if(HDUI::get() == nullptr) {

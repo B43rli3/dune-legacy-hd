@@ -486,8 +486,23 @@ void Bullet::update()
         const float nextOffset = getMuzzleOffsetFactor(nextX, nextY);
         const float x = realX.toFloat() + offset * muzzleOffsetX;
         const float y = realY.toFloat() + offset * muzzleOffsetY;
+        SDL_Color gas = { 0, 0, 0, 255 };
+        const bool deviator = (bulletID == Bullet_DRocket) && (owner != nullptr) && (currentGame->getEffectStrength() > 0.0f);     // effects off: the old white smoke
+        if(deviator) {
+            gas = getHouseRampColor(houseToPaletteIndex[owner->getHouseID()] + 3);
+        }
         currentGame->getParticleSystem().addRocketTrail(x, y, nextX + nextOffset * muzzleOffsetX - x, nextY + nextOffset * muzzleOffsetY - y,
-                                                        trailScale, currentGame->getGameCycleCount());
+                                                        trailScale, currentGame->getGameCycleCount(), deviator ? &gas : nullptr);
+    } else if((bulletID == Bullet_ShellSmall) || (bulletID == Bullet_ShellMedium) || (bulletID == Bullet_ShellLarge) || (bulletID == Bullet_ShellTurret)) {
+        const float tracerScale = (bulletID == Bullet_ShellSmall) ? 0.6f : ((bulletID == Bullet_ShellLarge) ? 1.3f : 1.0f);
+        const float nextX = (realX + xSpeed).toFloat();
+        const float nextY = (realY + ySpeed).toFloat();
+        const float offset = getMuzzleOffsetFactor(realX.toFloat(), realY.toFloat());
+        const float nextOffset = getMuzzleOffsetFactor(nextX, nextY);
+        const float x = realX.toFloat() + offset * muzzleOffsetX;
+        const float y = realY.toFloat() + offset * muzzleOffsetY;
+        currentGame->getParticleSystem().addTracer(x, y, nextX + nextOffset * muzzleOffsetX - x, nextY + nextOffset * muzzleOffsetY - y,
+                                                   tracerScale, currentGame->getGameCycleCount());
     }
 
     realX += xSpeed;  //keep the bullet moving by its current speeds
@@ -514,6 +529,9 @@ void Bullet::update()
         }
 
         if(bulletID == Bullet_Sonic) {
+            const float offset = getMuzzleOffsetFactor(realX.toFloat(), realY.toFloat());
+            currentGame->getParticleSystem().addSonicWave(realX.toFloat() + offset * muzzleOffsetX, realY.toFloat() + offset * muzzleOffsetY,
+                                                          xSpeed.toFloat(), ySpeed.toFloat(), currentGame->getGameCycleCount());
 
             if(detonationTimer == 0) {
                 destroy();

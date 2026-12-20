@@ -18,6 +18,10 @@
 #include <GameInterface.h>
 
 #include <HDUI.h>
+#include <sand.h>
+#include <HDItemPictures.h>
+#include <structures/StructureBase.h>
+#include <structures/BuilderBase.h>
 
 #include <algorithm>
 
@@ -37,6 +41,16 @@
 #include <algorithm>
 
 namespace {
+    // HD side bar layout (logical pixels): margin to the side bar edges, top of the object interface
+    constexpr int HD_SIDE_MARGIN = 4;
+    constexpr int HD_CONTAINER_Y = 194;
+    constexpr float HD_TABS_Y = 175.0f;     ///< build tabs (Construction Yard, Barracks, factories, ...) between power row and object interface
+    constexpr float HD_TABS_H = 16.0f;
+    constexpr int HD_FOOTER = 26;           ///< at the foot of the side bar (below the build list): the house crest on a sandstone plate (HUD art)
+    constexpr int HD_RADAR_Y = 5;           ///< the radar sits a little lower and centered, so its brass bezel fits in the side bar
+    constexpr float HD_CREDITS_Y = 144.0f;
+    constexpr float HD_POWER_Y = 163.0f;
+
     /// "OPTIONEN" -> "Optionen" (the translations only have the classic upper case words)
     std::string titleCase(std::string s) {
         for(size_t i = 1; i < s.size(); i++) {
@@ -63,12 +77,14 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     topBar.setTexture(pTopBarTex);
     windowWidget.addWidget(&topBar,Point(0,0),Point(getWidth(pTopBarTex),getHeight(pTopBarTex) - 12));
     topBar.setHDExtraHeight(12);    // the map starts below the classic decorative edge: no black gap in the HD look
+    topBar.setHDHudArt("sidebar_frame", 0.5f);  // HUD variant A: tooled leather in a sandstone and brass frame
 
     // side bar
     SDL_Texture* pSideBarTex = pGFXManager->getUIGraphic(UI_SideBar, pLocalHouse->getHouseID());
     sideBar.setTexture(pSideBarTex);
     SDL_Rect dest = calcAlignedDrawingRect(pSideBarTex, HAlign::Right, VAlign::Top);
     windowWidget.addWidget(&sideBar, dest);
+    sideBar.setHDHudArt("sidebar_frame", 0.5f);
 
     // add buttons
     windowWidget.addWidget(&topBarHBox,Point(5,5),
@@ -105,15 +121,8 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     ornithopterSelectButton.setTooltipText(_("Select all ornithopters (Hotkey: O)"));
     ornithopterSelectButton.setOnClick(std::bind(&Game::selectAllOrnithopters, currentGame));
 
-    const int ornithopterButtonWidth = sideBar.getSize().x - 25;
-    const int ornithopterButtonHeight = std::max(ornithopterSelectButton.getMinimumSize().y, 36);
-    const Point ornithopterButtonSize(ornithopterButtonWidth, ornithopterButtonHeight);
-    const Point ornithopterButtonPos(
-        getRendererWidth() - sideBar.getSize().x + 24,
-        146
-    );
-    ornithopterSelectButton.resize(ornithopterButtonSize.x, ornithopterButtonSize.y);
-    windowWidget.addWidget(&ornithopterSelectButton, ornithopterButtonPos, ornithopterButtonSize);
+    windowWidget.addWidget(&ornithopterSelectButton, Point(0, 0), ornithopterSelectButton.getMinimumSize());
+    applyLayout();
 
     // add chat manager
     windowWidget.addWidget(&chatManager, Point(20, 60), Point(getRendererWidth() - sideBar.getSize().x, 360));
@@ -133,6 +142,7 @@ void GameInterface::draw(Point position) {
         // top bar and side bar draw themselves as HD panels (HDPanelLabel)
         Window::draw(position);
         drawHDIndicators();
+        drawHDBuildTabs();
         return;
     }
 
@@ -210,19 +220,6 @@ void GameInterface::drawHDIndicators() {
     HDUI* pUI = HDUI::get();
     // relative to where the side bar was drawn (same coordinates as the widgets)
     const float sideX = static_cast<float>(sideBar.getLastPosition().x);
-    const float screenH = static_cast<float>(sideBar.getLastPosition().y + sideBar.getSize().y);
-
-    // power (left) and spice storage (right) as two slim vertical bars beside the build list
-    const auto drawVerticalBar = [&](float x, float fill, SDL_Color color) {
-        const SDL_FRect track = { x, 146.0f, 5.0f, screenH - 146.0f - 4.0f };
-        const SDL_Color dark = pUI->getColor("field");
-        SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 255);
-        SDL_RenderFillRect(renderer, &track);
-        const float h = (track.h - 2.0f) * std::clamp(fill, 0.0f, 1.0f);
-        const SDL_FRect bar = { x + 1.0f, track.y + track.h - 1.0f - h, 3.0f, h };
-        SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
-        SDL_RenderFillRect(renderer, &bar);
-    };
 
     // power: half full = exactly enough, like the classic bar; red below, green from there on
     float power = 0.5f;
@@ -237,15 +234,6 @@ void GameInterface::drawHDIndicators() {
         const float p = 0.55f + 0.45f * HDUI::pulse(0.9f);
         powerColor = SDL_Color{ static_cast<Uint8>(powerColor.r * p), static_cast<Uint8>(powerColor.g * p), static_cast<Uint8>(powerColor.b * p), 255 };
     }
-    drawVerticalBar(sideX + 13.0f, power, powerColor);
-    if(power < 0.5f) {
-        // the frame of the track pulses too, so the warning is visible even with no power at all (empty bar)
-        const SDL_Color bad = pUI->getColor("bad");
-        const SDL_FRect frame = { sideX + 13.0f - 1.0f, 145.0f, 7.0f, screenH - 146.0f - 2.0f };
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(renderer, bad.r, bad.g, bad.b, static_cast<Uint8>(60.0f + 160.0f * HDUI::pulse(0.9f)));
-        SDL_RenderRect(renderer, &frame);
-    }
 
     float spice = 0.0f;
     if(pLocalHouse->getCapacity() > 0) {
@@ -258,7 +246,40 @@ void GameInterface::drawHDIndicators() {
         spiceColor = SDL_Color{ static_cast<Uint8>(spiceColor.r + (255 - spiceColor.r) * p), static_cast<Uint8>(spiceColor.g + (255 - spiceColor.g) * p),
                                 static_cast<Uint8>(spiceColor.b + (255 - spiceColor.b) * p), 255 };
     }
-    drawVerticalBar(sideX + 19.5f, spice, spiceColor);
+
+    // a horizontal bar in a dark track: power below the credits, spice storage along the lower edge of the credits field
+    const auto drawBar = [&](const SDL_FRect& track, float fill, SDL_Color color) {
+        const SDL_Color dark = pUI->getColor("field");
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 255);
+        SDL_RenderFillRect(renderer, &track);
+        const SDL_FRect bar = { track.x + 1.0f, track.y + 1.0f, (track.w - 2.0f) * std::clamp(fill, 0.0f, 1.0f), track.h - 2.0f };
+        SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
+        SDL_RenderFillRect(renderer, &bar);
+    };
+
+    const float rowX = sideX + static_cast<float>(HD_SIDE_MARGIN);
+    const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN);
+
+    // power row: label on the left, bar with a mark at "exactly enough" (half) on the right
+    const SDL_FRect powerRow = { rowX, HD_POWER_Y, rowW, 9.0f };
+    pUI->drawText(_("Power"), HDUI::Body, 8.0f, pUI->getColor("text_dim"), SDL_FRect{ powerRow.x + 5.0f, powerRow.y - 1.0f, 40.0f, powerRow.h + 2.0f }, HDUI::Align::Left);
+    const SDL_FRect powerTrack = { powerRow.x + 42.0f, powerRow.y + 2.0f, powerRow.w - 47.0f, 5.0f };
+    drawBar(powerTrack, power, powerColor);
+    {
+        const SDL_Color mark = pUI->getColor("text_dim");
+        SDL_SetRenderDrawColor(renderer, mark.r, mark.g, mark.b, 255);
+        const SDL_FRect half = { std::round(powerTrack.x + powerTrack.w * 0.5f), powerTrack.y - 1.0f, 1.0f, powerTrack.h + 2.0f };
+        SDL_RenderFillRect(renderer, &half);
+    }
+    if(power < 0.5f) {
+        // the frame of the track pulses too, so the warning is visible even with no power at all (empty bar)
+        const SDL_Color bad = pUI->getColor("bad");
+        const SDL_FRect frame = { powerTrack.x - 1.0f, powerTrack.y - 1.0f, powerTrack.w + 2.0f, powerTrack.h + 2.0f };
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, bad.r, bad.g, bad.b, static_cast<Uint8>(60.0f + 160.0f * HDUI::pulse(0.9f)));
+        SDL_RenderRect(renderer, &frame);
+    }
 
     // credits: the counter rolls toward the real value (fast for big jumps), flashes green on income and warm on payments
     const auto credits = pLocalHouse->getCredits();
@@ -281,10 +302,12 @@ void GameInterface::drawHDIndicators() {
     }
 
     // dark field, "Credits" label and Rajdhani digits in fixed cells (0.55 em), so the counter does not wobble
-    const SDL_FRect field = { sideX + 24.0f, 129.0f, static_cast<float>(sideBar.getSize().x) - 29.0f, 16.0f };
+    const SDL_FRect field = { rowX, HD_CREDITS_Y, rowW, 16.0f };
     SDL_Color glow = pUI->getGlowColor();
     glow.a = static_cast<Uint8>(70.0f + 150.0f * std::abs(hdCreditsFlash));
-    pUI->drawPart(HDUI::Field, field, glow);
+    if(!pUI->drawHud("field_frame", field, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) {
+        pUI->drawPart(HDUI::Field, field, glow);
+    }
     pUI->drawText(_("Credits"), HDUI::Body, 9.0f, pUI->getColor("text_dim"), SDL_FRect{ field.x + 5.0f, field.y, field.w, field.h }, HDUI::Align::Left);
 
     SDL_Color digitColor = pUI->getColor("text");
@@ -302,9 +325,48 @@ void GameInterface::drawHDIndicators() {
         pUI->drawText(std::string(1, c), HDUI::Title, digitSize, digitColor, SDL_FRect{ x, field.y, cell, field.h }, HDUI::Align::Center);
         x += cell;
     }
+
+    // spice storage: a thin bar along the lower edge of the credits field
+    drawBar(SDL_FRect{ field.x + 3.0f, field.y + field.h - 4.0f, field.w - 6.0f, 3.0f }, spice, spiceColor);
+
+    // footer: sandstone plate with the crest of the house in the middle, like a seal at the foot of the war table
+    const float footerY = static_cast<float>(sideBar.getLastPosition().y + sideBar.getSize().y - HD_FOOTER - 1);
+    const SDL_FRect header = { rowX + 4.0f, footerY + 4.0f, rowW - 8.0f, static_cast<float>(HD_FOOTER) - 6.0f };
+    pUI->drawHud("header", header);
+    constexpr float CREST = 25.0f;
+    pUI->drawHud("crest_" + HDUI::getHudHouseName(), SDL_FRect{ header.x + (header.w - CREST) / 2.0f, footerY + 0.5f, CREST, CREST });
+}
+
+SDL_Rect GameInterface::getObjectContainerRect() const {
+    const int sideX = getRendererWidth() - sideBar.getSize().x;
+    if(HDUI::get() != nullptr) {
+        return SDL_Rect{ sideX + HD_SIDE_MARGIN, HD_CONTAINER_Y, sideBar.getSize().x - 2 * HD_SIDE_MARGIN, getRendererHeight() - HD_CONTAINER_Y - 2 };
+    }
+    return SDL_Rect{ sideX + 24, 146, sideBar.getSize().x - 25, getRendererHeight() - 148 };
+}
+
+void GameInterface::applyLayout() {
+    layoutHD = (HDUI::get() != nullptr) ? 1 : 0;
+
+    const SDL_Rect rect = getObjectContainerRect();
+    const int buttonHeight = std::max(ornithopterSelectButton.getMinimumSize().y, (layoutHD == 1) ? 24 : 36);
+    const Point buttonSize((layoutHD == 1) ? rect.w : sideBar.getSize().x - 25, buttonHeight);
+    windowWidget.setWidgetGeometry(&ornithopterSelectButton, Point(rect.x, (layoutHD == 1) ? rect.y : 146), buttonSize);
+
+    const int sideX = getRendererWidth() - sideBar.getSize().x;
+    const Point radarSize = radarView.getMinimumSize();
+    const Point radarPos = (layoutHD == 1) ? Point(sideX + (sideBar.getSize().x - radarSize.x) / 2, HD_RADAR_Y) : Point(sideX + SIDEBAR_COLUMN_WIDTH, 0);
+    windowWidget.setWidgetGeometry(&radarView, radarPos, radarSize);
+
+    // the object interface is built for one layout: make it again at the new place
+    removeOldContainer();
 }
 
 void GameInterface::updateObjectInterface() {
+    if(layoutHD != ((HDUI::get() != nullptr) ? 1 : 0)) {
+        applyLayout();
+    }
+
     const auto& selection = currentGame->getSelectedList();
 
     if(selection.empty()) {
@@ -327,9 +389,7 @@ void GameInterface::updateObjectInterface() {
             if(pObjectContainer != nullptr) {
                 objectID = newObjectID;
 
-                windowWidget.addWidget(pObjectContainer,
-                                        Point(getRendererWidth() - sideBar.getSize().x + 24, 146),
-                                        Point(sideBar.getSize().x - 25,getRendererHeight() - 148));
+                windowWidget.addWidget(pObjectContainer, getObjectContainerRect());
 
             }
 
@@ -349,9 +409,7 @@ void GameInterface::updateObjectInterface() {
 
             pObjectContainer = MultiUnitInterface::create();
 
-            windowWidget.addWidget(pObjectContainer,
-                                    Point(getRendererWidth() - sideBar.getSize().x + 24, 146),
-                                    Point(sideBar.getSize().x - 25,getRendererHeight() - 148));
+            windowWidget.addWidget(pObjectContainer, getObjectContainerRect());
         } else {
             if(pObjectContainer->update() == false) {
                 removeOldContainer();
@@ -366,4 +424,148 @@ void GameInterface::removeOldContainer() {
         pObjectContainer = nullptr;
         objectID = NONE_ID;
     }
+}
+
+bool GameInterface::handleBuildHotkey(SDL_Scancode scancode) {
+    // only in the HD look (the keys are shown on the build slots there); the classic controls stay as they were
+    if(pObjectContainer == nullptr || HDUI::get() == nullptr) {
+        return false;
+    }
+
+    static constexpr SDL_Scancode keys[3][3] = { { SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E },
+                                                 { SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D },
+                                                 { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C } };
+    for(int row = 0; row < 3; row++) {
+        for(int column = 0; column < 3; column++) {
+            if(keys[row][column] == scancode) {
+                return pObjectContainer->handleBuildHotkey(column, row);
+            }
+        }
+    }
+    return false;
+}
+
+std::vector<GameInterface::BuildTab> GameInterface::getHDBuildTabs() const {
+    // the kinds of builders in the order of the tech tree; one tab per kind the local player owns
+    static constexpr int ORDER[] = { Structure_ConstructionYard, Structure_Barracks, Structure_WOR, Structure_LightFactory,
+                                     Structure_HeavyFactory, Structure_HighTechFactory, Structure_StarPort };
+    std::vector<BuildTab> tabs;
+    for(int itemID : ORDER) {
+        BuildTab tab{ itemID, {}, SDL_FRect{} };
+        for(const StructureBase* pStructure : structureList) {
+            if(pStructure->getOwner() == pLocalHouse && pStructure->getItemID() == itemID && pStructure->isABuilder()) {
+                tab.builders.push_back(pStructure->getObjectID());
+            }
+        }
+        if(!tab.builders.empty()) {
+            tabs.push_back(std::move(tab));
+        }
+    }
+    if(tabs.empty()) {
+        return tabs;
+    }
+    const float sideX = static_cast<float>(sideBar.getLastPosition().x);
+    // inside the brass edge of the side bar frame (QS: with 7 tabs the last one reached into the frame)
+    constexpr float FRAME_INSET = 3.0f;
+    const float rowX = sideX + static_cast<float>(HD_SIDE_MARGIN) + FRAME_INSET;
+    const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN) - 2.0f * FRAME_INSET;
+    constexpr float GAP = 2.0f;
+    const float count = static_cast<float>(tabs.size());
+    const float tabW = std::floor(std::min(30.0f, (rowW - GAP * (count - 1.0f)) / count));
+    for(size_t i = 0; i < tabs.size(); i++) {
+        tabs[i].rect = SDL_FRect{ rowX + static_cast<float>(i) * (tabW + GAP), HD_TABS_Y, tabW, HD_TABS_H };
+    }
+    return tabs;
+}
+
+void GameInterface::drawHDBuildTabs() {
+    HDUI* pUI = HDUI::get();
+    const std::vector<BuildTab> tabs = getHDBuildTabs();
+    const auto& selected = currentGame->getSelectedList();
+    const Uint32 selectedID = (selected.size() == 1) ? *selected.begin() : 0;
+    const float mx = static_cast<float>(drawnMouseX);
+    const float my = static_cast<float>(drawnMouseY);
+    const BuildTab* pHovered = nullptr;
+
+    for(const BuildTab& tab : tabs) {
+        const bool bActive = std::find(tab.builders.begin(), tab.builders.end(), selectedID) != tab.builders.end();
+        const bool bHover = mx >= tab.rect.x && mx < tab.rect.x + tab.rect.w && my >= tab.rect.y && my < tab.rect.y + tab.rect.h;
+        if(bHover) pHovered = &tab;
+        if(!pUI->drawHud(bActive ? "tab_active" : "tab_inactive", tab.rect, SDL_Color{ 255, 255, 255, 255 }, 0.4f)) {
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = bActive ? 255 : (bHover ? 180 : 60);
+            pUI->drawPart(bActive ? HDUI::SlotReady : (bHover ? HDUI::SlotHover : HDUI::SlotNormal), tab.rect, glow);
+        }
+        // picture of the building, a little inset
+        const SDL_FRect pic = { tab.rect.x + 2.0f, tab.rect.y + 2.0f, tab.rect.w - 4.0f, tab.rect.h - 4.0f };
+        SDL_Texture* pTexture = HDItemPictures::get(tab.itemID, pLocalHouse->getHouseID());
+        if(pTexture == nullptr) pTexture = resolveItemPicture(tab.itemID);
+        if(pTexture != nullptr) {
+            const Uint8 shade = (bActive || bHover) ? 255 : 190;
+            SDL_SetTextureColorMod(pTexture, shade, shade, shade);
+            SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
+            SDL_SetTextureColorMod(pTexture, 255, 255, 255);
+        }
+
+        // production state of the builders of this kind: a thin progress line, a breathing green edge when something is ready to place
+        float progress = -1.0f;
+        bool bReady = false;
+        for(Uint32 id : tab.builders) {
+            const BuilderBase* pBuilder = dynamic_cast<const BuilderBase*>(currentGame->getObjectManager().getObject(id));
+            if(pBuilder == nullptr || pBuilder->getCurrentProducedItem() == ItemID_Invalid) continue;
+            if(pBuilder->isWaitingToPlace()) { bReady = true; continue; }
+            for(const BuildItem& item : pBuilder->getBuildList()) {
+                if(item.itemID == pBuilder->getCurrentProducedItem() && item.price > 0) {
+                    progress = std::max(progress, (pBuilder->getProductionProgress() / FixPoint(item.price)).toFloat());
+                }
+            }
+        }
+        if(progress >= 0.0f) {
+            const SDL_Color ok = pUI->getColor("sand_hi");
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+            const SDL_FRect track = { pic.x, pic.y + pic.h - 2.0f, pic.w, 2.0f };
+            SDL_RenderFillRect(renderer, &track);
+            SDL_SetRenderDrawColor(renderer, ok.r, ok.g, ok.b, 255);
+            const SDL_FRect bar = { track.x, track.y, track.w * std::clamp(progress, 0.0f, 1.0f), track.h };
+            SDL_RenderFillRect(renderer, &bar);
+        }
+        if(bReady) {
+            const SDL_Color ok = pUI->getColor("ok");
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, ok.r, ok.g, ok.b, static_cast<Uint8>(120.0f + 135.0f * HDUI::pulse(1.2f)));
+            SDL_RenderRect(renderer, &pic);
+        }
+    }
+
+    if(pHovered != nullptr) {
+        const SDL_FPoint screen = HDUI::getLogicalScreenSize();
+        std::string text = resolveItemName(pHovered->itemID);
+        if(pHovered->builders.size() > 1) text += " (" + std::to_string(pHovered->builders.size()) + ")";
+        pUI->drawTooltip(text, static_cast<float>(sideBar.getLastPosition().x) - 6.0f, pHovered->rect.y + pHovered->rect.h / 2.0f, 1.0f, 0.5f, screen.x, screen.y);
+    }
+}
+
+bool GameInterface::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
+    if(pressed && HDUI::get() != nullptr) {
+        for(const BuildTab& tab : getHDBuildTabs()) {
+            if(x >= tab.rect.x && x < tab.rect.x + tab.rect.w && y >= tab.rect.y && y < tab.rect.y + tab.rect.h) {
+                // select a builder of this kind; if one is selected already, the next one (cycles through all of them)
+                auto& selectedList = currentGame->getSelectedList();
+                const Uint32 selectedID = (selectedList.size() == 1) ? *selectedList.begin() : 0;
+                auto iter = std::find(tab.builders.begin(), tab.builders.end(), selectedID);
+                const Uint32 nextID = (iter == tab.builders.end() || std::next(iter) == tab.builders.end()) ? tab.builders.front() : *std::next(iter);
+                if(ObjectBase* pObject = currentGame->getObjectManager().getObject(nextID)) {
+                    currentGame->unselectAll(selectedList);
+                    selectedList.clear();
+                    pObject->setSelected(true);
+                    selectedList.insert(nextID);
+                    currentGame->selectionChanged();
+                    HDUI::get()->playSound(HDUI::UISound::Click);
+                }
+                return true;
+            }
+        }
+    }
+    return Window::handleMouseLeft(x, y, pressed);
 }

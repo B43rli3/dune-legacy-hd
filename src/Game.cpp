@@ -17,6 +17,7 @@
 
 #include <Game.h>
 #include <HDUI.h>
+#include <GUI/dune/HDHotkeyHelp.h>
 #include <main.h>
 #include <misc/MemoryLog.h>
 #include <cstdarg>
@@ -78,6 +79,8 @@ std::mutex Game::performanceLogMutex;
 #include <structures/Palace.h>
 #include <structures/TurretBase.h>
 #include <units/Harvester.h>
+#include <units/MCV.h>
+#include <units/Devastator.h>
 #include <units/InfantryBase.h>
 
 #include <algorithm>
@@ -1303,18 +1306,49 @@ std::vector<StructureBase*> Game::getVisibleStructures() const
         }
     }
 
-    // Shadows fall to the right and down, roofs reach up: of two neighbors the left one and the upper one must be
-    // drawn first. Sorting by x+y of the centers does this because no structure is higher than wide or more than
-    // one tile wider than high; on a tie (only possible for structures above each other) the upper one comes first.
+    // Roofs reach up beyond the structure's tiles: of two structures above each other the upper one must be drawn first
     const auto drawnBefore = [](const StructureBase* a, const StructureBase* b) {
-        const int ay = 2*a->getY() + a->getStructureSizeY();
-        const int by = 2*b->getY() + b->getStructureSizeY();
-        const int aSum = 2*a->getX() + a->getStructureSizeX() + ay;
-        const int bSum = 2*b->getX() + b->getStructureSizeX() + by;
-        return (aSum != bSum) ? (aSum < bSum) : (ay < by);
+        return (a->getY() != b->getY()) ? (a->getY() < b->getY()) : (a->getX() < b->getX());
     };
     std::sort(visibleStructures.begin(), visibleStructures.end(), drawnBefore);
     return visibleStructures;
+}
+
+void Game::drawStructuresAndUnits(const std::vector<StructureBase*>& structures, std::vector<UnitBase*> units, const HDShadowScene* pShadowScene)
+{
+    constexpr float STRUCTURE_HEIGHT = 0.35f;       // in tiles
+    constexpr float UNIT_HEIGHT = 0.12f;
+
+    const auto row = [](const UnitBase* pUnit) { return static_cast<int>(std::floor(pUnit->getRealY().toFloat() / TILESIZE)); };
+    std::stable_sort(units.begin(), units.end(), [&row](const UnitBase* a, const UnitBase* b) { return row(a) < row(b); });
+
+    auto nextUnit = units.begin();
+    const auto drawUnitsAbove = [&](int y) {
+        HDSprite::setShadowScene(pShadowScene, UNIT_HEIGHT);
+        for(; (nextUnit != units.end()) && (row(*nextUnit) < y); ++nextUnit) {
+            (*nextUnit)->drawHDSelectionRing();
+            HDSprite::setShadowsSeparate(!(*nextUnit)->isOnStructure());
+            (*nextUnit)->blitToScreen();
+        }
+        HDSprite::setShadowsSeparate(true);
+    };
+
+    for(StructureBase* pStructure : structures) {
+        drawUnitsAbove(pStructure->getY());
+        HDSprite::setShadowScene(pShadowScene, STRUCTURE_HEIGHT);
+        pStructure->blitToScreen();
+
+        // wrecks that fell on the roof
+        HDSprite::setShadowScene(pShadowScene, UNIT_HEIGHT);
+        for(int y = pStructure->getY(); y < pStructure->getY() + pStructure->getStructureSizeY(); y++) {
+            for(int x = pStructure->getX(); x < pStructure->getX() + pStructure->getStructureSizeX(); x++) {
+                if(currentGameMap->tileExists(x, y)) {
+                    currentGameMap->getTile(x, y)->blitDeadUnits(screenborder->world2screenX(x*TILESIZE), screenborder->world2screenY(y*TILESIZE));
+                }
+            }
+        }
+    }
+    drawUnitsAbove(currentGameMap->getSizeY() + 1);
 }
 
 void Game::drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units)
@@ -1541,6 +1575,39 @@ void Game::drawWorldZooming() {
     SDL_RenderTexture(renderer, zoomTexture, &source, &dest);
 }
 
+float Game::getEffectStrength() const {
+    return std::clamp(settings.video.effectStrength, 0, 150) / 100.0f;
+}
+
+void Game::applyLightMood() {
+    PostPass::Mood mood = PostPass::moodFromName(settings.video.lightMood);
+    if(mood == PostPass::Mood::Auto) {
+        const bool campaign = (gameInitSettings.getGameType() == GameType::Campaign);
+        const std::string key = campaign ? "campaign " + std::to_string(static_cast<int>(gameInitSettings.getHouseID())) + " " + std::to_string(gameInitSettings.getMission())
+                                         : gameInitSettings.getFilename();
+        mood = PostPass::moodForMap(key);
+    }
+    const PostPass::Look moodLook = PostPass::lookFor(mood);
+    for(int i = 0; i < 3; i++) {
+        postPass.look.tint[i] = moodLook.tint[i];
+    }
+    postPass.look.saturation = moodLook.saturation;
+    postPass.look.contrast = moodLook.contrast;
+    postPass.look.vignette = moodLook.vignette;
+    // the effects of the map get stronger or weaker together; the colors stay
+    const float strength = getEffectStrength();
+    postPass.look.veil = moodLook.veil * strength;
+    postPass.look.heat = moodLook.heat * strength;
+    postPass.look.glitter = moodLook.glitter * strength;
+    postPass.look.storm = std::min(1.0f, moodLook.storm * strength);
+    postPass.look.fireHeat = moodLook.fireHeat * strength;
+    postPass.look.emberGlow = moodLook.emberGlow * strength;
+    postPass.look.bloomGlow = moodLook.bloomGlow * strength;
+    postPass.look.wormSand = moodLook.wormSand * strength;
+    postPass.look.sonic = moodLook.sonic * strength;
+    SDL_Log("Light mood: %d, effect strength %d %%", static_cast<int>(mood), settings.video.effectStrength);
+}
+
 float Game::getSandStorm() const {
     if(!settings.video.sandStorms) {
         return 0.0f;
@@ -1643,7 +1710,11 @@ void Game::updatePostGround() {
             const bool hot = pTile->isRock() && !hidden && !pTile->hasAStructure();
             const int drawnType = pTile->getDrawnType();
             const Uint8 spice = hidden ? 0 : (drawnType == Terrain_ThickSpice) ? 255 : (drawnType == Terrain_Spice) ? 150 : 0;
-            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), spice, 255 });
+            const Uint8 bloom = (hidden || ((drawnType != Terrain_SpiceBloom) && (drawnType != Terrain_SpecialBloom))) ? 0 : 255;
+            // no flying sand under the fog either: the fog would show whether sand or rock lies below
+            const Uint8 flying = hidden ? 0 : pTile->isRock() ? 110 : 255;
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), flying, spice,
+                               static_cast<Uint8>(255 - bloom) });
         }
     }
     postPass.setGround(width, height, ground);
@@ -1670,10 +1741,16 @@ void Game::drawWorld()
     const auto y2 = BottomRightTile.y + 1;
 
     /* draw ground */
+    const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+    const bool bHDTerrainDrawn = (pHDTerrain != nullptr) && pHDTerrain->drawArea(renderer, SDL_Rect{ x1, y1, x2 - x1, y2 - y1 },
+        // fogged tiles: as the player saw them last
+        [](int x, int y) { return currentGameMap->tileExists(x, y) ? currentGameMap->getTile(x, y)->getDrawnType() : -1; },
+        [](int x, int y) { return currentGameMap->getTile(x, y)->isTerrainVisible(); },
+        screenborder->world2screenX(x1*TILESIZE), screenborder->world2screenY(y1*TILESIZE), world2zoomedWorld(TILESIZE));
     currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
+        [bHDTerrainDrawn](Tile& t) {
             t.blitGround(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
+                screenborder->world2screenY(t.getLocation().y*TILESIZE), bHDTerrainDrawn);
         });
 
     /* draw tracks and craters */
@@ -1685,8 +1762,8 @@ void Game::drawWorld()
 
     /* draw the shadows on the ground (HD graphics only) */
     const std::vector<StructureBase*> visibleStructures = getVisibleStructures();
+    std::vector<UnitBase*> visibleUnits;
     if(settings.video.hdGraphics) {
-        std::vector<UnitBase*> visibleUnits;
         currentGameMap->for_each(x1, y1, x2, y2, [&visibleUnits](Tile& t) { t.getVisibleGroundUnits(visibleUnits); });
         drawShadows(visibleStructures, visibleUnits);
         HDSprite::setShadowsSeparate(true);
@@ -1695,15 +1772,15 @@ void Game::drawWorld()
     // after the ground: the light treats everything below the structures and units as flat
     particleSystem.beginFrame();
 
+    // HD roofs and units reach beyond their tiles, there the one that stands further down covers the other
+    const bool bSortedByRow = settings.video.hdGraphics && settings.video.hdUnits;
+
     /* draw structures */
-    constexpr float STRUCTURE_HEIGHT = 0.35f;       // in tiles
-    constexpr float UNIT_HEIGHT = 0.12f;
-    const bool bShadowScene = settings.video.hdGraphics && !shadowScene.empty();
-    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, STRUCTURE_HEIGHT);
-    for(StructureBase* pStructure : visibleStructures) {
-        pStructure->blitToScreen();
+    if(!bSortedByRow) {
+        for(StructureBase* pStructure : visibleStructures) {
+            pStructure->blitToScreen();
+        }
     }
-    HDSprite::setShadowScene(bShadowScene ? &shadowScene : nullptr, UNIT_HEIGHT);
 
     /* draw underground units */
     currentGameMap->for_each(x1, y1, x2, y2,
@@ -1714,24 +1791,31 @@ void Game::drawWorld()
 
     /* draw dead objects */
     currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
+        [bSortedByRow](Tile& t) {
+            if(bSortedByRow && t.hasAStructure()) {
+                return;     // together with the structure
+            }
             t.blitDeadUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
                 screenborder->world2screenY(t.getLocation().y*TILESIZE));
         });
 
-    /* draw infantry */
-    currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
-            t.blitInfantry(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
-        });
+    if(bSortedByRow) {
+        drawStructuresAndUnits(visibleStructures, visibleUnits, shadowScene.empty() ? nullptr : &shadowScene);
+    } else {
+        /* draw infantry */
+        currentGameMap->for_each(x1, y1, x2, y2,
+            [](Tile& t) {
+                t.blitInfantry(screenborder->world2screenX(t.getLocation().x*TILESIZE),
+                    screenborder->world2screenY(t.getLocation().y*TILESIZE));
+            });
 
-    /* draw non-infantry ground units */
-    currentGameMap->for_each(x1, y1, x2, y2,
-        [](Tile& t) {
-            t.blitNonInfantryGroundUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
-                screenborder->world2screenY(t.getLocation().y*TILESIZE));
-        });
+        /* draw non-infantry ground units */
+        currentGameMap->for_each(x1, y1, x2, y2,
+            [](Tile& t) {
+                t.blitNonInfantryGroundUnits(screenborder->world2screenX(t.getLocation().x*TILESIZE),
+                    screenborder->world2screenY(t.getLocation().y*TILESIZE));
+            });
+    }
 
     HDSprite::setShadowScene(nullptr);
     HDSprite::setShadowsSeparate(false);
@@ -1767,6 +1851,9 @@ void Game::drawWorld()
     // the world is complete, what follows is fog and user interface
     if((particleSystem.getLightQuality() == LightQuality::High) && (SDL_GetRenderTarget(renderer) == screenTexture)) {
         constexpr Uint32 GROUND_INTERVAL = 16;      // game cycles
+        if(postGroundCycle == INVALID_GAMECYCLE) {
+            applyLightMood();
+        }
         if((postGroundCycle == INVALID_GAMECYCLE) || (gameCycleCount - postGroundCycle >= GROUND_INTERVAL)) {
             postGroundCycle = gameCycleCount;
             updatePostGround();
@@ -1779,7 +1866,7 @@ void Game::drawWorld()
         map.seconds = gameCycleCount / 62.0;        // stands still while the game is paused
         std::vector<PostPass::Wave> waves;
         for(const ParticleSystem::ShockWave& wave : particleSystem.getShockWaves(gameCycleCount)) {
-            waves.push_back({ wave.x, wave.y, wave.radius, wave.strength });
+            waves.push_back({ wave.x, wave.y, wave.radius, wave.strength * std::min(1.0f, getEffectStrength()) });
         }
         postPass.setWaves(waves);
         std::vector<PostPass::Wave> heatSpots;
@@ -1787,9 +1874,24 @@ void Game::drawWorld()
             heatSpots.push_back({ spot.x, spot.y, spot.radius, spot.strength });
         }
         postPass.setHeatSpots(heatSpots);
+        std::vector<PostPass::Wave> embers;
+        for(const ParticleSystem::HeatSpot& ember : particleSystem.getEmbers(gameCycleCount)) {
+            embers.push_back({ ember.x, ember.y, ember.radius, ember.strength });
+        }
+        postPass.setEmbers(embers);
+        std::vector<PostPass::Wave> wormTrack;
+        for(const ParticleSystem::HeatSpot& point : particleSystem.getWormTrack(gameCycleCount)) {
+            wormTrack.push_back({ point.x, point.y, point.radius, point.strength });
+        }
+        postPass.setWormTrack(wormTrack);
+        std::vector<PostPass::Wave> sonicWaves;
+        for(const ParticleSystem::HeatSpot& wave : particleSystem.getSonicWaves(gameCycleCount)) {
+            sonicWaves.push_back({ wave.x, wave.y, wave.radius, wave.strength });       // radius, strength = direction
+        }
+        postPass.setSonicWaves(sonicWaves);
         const float storm = getSandStorm();
         postPass.setStorm(storm);
-        postPass.setDustDevils(getDustDevils(1.0f - storm));
+        postPass.setDustDevils(getDustDevils(std::min(1.0f, getEffectStrength()) * (1.0f - storm)));
         postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
                                                             static_cast<float>(board.w), static_cast<float>(board.h) }, map);
     }
@@ -2014,6 +2116,11 @@ void Game::drawScreen()
 ///////////draw game bar
     pInterface->draw(Point(0,0));
     pInterface->drawOverlay(Point(0,0));
+
+    // HD hotkey overview (F9) over the map
+    if(bShowHotkeys && HDUI::get() != nullptr) {
+        HDHotkeyHelp::draw(SDL_FRect{ 0.0f, static_cast<float>(topBarPos.h), static_cast<float>(sideBarPos.x), HDUI::getLogicalScreenSize().y - static_cast<float>(topBarPos.h) });
+    }
 
     // draw chat message currently typed
     if(chatMode) {
@@ -3772,6 +3879,38 @@ void Game::selectAll(const std::set<Uint32>& aList)
     }
 }
 
+void Game::setAttackModeOfSelection(ATTACKMODE newAttackMode) {
+    UnitBase* pLastUnit = nullptr;
+    for(Uint32 objectID : selectedList) {
+        UnitBase* pUnit = dynamic_cast<UnitBase*>(objectManager.getObject(objectID));
+        if((pUnit != nullptr) && (pUnit->getOwner() == pLocalHouse) && pUnit->isRespondable()) {
+            pUnit->handleSetAttackModeClick(newAttackMode);
+            pLastUnit = pUnit;
+        }
+    }
+    if(pLastUnit != nullptr) {
+        pLastUnit->playConfirmSound();
+    }
+}
+
+void Game::deploySelectedMCVs() {
+    for(Uint32 objectID : selectedList) {
+        MCV* pMCV = dynamic_cast<MCV*>(objectManager.getObject(objectID));
+        if((pMCV != nullptr) && (pMCV->getOwner() == pLocalHouse)) {
+            pMCV->handleDeployClick();
+        }
+    }
+}
+
+void Game::destructSelectedDevastators() {
+    for(Uint32 objectID : selectedList) {
+        Devastator* pDevastator = dynamic_cast<Devastator*>(objectManager.getObject(objectID));
+        if((pDevastator != nullptr) && (pDevastator->getOwner() == pLocalHouse)) {
+            pDevastator->handleStartDevastateClick();
+        }
+    }
+}
+
 void Game::selectAllOrnithopters()
 {
     std::set<Uint32> ornithopterIDs;
@@ -4065,6 +4204,12 @@ void Game::handleChatInput(SDL_KeyboardEvent& keyboardEvent) {
 
 
 void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
+    // with a builder selected, the left hand block of keys orders from its build grid (Shift = 5 at once like Shift+click)
+    if(((keyboardEvent.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0) && (pInterface != nullptr)
+        && pInterface->handleBuildHotkey(keyboardEvent.scancode)) {
+        return;
+    }
+
     switch(keyboardEvent.key) {
 
         case SDLK_0: {
@@ -4150,6 +4295,41 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             bShowTime = !bShowTime;
         } break;
 
+        // unit modes and commands of the HD command grid (HUD variant A); they work in the classic look too
+        case SDLK_W: {
+            setAttackModeOfSelection(GUARD);
+        } break;
+
+        case SDLK_E: {
+            setAttackModeOfSelection(AREAGUARD);
+        } break;
+
+        case SDLK_S: {
+            setAttackModeOfSelection(STOP);
+        } break;
+
+        case SDLK_B: {
+            setAttackModeOfSelection(AMBUSH);
+        } break;
+
+        case SDLK_J: {
+            setAttackModeOfSelection(HUNT);
+        } break;
+
+        case SDLK_V: {
+            setAttackModeOfSelection(RETREAT);
+        } break;
+
+        case SDLK_Q: {
+            deploySelectedMCVs();
+        } break;
+
+        case SDLK_K: {
+            if(SDL_GetModState() & SDL_KMOD_CTRL) {
+                destructSelectedDevastators();
+            }
+        } break;
+
         case SDLK_ESCAPE: {
             onOptions();
         } break;
@@ -4191,6 +4371,13 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
             // a held key must not switch back and forth (and rewrite the config file every time)
             if(keyboardEvent.repeat == 0) {
                 toggleHDGraphics();
+            }
+        } break;
+
+        case SDLK_F9: {
+            // HD look: overview of all hotkeys (labelled after the keyboard layout)
+            if(HDUI::get() != nullptr) {
+                bShowHotkeys = !bShowHotkeys;
             }
         } break;
 

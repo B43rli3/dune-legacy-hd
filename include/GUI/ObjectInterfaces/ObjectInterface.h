@@ -19,6 +19,9 @@
 #define OBJECTINTERFACE_H
 
 #include <GUI/StaticContainer.h>
+#include <HDUI.h>
+#include <Definitions.h>
+#include <misc/DrawingRectHelper.h>
 
 
 
@@ -34,6 +37,22 @@ public:
             \return true = everything ok, false = the object container should be removed
         */
         virtual bool update() = 0;
+
+        /**
+            Build grid hotkey (Q W E / A S D / Z X C by key position) for the slot in that column and row.
+            \return true if the interface used the key
+        */
+        virtual bool handleBuildHotkey(int column, int row) { return false; }
+
+        /// width of the interface: the HD side bar uses its full width (HUD variant A), the classic one leaves the indicator column free
+        static int getInterfaceWidth() {
+            return (HDUI::get() != nullptr) ? SIDEBARWIDTH - 8 : SIDEBARWIDTH - 25;
+        }
+
+        /// height of the part below the picture (80 pixels); the HD interface starts lower, below the credits and power rows
+        static int getMainHeight() {
+            return getRendererHeight() - 80 - ((HDUI::get() != nullptr) ? 196 : 148);
+        }
 };
 
 #endif //OBJECTINTERFACE_H

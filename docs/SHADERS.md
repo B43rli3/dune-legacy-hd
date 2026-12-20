@@ -49,7 +49,8 @@ before selection marks, fog and user interface, so those keep their colors and u
 2. `post_blur.frag.hlsl` blurs rows and columns, twice.
 3. `post_grade.frag.hlsl` draws the veils and the hot air, adds the glow and changes the colors, every pixel of the
    screen once. `Game::updatePostGround()` tells it where rock and sand are; there is no hot air over structures and in
-   the fog, because a gap in it would give away a hidden structure. Everything moves with the game cycles, so it stands
+   the fog, because a gap in it would give away a hidden structure, and no flying sand in the fog, so the fog looks the same
+   over sand and rock. Everything moves with the game cycles, so it stands
    still while the game is paused.
 
 The same step also draws:
@@ -71,6 +72,41 @@ The same step also draws:
   them a little and throw a soft shadow. Up to one per 32 x 32 tiles, never on rock, under structures, in the fog or during
   a sand storm. Only a picture like the storm, and `Sand Storms = false` turns them off too. `--test-devil` puts one in
   the middle of the view.
+
+- **Embers**: where a vehicle or structure was destroyed the ground is scorched and embers glow in cracks for 9 or 14
+  seconds, flicker and light what stands next to them (`ParticleSystem::getEmbers()`, up to 12 on the screen).
+- **Spice blooms** breathe a warm light (alpha channel of the ground texture: 255 minus bloom). Not in the fog.
+- **Sandworms** push a ridge of sand through the ground, lit from the north-west; behind them the sand sinks back rough
+  and darker and calms down within 6 seconds (`ParticleSystem::getWormTrack()`, up to 16 points on the screen). Not in the
+  fog.
+
+- **Sonic waves**: the wave of a sonic tank ripples the air: crests run ahead in its direction and a widening wake
+  follows it for a few tiles; the crests catch a little light (`ParticleSystem::getSonicWaves()`, up to 4). Not in the fog.
+
+Particles of the HD look (`ParticleSystem`, not in the fog, fewer with a lower effect strength):
+
+- A sandworm that eats throws a fountain of sand clumps and a ring of dust (`addSandFountain()`).
+- Shells leave a short glowing trace (`addTracer()`); rockets keep their trail of smoke.
+- Hits throw up what is there (`addImpact()`): sand sprays and hangs in the air, spice sprays orange, rock splinters with
+  a few sparks, a vehicle or structure throws sparks.
+- Damaged structures smoke below half of their health and burn below a quarter, with flickering light and hot air
+  (`showDamage()`, the HD flames animation). Like the smoke of damaged units it depends only on the object and the game
+  cycle, so it looks the same after loading a game. Test map: `tests/maps/hd_damage_test.ini`.
+- Working structures puff from their chimneys (`showWork()`): steam while a refinery unloads spice, smoke while a
+  factory builds; the last puffs fade when the work stops. Harvesters keep a cloud of spice dust at their scoop, and a
+  carryall that hovers to pick up or drop off blows a ring of dust over the ground (`addDownwash()`).
+- Fast aircraft leave thin trails behind their wing tips (`addContrails()`), none while hovering or landing.
+- A deviator rocket trails smoke in the color of its house, and its gas lingers as a thin veil for a few seconds.
+
+**Daylight** (`Light Mood` in `[Video]`, options menu "Daylight"): noon (the default look), morning (cool, fresh),
+evening (low golden sun, deeper colors) or haze (dust in the air, flat light, more veils). `auto` gives every map its own,
+always the same for the same map (campaign: house and mission, otherwise the map file); noon is the most common.
+Only colors, the game is the same.
+
+**Effect strength** (`Effect Strength` in `[Video]`, 0 to 150 percent, options menu "Effects": off, low, normal,
+strong) scales veils, hot air, glitter, storms, dust devils, shock waves, embers, sandworm tracks and the new particles
+of shells, hits, sandworms and damaged structures together. The colors of the daylight,
+the glow and the darker corners stay.
 
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 

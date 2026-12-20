@@ -3032,3 +3032,171 @@ msgstr "Voulez-vous combattre pour la Maison %s ?"
 #: src/Menu/MapChoice.cpp
 msgid "Select your next conquest"
 msgstr "Choisissez votre prochaine conquête"
+
+#: src/GameInterface.cpp
+msgid "Power"
+msgstr "Énergie"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Effects"
+msgstr "Effets"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Low"
+msgstr "Faibles"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Normal"
+msgstr "Normal"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Strong"
+msgstr "Forts"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Daylight"
+msgstr "Lumière"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Each map"
+msgstr "Selon la carte"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Noon"
+msgstr "Midi"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Morning"
+msgstr "Matin"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Evening"
+msgstr "Soir"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Haze"
+msgstr "Brume"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "All ornithopters"
+msgstr "Tous les ornithoptères"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Attack"
+msgstr "Attaquer"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Build grid slot"
+msgstr "Case de construction"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Buildings"
+msgstr "Bâtiments"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Capture"
+msgstr "Capturer"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Carryall drop"
+msgstr "Largage du Carryall"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Chat"
+msgstr "Discussion"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Classic / HD look"
+msgstr "Aspect classique / HD"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Deploy MCV"
+msgstr "Déployer le VCM"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Deselect all"
+msgstr "Tout désélectionner"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Destruct devastator"
+msgstr "Autodétruire le Devastator"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Game"
+msgstr "Jeu"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Groups"
+msgstr "Groupes"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Hotkeys"
+msgstr "Raccourcis"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Make group"
+msgstr "Créer un groupe"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Menu"
+msgstr "Menu"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Move"
+msgstr "Déplacer"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Next construction yard"
+msgstr "Chantier suivant"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Next factory"
+msgstr "Usine suivante"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Pause"
+msgstr "Pause"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Place structure"
+msgstr "Placer le bâtiment"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Remove from groups"
+msgstr "Retirer des groupes"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Repair"
+msgstr "Réparer"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Return harvester"
+msgstr "Rappeler la moissonneuse"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Screenshot"
+msgstr "Capture d'écran"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Select group"
+msgstr "Choisir un groupe"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Sound / music"
+msgstr "Son / musique"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "This overview"
+msgstr "Cet aperçu"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Time / FPS"
+msgstr "Temps / FPS"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Zoom level"
+msgstr "Niveau de zoom"

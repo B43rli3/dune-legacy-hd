@@ -32,6 +32,11 @@
 class RadarView : public RadarViewBase
 {
 public:
+    /// HD look: an alert ring on the mini map at this tile (see HDRadar::addPing)
+    void addPing(int tileX, int tileY, SDL_Color color) {
+        hdRadar.addPing(static_cast<float>(tileX), static_cast<float>(tileY), color);
+    }
+
     /**
         Constructor
     */
@@ -113,7 +118,10 @@ private:
     sdl2::surface_ptr radarSurface;         ///< contains the image to be drawn when the radar is active
     sdl2::texture_ptr radarTexture;         ///< streaming texture to be used when the radar is active
     HDRadar hdRadar;                        ///< the radar in the HD look (F8)
-    std::vector<HDRadar::Mark> hdMarks;     ///< units and structures for the HD radar (reused every frame)
+    std::vector<HDRadar::Mark> hdMarks;     ///< units and structures for the HD radar (as of hdRefreshTime)
+    static constexpr Uint64 HD_REFRESH_MS = 50;     ///< how often the HD radar looks at all tiles
+    Uint64 hdRefreshTime = 0;               ///< SDL_GetTicks() of the last look at all tiles, 0 = never
+    bool bHDRadarShown = false;             ///< was the radar on at that time?
     SDL_Texture* radarStaticAnimation;      ///< holds the animation graphic for radar static
 
 };

@@ -17,6 +17,7 @@
 
 #include <ParticleSystem.h>
 
+#include <Game.h>
 #include <Tile.h>
 #include <misc/MemoryLog.h>
 
@@ -308,6 +309,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
             }
             shake = 2.5f;
             addShockWave(x, y, 2.2f, 0.16f, cycle);
+            addEmbers(x, y, 0.55f, cycle, MILLI2CYCLES(9000));
         } break;
 
         case Explosion_Large1:
@@ -323,6 +325,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
             }
             shake = 5.0f;
             addShockWave(x, y, 3.2f, 0.26f, cycle);
+            addEmbers(x, y, 0.8f, cycle, MILLI2CYCLES(14000));
         } break;
 
         default: return;
@@ -354,6 +357,156 @@ void ParticleSystem::addShockWave(float x, float y, float radius, float strength
     waveStarts.erase(std::remove_if(waveStarts.begin(), waveStarts.end(), [&](const WaveStart& wave) { return cycle - wave.birth >= WAVE_CYCLES; }),
                      waveStarts.end());
     waveStarts.push_back({ x, y, radius, strength, cycle });
+}
+
+void ParticleSystem::addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life) {
+    constexpr size_t MAX_STORED = 48;
+    embers.erase(std::remove_if(embers.begin(), embers.end(), [&](const Ember& e) { return cycle - e.birth >= e.life; }), embers.end());
+    // a structure explodes on all its tiles at once: one spot from its middle that grows with the structure
+    for(Ember& e : embers) {
+        if((cycle - e.birth <= 2) && (std::fabs(e.x - x) <= 2.5f * TILESIZE) && (std::fabs(e.y - y) <= 2.5f * TILESIZE)) {
+            const float n = static_cast<float>(e.parts);
+            e.x = (e.x * n + x) / (n + 1.0f);
+            e.y = (e.y * n + y) / (n + 1.0f);
+            e.parts++;
+            e.radius = std::min(radius * (0.8f + 0.25f * std::sqrt(static_cast<float>(e.parts))), 1.6f);
+            e.life = std::max(e.life, life);
+            return;
+        }
+    }
+    if(embers.size() >= MAX_STORED) {
+        embers.erase(embers.begin());
+    }
+    embers.push_back({ x, y, radius, cycle, life, 1 });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getEmbers(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(getLightQuality() != LightQuality::High) {
+        return visible;
+    }
+    for(const Ember& e : embers) {
+        const Uint32 age = cycle - e.birth;
+        const int size = static_cast<int>(2.0f * e.radius * TILESIZE);
+        if((age >= e.life) || !screenborder->isInsideScreen(Coord(static_cast<int>(e.x), static_cast<int>(e.y)), Coord(size, size))
+           || Tile::isWorldPosHiddenInHD(e.x, e.y)) {
+            continue;
+        }
+        const float rest = 1.0f - static_cast<float>(age) / e.life;
+        const float rise = std::min(1.0f, static_cast<float>(age) / 20.0f);      // the fire of the explosion comes first
+        visible.push_back({ e.x / TILESIZE, e.y / TILESIZE, e.radius, rise * rest * std::sqrt(rest) });
+    }
+    std::sort(visible.begin(), visible.end(), [](const HeatSpot& a, const HeatSpot& b) { return a.strength > b.strength; });
+    return visible;
+}
+
+namespace {
+    constexpr float TRACK_SPACING = 0.45f * TILESIZE;   ///< world pixels between the points of a track
+    constexpr float TRACK_RADIUS = 0.65f;               ///< tiles
+    constexpr float HEAD_RADIUS = 0.85f;                ///< tiles: the sand above the worm bulges most
+    constexpr size_t MAX_TRACK = 96;
+    const Uint32 TRACK_CYCLES = MILLI2CYCLES(6000);
+}
+
+void ParticleSystem::addWormTrack(Uint32 worm, float x, float y, Uint32 cycle) {
+    wormHeads.erase(std::remove_if(wormHeads.begin(), wormHeads.end(), [&](const TrackPoint& p) { return (p.worm == worm) || (cycle - p.birth > 2); }),
+                    wormHeads.end());
+    wormHeads.push_back({ x, y, worm, cycle });
+
+    wormTrack.erase(std::remove_if(wormTrack.begin(), wormTrack.end(), [&](const TrackPoint& p) { return cycle - p.birth >= TRACK_CYCLES; }), wormTrack.end());
+    for(auto it = wormTrack.rbegin(); it != wormTrack.rend(); ++it) {
+        if(it->worm == worm) {
+            if(std::hypot(it->x - x, it->y - y) < TRACK_SPACING) {
+                return;
+            }
+            break;
+        }
+    }
+    if(wormTrack.size() >= MAX_TRACK) {
+        wormTrack.erase(wormTrack.begin());
+    }
+    wormTrack.push_back({ x, y, worm, cycle });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getWormTrack(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(!isEnabled() || (getLightQuality() != LightQuality::High)) {
+        return visible;
+    }
+    const auto add = [&](const TrackPoint& p, float radius, float strength) {
+        const int size = static_cast<int>(4.0f * radius * TILESIZE);
+        if(screenborder->isInsideScreen(Coord(static_cast<int>(p.x), static_cast<int>(p.y)), Coord(size, size)) && !Tile::isWorldPosHiddenInHD(p.x, p.y)) {
+            visible.push_back({ p.x / TILESIZE, p.y / TILESIZE, radius, strength });
+        }
+    };
+    for(const TrackPoint& head : wormHeads) {
+        if(cycle - head.birth <= 2) {
+            add(head, HEAD_RADIUS, 1.0f);
+        }
+    }
+    for(auto it = wormTrack.rbegin(); it != wormTrack.rend(); ++it) {
+        const Uint32 age = cycle - it->birth;
+        if(age < TRACK_CYCLES) {
+            add(*it, TRACK_RADIUS, 0.9f * (1.0f - static_cast<float>(age) / TRACK_CYCLES));
+        }
+    }
+    std::stable_sort(visible.begin(), visible.end(), [](const HeatSpot& a, const HeatSpot& b) { return a.strength > b.strength; });
+    return visible;
+}
+
+void ParticleSystem::addSandFountain(float x, float y, Uint32 cycle) {
+    if(!isEnabled() || Tile::isWorldPosHiddenInHD(x, y)) {
+        return;
+    }
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength <= 0.0f) {
+        return;
+    }
+    // clumps of sand fly up in a steep fountain and fall back; each one pulls a veil of sand behind it
+    const int clumps = static_cast<int>(std::lround(16 * strength));
+    for(int i = 0; i < clumps; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(10.0f, 46.0f);
+        const float brightness = random(0.82f, 1.0f);
+        Particle p;
+        p.kind = Kind::Debris;
+        p.cell = static_cast<Uint8>(FIRST_DEBRIS_CELL + static_cast<int>(random(0.0f, NUM_DEBRIS_CELLS - 0.01f)));
+        p.r = static_cast<Uint8>(214 * brightness);
+        p.g = static_cast<Uint8>(176 * brightness);
+        p.b = static_cast<Uint8>(120 * brightness);
+        p.x = x + random(-6.0f, 6.0f);
+        p.y = y + random(-6.0f, 6.0f);
+        p.height = random(45.0f, 110.0f);
+        p.flight = 5.5f * std::sqrt(p.height);
+        p.vx = distance * std::cos(direction) / p.flight;
+        p.vy = 0.75f * distance * std::sin(direction) / p.flight;
+        p.size0 = p.size1 = random(5.0f, 10.0f);
+        p.rotation = random(0.0f, 6.28f);
+        p.spin = random(-0.4f, 0.4f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(p.flight + 2.0f);      // sand does not lie around like stones
+        add(p);
+
+        constexpr int NUM_PUFFS = 5;
+        for(int k = 1; k <= NUM_PUFFS; k++) {
+            const float t = static_cast<float>(k) / (NUM_PUFFS + 1);
+            const float age = t * p.flight;
+            addPuff(p.x + p.vx * age, p.y + p.vy * age - 4.0f * p.height * t * (1.0f - t), 7.0f, 22.0f, SDL_Color{ 236, 208, 160, 255 },
+                    0.45f, 0.05f, cycle + static_cast<Uint32>(age), static_cast<Uint32>(random(30.0f, 55.0f)));
+        }
+    }
+    // the sand falls back as a ring of dust that rolls outwards
+    const int dust = static_cast<int>(std::lround(14 * strength));
+    for(int i = 0; i < dust; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        addPuff(x + 30.0f * std::cos(direction), y + 22.0f * std::sin(direction), 16.0f, random(42.0f, 64.0f), SDL_Color{ 222, 190, 140, 255 },
+                0.5f, 0.06f, cycle + static_cast<Uint32>(random(10.0f, 22.0f)), static_cast<Uint32>(random(60.0f, 100.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(0.6f, 1.1f);
+        p.vx = v * std::cos(direction);
+        p.vy = 0.75f * v * std::sin(direction);
+        p.drag = 0.04f;
+    }
 }
 
 std::vector<ParticleSystem::ShockWave> ParticleSystem::getShockWaves(Uint32 cycle) const {
@@ -499,6 +652,54 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
                                   0.55f * info.worldScale * a.scale, strength });
         }
     }
+
+    // fires of damaged structures burn as long as they are damaged
+    const HDSprite* pFlames = getAnimation(Explosion_Flames);
+    for(const ShownFlame& flame : shownFlames) {
+        const float x = static_cast<float>(flame.position.x);
+        const float y = static_cast<float>(flame.position.y);
+        if(Tile::isWorldPosHiddenInHD(x, y)) {
+            continue;
+        }
+        if(pFlames != nullptr) {
+            const HDSpriteInfo& info = pFlames->getInfo();
+            const int size = static_cast<int>(std::ceil(info.worldScale * TILESIZE * flame.scale));
+            if(!screenborder->isInsideScreen(flame.position, Coord(size, size))) {
+                continue;
+            }
+            const int frame = static_cast<int>((cycle / FLAMES_FRAME_CYCLES + flame.seed) % static_cast<Uint32>(info.frames));
+            pFlames->draw(renderer, 0.0f, screenborder->world2screenX(flame.position.x), screenborder->world2screenY(flame.position.y),
+                          static_cast<int>(std::lround(tilePixels * flame.scale)), HOUSE_INVALID, frame, 1.0f, GLOW_STRENGTH);
+            heatSpots.push_back({ x / TILESIZE, y / TILESIZE, 0.55f * info.worldScale * flame.scale, 0.8f });
+        } else {
+            // without the HD animation: tongues of fire, the same after loading a game
+            constexpr Uint32 INTERVAL = 3;
+            constexpr Uint32 LIFE = 18;
+            for(Uint32 k = 0; (k < LIFE / INTERVAL) && (k <= cycle / INTERVAL); k++) {
+                const Uint32 number = cycle / INTERVAL - k;
+                Uint32 hash = (flame.seed * 2654435761u) ^ (number * 2246822519u);
+                hash ^= hash >> 15;
+                hash *= 3266489917u;
+                Particle p;
+                p.kind = Kind::Fire;
+                p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
+                p.r = 255;
+                p.g = 205;
+                p.b = 120;
+                p.alpha = 0.65f;
+                p.x = x + (((hash >> 8) & 0xFF) / 255.0f - 0.5f) * 16.0f * flame.scale;
+                p.y = y;
+                p.rise = 0.6f;
+                p.size0 = 14.0f * flame.scale;
+                p.size1 = 30.0f * flame.scale;
+                p.birth = number * INTERVAL;
+                p.life = LIFE;
+                flashes.push_back(p);
+            }
+            heatSpots.push_back({ x / TILESIZE, y / TILESIZE, 0.5f, 0.8f });
+        }
+    }
+    shownFlames.clear();
     std::sort(heatSpots.begin(), heatSpots.end(), [](const HeatSpot& p, const HeatSpot& q) { return p.strength > q.strength; });
 }
 
@@ -536,10 +737,27 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
             if(!animated) {
                 addDust(x, y, 0.6f * s + 0.3f, static_cast<int>(2 + 3*s), cycle);
             }
+            addImpact(x, y, s, cycle);
         } return;
 
         case Explosion_Gas: {
-            // the gas cloud has the color of the house, the classic graphic shows it best
+            // the gas cloud has the color of the house, the classic graphic shows it best; a thin veil of it lingers
+            const float strength = std::min(1.0f, currentGame->getEffectStrength());
+            if((strength > 0.0f) && (house >= 0) && (house < NUM_HOUSES)) {
+                const SDL_Color houseColor = getHouseRampColor(houseToPaletteIndex[house] + 3);
+                for(int i = 0; i < 10; i++) {
+                    const float direction = random(0.0f, 6.2832f);
+                    const float distance = random(4.0f, 30.0f);
+                    const SDL_Color color = { static_cast<Uint8>((2 * houseColor.r + 180) / 3), static_cast<Uint8>((2 * houseColor.g + 190) / 3),
+                                              static_cast<Uint8>((2 * houseColor.b + 160) / 3), 255 };
+                    addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 20.0f, random(56.0f, 84.0f), color,
+                            0.32f * strength, 0.04f, cycle + static_cast<Uint32>(random(8.0f, 24.0f)), static_cast<Uint32>(random(150.0f, 230.0f)));
+                    Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+                    p.vx = 0.25f * std::cos(direction);
+                    p.vy = 0.2f * std::sin(direction);
+                    p.drag = 0.02f;
+                }
+            }
         } return;
 
         case Explosion_SpiceBloom: {
@@ -578,7 +796,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
             }
         } return;
 
-        case Explosion_Small:       scale = 0.6f;   break;
+        case Explosion_Small:       scale = 0.6f;   addImpact(x, y, 0.9f, cycle);   break;      // rockets
         case Explosion_SmallUnit:   scale = 0.8f;   break;
         case Explosion_Medium1:
         case Explosion_Medium2:     scale = 1.0f;   break;
@@ -610,7 +828,7 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
     }
 }
 
-void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle, const SDL_Color* tint) {
     if(!isEnabled()) {
         return;
     }
@@ -619,11 +837,154 @@ void ParticleSystem::addRocketTrail(float x, float y, float dx, float dy, float 
     for(int i = 0; i < PUFFS_PER_CYCLE; i++) {
         const float f = static_cast<float>(i) / PUFFS_PER_CYCLE;
         const auto gray = static_cast<Uint8>(random(222.0f, 245.0f));
-        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, SDL_Color{ gray, gray, gray, 255 }, 0.75f, 0.08f,
+        SDL_Color color = { gray, gray, gray, 255 };
+        if(tint != nullptr) {       // e.g. the gas of a deviator rocket
+            color = { static_cast<Uint8>((gray + 2 * tint->r) / 3), static_cast<Uint8>((gray + 2 * tint->g) / 3), static_cast<Uint8>((gray + 2 * tint->b) / 3), 255 };
+        }
+        addPuff(x + f*dx, y + f*dy, 13.0f * scale, random(24.0f, 36.0f) * scale, color, 0.75f, 0.08f,
                 cycle, static_cast<Uint32>(random(32.0f, 55.0f)));
         addLight(x + f*dx, y + f*dy, 20.0f * scale, 0.7f, cycle, 5);
     }
     addLight(x + dx, y + dy, 50.0f * scale, 0.22f, cycle, 3);
+}
+
+void ParticleSystem::addTracer(float x, float y, float dx, float dy, float scale, Uint32 cycle) {
+    if(!isEnabled() || (currentGame->getEffectStrength() <= 0.0f)) {
+        return;
+    }
+    // a spark that flies a little slower than the shell: the streak of the last cycles stays behind it and cools down
+    Particle p;
+    p.kind = Kind::Spark;
+    p.r = 255;
+    p.g = 226;
+    p.b = 160;
+    p.alpha = std::min(1.0f, 0.85f * currentGame->getEffectStrength());
+    p.x = x - 0.5f * dx;
+    p.y = y - 0.5f * dy;
+    p.vx = 0.35f * dx;
+    p.vy = 0.35f * dy;
+    p.size0 = 3.2f * scale;
+    p.size1 = 1.6f * scale;
+    p.birth = cycle;
+    p.life = 5;
+    add(p);
+}
+
+void ParticleSystem::addImpact(float x, float y, float scale, Uint32 cycle) {
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    if((currentGameMap == nullptr) || !currentGameMap->tileExists(tileX, tileY)) {
+        return;
+    }
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength <= 0.0f) {
+        return;     // nothing at all: no invisible particles, the other effects stay as they were
+    }
+    const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+    if(pTile->hasAStructure() || pTile->hasANonInfantryGroundObject()) {
+        // metal: a short burst of bright sparks
+        addSparks(x, y, static_cast<int>(std::lround((4 + 6 * scale) * strength)), 4.0f + 2.0f * scale, cycle);
+        return;
+    }
+
+    const bool rock = pTile->isRock();
+    const bool spice = pTile->isSpice();
+    const int pieces = static_cast<int>(std::lround((rock ? 5 + 5 * scale : 7 + 7 * scale) * strength));
+    for(int i = 0; i < pieces; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(6.0f, 26.0f) * (0.6f + 0.5f * scale);
+        const float shade = random(0.8f, 1.0f);
+        Particle p;
+        p.kind = Kind::Debris;
+        p.cell = static_cast<Uint8>(FIRST_DEBRIS_CELL + static_cast<int>(random(0.0f, NUM_DEBRIS_CELLS - 0.01f)));
+        if(rock) {
+            p.r = static_cast<Uint8>(120 * shade);
+            p.g = static_cast<Uint8>(108 * shade);
+            p.b = static_cast<Uint8>(96 * shade);
+        } else if(spice) {
+            p.r = static_cast<Uint8>(206 * shade);
+            p.g = static_cast<Uint8>(120 * shade);
+            p.b = static_cast<Uint8>(62 * shade);
+        } else {
+            p.r = static_cast<Uint8>(222 * shade);
+            p.g = static_cast<Uint8>(186 * shade);
+            p.b = static_cast<Uint8>(130 * shade);
+        }
+        p.x = x + random(-3.0f, 3.0f);
+        p.y = y + random(-3.0f, 3.0f);
+        p.height = random(10.0f, rock ? 26.0f : 40.0f) * (0.6f + 0.5f * scale);    // sand sprays higher, splinters fly flat
+        p.flight = 5.5f * std::sqrt(p.height);
+        p.vx = distance * std::cos(direction) / p.flight;
+        p.vy = 0.75f * distance * std::sin(direction) / p.flight;
+        p.size0 = p.size1 = random(2.5f, 5.0f) * (0.7f + 0.4f * scale);
+        p.rotation = random(0.0f, 6.28f);
+        p.spin = random(-0.5f, 0.5f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(p.flight + (rock ? random(20.0f, 40.0f) : 1.0f));     // splinters lie a moment, sand is gone at once
+        add(p);
+    }
+    if(rock) {
+        addSparks(x, y, static_cast<int>(std::lround((2 + 3 * scale) * strength)), 3.0f + 2.0f * scale, cycle);
+        addPuff(x, y, 8.0f * scale, 30.0f * scale, SDL_Color{ 140, 128, 116, 255 }, 0.45f * strength, 0.1f, cycle, static_cast<Uint32>(random(30.0f, 50.0f)));
+    } else {
+        // a fan of fine sand that hangs in the air for a moment
+        const SDL_Color color = spice ? SDL_Color{ 214, 140, 80, 255 } : SDL_Color{ 236, 210, 162, 255 };
+        for(int i = 0; i < 3; i++) {
+            addPuff(x + random(-6.0f, 6.0f) * scale, y - random(0.0f, 10.0f) * scale, 10.0f * scale, random(30.0f, 44.0f) * scale, color,
+                    0.55f * strength, 0.12f, cycle + static_cast<Uint32>(i * 2), static_cast<Uint32>(random(35.0f, 60.0f)));
+        }
+    }
+}
+
+void ParticleSystem::addSonicWave(float x, float y, float dx, float dy, Uint32 cycle) {
+    sonicPoints.erase(std::remove_if(sonicPoints.begin(), sonicPoints.end(), [cycle](const SonicPoint& p) { return p.cycle != cycle; }), sonicPoints.end());
+    sonicPoints.push_back({ x, y, dx, dy, cycle });
+}
+
+std::vector<ParticleSystem::HeatSpot> ParticleSystem::getSonicWaves(Uint32 cycle) const {
+    std::vector<HeatSpot> visible;
+    if(!isEnabled() || (getLightQuality() != LightQuality::High)) {
+        return visible;
+    }
+    for(const SonicPoint& p : sonicPoints) {
+        const float length = std::hypot(p.dx, p.dy);
+        if((p.cycle != cycle) || (length <= 0.0f) || Tile::isWorldPosHiddenInHD(p.x, p.y)
+           || !screenborder->isInsideScreen(Coord(static_cast<int>(p.x), static_cast<int>(p.y)), Coord(8 * TILESIZE, 8 * TILESIZE))) {
+            continue;
+        }
+        visible.push_back({ p.x / TILESIZE, p.y / TILESIZE, p.dx / length, p.dy / length });
+    }
+    return visible;
+}
+
+void ParticleSystem::addContrails(float x, float y, float angle, float speed, float span, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (strength <= 0.0f) || (speed < 1.5f)) {
+        return;     // hovering or landing aircraft leave no trails
+    }
+    if(Tile::isWorldPosHiddenInHD(x, y)) {
+        return;     // nothing at all for an aircraft in the fog, not even a number of the random generator: it would give it away
+    }
+    const float forwardX = std::cos(angle);
+    const float forwardY = -std::sin(angle);
+    const float alpha = 0.26f * strength * std::min(1.0f, (speed - 1.5f) / 2.0f);
+    for(int side = -1; side <= 1; side += 2) {
+        Particle p;
+        p.kind = Kind::Smoke;
+        p.cell = static_cast<Uint8>(1 + static_cast<int>(random(0.0f, NUM_SMOKE_CELLS - 0.01f)));
+        p.r = 248;
+        p.g = 246;
+        p.b = 240;
+        p.alpha = alpha;
+        p.x = x - forwardX * 0.25f * span - forwardY * side * span;
+        p.y = y - forwardY * 0.25f * span + forwardX * side * span;
+        p.size0 = 3.5f;
+        p.size1 = 13.0f;
+        p.rotation = random(0.0f, 6.28f);
+        p.birth = cycle;
+        p.life = static_cast<Uint32>(random(26.0f, 36.0f));
+        add(p);
+    }
 }
 
 float ParticleSystem::muzzleScale(int bulletID) {
@@ -651,7 +1012,7 @@ void ParticleSystem::addMuzzleSmoke(int bulletID, float x, float y, Uint32 cycle
     }
 }
 
-void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle) {
+void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, SDL_Color color, float alpha, float rise) {
     if(!isEnabled()) {
         return;
     }
@@ -681,18 +1042,111 @@ void ParticleSystem::showSmoke(Uint32 seed, float x, float y, float scale, Uint3
         Particle p;
         p.kind = Kind::Smoke;
         p.cell = static_cast<Uint8>(1 + (hash >> 24) % NUM_SMOKE_CELLS);
-        p.r = p.g = p.b = static_cast<Uint8>(24.0f + 30.0f * part(0));
-        p.alpha = 0.85f;
+        const float lighter = 30.0f * part(0);
+        p.r = static_cast<Uint8>(std::min(255.0f, color.r + lighter));
+        p.g = static_cast<Uint8>(std::min(255.0f, color.g + lighter));
+        p.b = static_cast<Uint8>(std::min(255.0f, color.b + lighter));
+        p.alpha = alpha;
         p.x = x + (part(8) - 0.5f) * 7.0f * scale;
         p.y = y + (part(16) - 0.5f) * 5.0f * scale;
         p.vx = (0.10f + 0.12f * part(4)) * scale;           // a light wind from the west
-        p.rise = (0.42f + 0.14f * part(12)) * scale;
+        p.rise = (0.42f + 0.14f * part(12)) * scale * rise;
         p.size0 = 12.0f * scale;
         p.size1 = (38.0f + 16.0f * part(20)) * scale;
         p.rotation = 6.28f * part(2);
         p.birth = birth;
         p.life = LIFE;
         flashes.push_back(p);
+    }
+}
+
+void ParticleSystem::showWork(Uint32 seed, float x, float y, float scale, Uint32 from, Uint32 to, SDL_Color color, float alpha, float rise, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(strength > 0.0f) {
+        showSmoke(seed, x, y, scale, from, to + 1, cycle, color, alpha * strength, rise);
+    }
+}
+
+void ParticleSystem::addDownwash(float x, float y, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (strength <= 0.0f) || (cycle % 3 != 0) || Tile::isWorldPosHiddenInHD(x, y)) {
+        return;
+    }
+    const int tileX = static_cast<int>(std::floor(x / TILESIZE));
+    const int tileY = static_cast<int>(std::floor(y / TILESIZE));
+    if((currentGameMap == nullptr) || !currentGameMap->tileExists(tileX, tileY)) {
+        return;
+    }
+    const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+    SDL_Color color = { 150, 140, 128, 255 };       // rock and concrete: only a little dust
+    float alpha = 0.3f;
+    if(pTile->isSpice()) {
+        color = { 200, 124, 66, 255 };
+        alpha = 0.5f;
+    } else if(pTile->isSand() || pTile->isDunes()) {
+        color = { 226, 196, 146, 255 };
+        alpha = 0.5f;
+    }
+    // the wind of the rotors pushes the dust outwards in a ring
+    for(int i = 0; i < 2; i++) {
+        const float direction = random(0.0f, 6.2832f);
+        const float distance = random(14.0f, 30.0f);
+        addPuff(x + distance * std::cos(direction), y + 0.75f * distance * std::sin(direction), 10.0f, random(30.0f, 46.0f), color,
+                alpha * strength, 0.02f, cycle, static_cast<Uint32>(random(30.0f, 50.0f)));
+        Particle& p = particles[(nextParticle + particles.size() - 1) % particles.size()];
+        const float v = random(1.0f, 1.8f);
+        p.vx = v * std::cos(direction);
+        p.vy = 0.75f * v * std::sin(direction);
+        p.drag = 0.06f;
+    }
+}
+
+void ParticleSystem::showDamage(Uint32 seed, float x, float y, int sizeX, int sizeY, float health, Uint32 cycle) {
+    const float strength = std::min(1.0f, currentGame->getEffectStrength());
+    if(!isEnabled() || (health >= 0.5f) || (strength <= 0.0f)) {
+        return;
+    }
+    // the same places as long as the structure stands
+    const auto spot = [&](Uint32 number, float& spotX, float& spotY) {
+        Uint32 hash = (seed * 2654435761u) ^ (number * 2246822519u);
+        hash ^= hash >> 15;
+        hash *= 3266489917u;
+        hash ^= hash >> 13;
+        const float tileX = static_cast<float>(hash % static_cast<Uint32>(std::max(1, sizeX)));
+        const float tileY = static_cast<float>((hash >> 8) % static_cast<Uint32>(std::max(1, sizeY)));
+        spotX = x + (tileX + 0.3f + 0.4f * ((hash >> 16) & 0xFF) / 255.0f) * TILESIZE;
+        spotY = y + (tileY + 0.3f + 0.4f * ((hash >> 24) & 0xFF) / 255.0f) * TILESIZE;
+    };
+    const bool big = sizeX * sizeY >= 6;
+    const bool burning = (health < 0.25f);
+    // more damage, more and darker smoke
+    const int columns = burning ? (big ? 3 : 2) : 1;
+    for(int i = 0; i < columns; i++) {
+        float spotX = 0.0f, spotY = 0.0f;
+        spot(static_cast<Uint32>(i), spotX, spotY);
+        showSmoke(seed * 7 + i, spotX, spotY, burning ? 1.25f : 0.9f, 0, cycle + 1, cycle, burning ? SDL_Color{ 22, 22, 22, 255 } : SDL_Color{ 70, 70, 70, 255 }, (burning ? 0.8f : 0.5f) * strength);
+    }
+    if(burning) {
+        const int fires = big ? 2 : 1;
+        for(int i = 0; i < fires; i++) {
+            float spotX = 0.0f, spotY = 0.0f;
+            spot(static_cast<Uint32>(i), spotX, spotY);
+            shownFlames.push_back({ Coord(static_cast<int>(spotX), static_cast<int>(spotY) + 4), 0.55f + 0.15f * strength, seed * 7 + i });
+            // the fire lights its surroundings and flickers
+            const float flicker = 0.8f + 0.2f * std::sin(0.9f * cycle + 1.7f * i + seed) * std::sin(0.37f * cycle + i);
+            Particle light;
+            light.kind = Kind::Light;
+            light.r = 255;
+            light.g = 150;
+            light.b = 70;
+            light.alpha = 0.35f * flicker * strength;
+            light.x = spotX;
+            light.y = spotY;
+            light.size0 = light.size1 = 150.0f;
+            light.birth = cycle;
+            light.life = 1000;      // only this frame: it does not fade
+            flashes.push_back(light);
+        }
     }
 }
 
@@ -982,6 +1436,7 @@ static double milliseconds(Uint64 from, Uint64 to) {
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
         heatSpots.clear();
+        shownFlames.clear();
         HDSprite::recordSurfaces(nullptr);
         flashes.clear();
         return;

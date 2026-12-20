@@ -1,5 +1,5 @@
 // Last step for the world picture: shock waves of big explosions bend the picture, hot air trembles over rock, spice
-// glitters, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
+// glitters, sandworms push ridges of sand, sonic waves ripple the air, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
 // color grading and darker corners. Outside the map black stays black.
 // Register spaces: see scene_light.frag.hlsl
 
@@ -7,7 +7,7 @@ Texture2D    sceneTexture : register(t0, space2);
 SamplerState sceneSampler : register(s0, space2);
 Texture2D    glowTexture : register(t1, space2);
 SamplerState glowSampler : register(s1, space2);
-Texture2D    groundTexture : register(t2, space2);      // one pixel per map tile: R = hot rock, G = how much sand flies here, B = spice
+Texture2D    groundTexture : register(t2, space2);      // one pixel per map tile: R = hot rock, G = how much sand flies here, B = spice, A = 1 - spice bloom
 SamplerState groundSampler : register(s2, space2);
 Texture2D    noiseTexture : register(t3, space2);       // repeats: R, G = soft noise, B = fine noise
 SamplerState noiseSampler : register(s3, space2);
@@ -15,6 +15,9 @@ SamplerState noiseSampler : register(s3, space2);
 #define MAX_WAVES 8
 #define MAX_HEAT 8
 #define MAX_DEVILS 4
+#define MAX_EMBERS 12
+#define MAX_WORM 16
+#define MAX_SONIC 4
 
 cbuffer PostGrade : register(b0, space3) {
     float3 tint;            // color of the sunlight, 1 = unchanged
@@ -24,7 +27,7 @@ cbuffer PostGrade : register(b0, space3) {
     float  saturation;      // 1 = unchanged
     float  contrast;        // 0 = unchanged
     float  vignette;        // how much darker the corners are, 0 = unchanged
-    float  unused;
+    float  wormSand;        // how much the ground moves where a sandworm burrows, 0 = not at all
     float2 firstTile;       // map position of the left upper corner of the picture, in tiles
     float2 tilesPerPicture;
     float2 perMapSize;      // 1 / size of the map in tiles
@@ -42,6 +45,15 @@ cbuffer PostGrade : register(b0, space3) {
     float  devilTime;       // seconds, repeats after 1024
     float4 heatSpots[MAX_HEAT];     // fires and explosions: center in tiles, radius in tiles, strength 0..1
     float4 devils[MAX_DEVILS];      // small whirls of sand: center in tiles, radius in tiles, strength 0..1
+    float  emberCount;      // number of glowing embers in use
+    float  emberGlow;       // brightness of embers, 0 = none
+    float  bloomGlow;       // brightness of the light of spice blooms, 0 = none
+    float  wormCount;       // number of points of sandworm tracks in use
+    float4 embers[MAX_EMBERS];      // glowing embers after explosions: center in tiles, radius in tiles, strength 0..1
+    float4 worm[MAX_WORM];          // tracks of burrowing sandworms: center in tiles, radius in tiles, strength 0..1 (1 = the worm is here now)
+    float  sonicCount;      // number of sonic waves in use
+    float3 unused3;
+    float4 sonic[MAX_SONIC];        // waves of sonic tanks: front in tiles, direction (length = strength)
 };
 
 struct PSInput {
@@ -60,7 +72,9 @@ float4 main(PSInput input) : SV_Target0 {
     float2 tile = firstTile + input.v_uv * tilesPerPicture;
     float2 mapPosition = tile * perMapSize;
     bool onMap = all(mapPosition == saturate(mapPosition));
-    float3 ground = groundTexture.Sample(groundSampler, mapPosition).rgb * onMap;
+    float4 groundHere = groundTexture.Sample(groundSampler, mapPosition);
+    float3 ground = groundHere.rgb * onMap;
+    float bloom = (1.0 - groundHere.a) * onMap;
 
     // a shock wave is a ring that runs outwards and pushes the picture away from the center; it is brighter where it pushes
     float2 push = 0.0;
@@ -103,9 +117,51 @@ float4 main(PSInput input) : SV_Target0 {
         float2 turned = float2(away.x * cos(angle) - away.y * sin(angle), away.x * sin(angle) + away.y * cos(angle));
         shift += turned - away;
     }
+    // a sandworm pushes a ridge of sand ahead of it under the surface; behind it the sand sinks back, rough and darker
+    float2 slope = 0.0;
+    float rough = 0.0;
+    int wormPoints = min((int)wormCount, MAX_WORM);
+    for(int w = 0; w < wormPoints; w++) {
+        float2 away = (tile - worm[w].xy) / worm[w].z;
+        float q = dot(away, away);
+        if(q < 4.0) {
+            float bell = exp(-3.0 * q);
+            float height = worm[w].w * worm[w].w;      // the ridge sinks faster than the sand calms down
+            slope += away * (bell * height);
+            rough = max(rough, bell * worm[w].w);
+        }
+    }
+    // the wave of a sonic tank pushes the air: ripples run ahead in its direction, behind it a widening wake
+    float pressure = 0.0;
+    int sonicInUse = min((int)sonicCount, MAX_SONIC);
+    for(int n = 0; n < sonicInUse; n++) {
+        float power = length(sonic[n].zw);
+        float2 heading = sonic[n].zw / max(power, 0.0001);
+        float2 away = tile - sonic[n].xy;
+        float along = dot(away, heading);            // ahead > 0, behind < 0
+        float across = dot(away, float2(-heading.y, heading.x));
+        float width = 0.35 + 0.3 * saturate(-along / 3.0);
+        float envelope = exp(-across * across / (width * width)) * ((along > 0.0) ? exp(-along * along * 8.0) : exp(along * 0.7));
+        if(envelope > 0.002) {
+            float ripple = sin(along * 9.0 - devilTime * 40.0) * envelope * power;
+            shift += heading * (ripple * 0.08);
+            pressure += ripple;
+        }
+    }
+    slope *= wormSand;
+    rough *= wormSand;
+    shift -= slope * 0.10;      // the ridge bulges: the picture moves outwards from it
     float2 uv = input.v_uv + (shift - push) / tilesPerPicture;
     float4 scene = sceneTexture.Sample(sceneSampler, uv) * input.v_color;
     scene.rgb += saturate(flash * 8.0) * 0.12 * onMap;
+    scene.rgb *= 1.0 + 0.06 * clamp(pressure, -1.0, 1.0);        // the crests of a sonic wave catch a little light
+    if(rough > 0.0) {
+        // the sun is in the north-west: that side of the ridge is bright, the other side in shadow
+        float light = clamp(dot(slope, float2(-0.6, -0.8)), -0.5, 0.5);
+        float clumps = noiseTexture.Sample(noiseSampler, tile * 3.5).b;      // the moved sand lies in small clumps
+        scene.rgb *= (1.0 + ((light > 0.0) ? 1.1 : 1.5) * light) *      // the shadow is deeper than the light is bright
+                     (1.0 - 0.10 * rough) * (1.0 + 0.45 * rough * (clumps - 0.55));
+    }
 
     float pixelSize = fwidth(tile.y);       // in tiles
     // spice glitters in the sun: a few cells of a fine grid flash for a moment, each at its own time
@@ -122,6 +178,30 @@ float4 main(PSInput input) : SV_Target0 {
         float2 a = abs(spot) / size;
         float star = exp(-dot(a, a) * 0.5) + 0.5 * exp(-a.x * 0.7 - a.y * a.y * 0.8) + 0.5 * exp(-a.y * 0.7 - a.x * a.x * 0.8);
         scene.rgb += float3(1.0, 0.86, 0.62) * saturate(star * blink * glitter);
+    }
+
+    // spice blooms breathe a warm light before they burst
+    if((bloomGlow > 0.0) && (bloom > 0.0)) {
+        float pulse = bloomGlow * smoothstep(0.0, 1.0, bloom) * (0.6 + 0.4 * sin(6.2831853 * frac(glitterTime * 0.4)));
+        scene.rgb += scene.rgb * float3(0.50, 0.26, 0.04) * pulse + float3(0.08, 0.035, 0.0) * pulse;
+    }
+
+    // where something was destroyed, embers glow in cracks and flicker; they also light what is next to them
+    int embersInUse = min((int)emberCount, MAX_EMBERS);
+    if(emberGlow > 0.0) {
+        for(int e = 0; e < embersInUse; e++) {
+            float distance = length(tile - embers[e].xy) / embers[e].z;
+            if(distance < 2.0) {
+                float flicker = 0.7 + 0.6 * noiseTexture.SampleLevel(noiseSampler, float2(frac(devilTime * 0.7), 0.37 * e + 0.11), 0.0).r;
+                float strength = embers[e].w * emberGlow * flicker;
+                float inside = saturate(1.0 - distance);
+                float cracks = smoothstep(0.55, 0.7, noiseTexture.SampleLevel(noiseSampler, tile * 0.2 + 0.13 * e, 0.0).b);
+                float near = saturate(1.0 - 0.5 * distance);
+                scene.rgb *= 1.0 - 0.5 * smoothstep(0.0, 0.6, inside) * embers[e].w * emberGlow;       // scorched ground
+                scene.rgb += scene.rgb * float3(0.40, 0.12, 0.02) * (near * near * strength);
+                scene.rgb += float3(1.0, 0.30, 0.05) * (pow(inside, 1.2) * (0.08 + 1.1 * cracks) * strength * 0.75);
+            }
+        }
     }
 
     // veils are long in the direction of the wind, grains are fine streaks inside of them; a storm also covers rock

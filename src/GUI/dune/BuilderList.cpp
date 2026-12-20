@@ -41,6 +41,7 @@
 #include <sstream>
 
 BuilderList::BuilderList(Uint32 builderObjectID) {
+    hdGrid = (HDUI::get() != nullptr);
     upButton.setHDArrow(-1);
     downButton.setHDArrow(1);
 
@@ -130,30 +131,73 @@ bool BuilderList::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
     } else {
         if(mouseLeftButton == getButton(x,y)) {
             // button released
-            assert(pBuilder);
-            if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(mouseLeftButton)] = 1.0f;
-            if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isWaitingToPlace() == true)) {
-                playBuilderClick();
-                if(currentGame->currentCursorMode == Game::CursorMode_Placing) {
-                    currentGame->setCursorMode(Game::CursorMode_Normal);
-                } else {
-                    currentGame->setCursorMode(Game::CursorMode_Placing);
-                }
-            } else if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isOnHold() == true)) {
-                playBuilderClick();
-                pBuilder->handleSetOnHoldClick(false);
-            } else {
-                if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) {
-                    playBuilderClick();
-                    pBuilder->handleProduceItemClick(getItemIDFromIndex(mouseLeftButton), SDL_GetModState() & SDL_KMOD_SHIFT);
-                }
-            }
+            activateButton(mouseLeftButton);
         }
 
         mouseLeftButton = -1;
     }
 
     return true;
+}
+
+void BuilderList::activateButton(int index) {
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder == nullptr || index < 0) {
+        return;
+    }
+    if(getItemIDFromIndex(index) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(index)] = 1.0f;
+    if((getItemIDFromIndex(index) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isWaitingToPlace() == true)) {
+        playBuilderClick();
+        if(currentGame->currentCursorMode == Game::CursorMode_Placing) {
+            currentGame->setCursorMode(Game::CursorMode_Normal);
+        } else {
+            currentGame->setCursorMode(Game::CursorMode_Placing);
+        }
+    } else if((getItemIDFromIndex(index) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isOnHold() == true)) {
+        playBuilderClick();
+        pBuilder->handleSetOnHoldClick(false);
+    } else {
+        if(getItemIDFromIndex(index) != ItemID_Invalid) {
+            playBuilderClick();
+            pBuilder->handleProduceItemClick(getItemIDFromIndex(index), SDL_GetModState() & SDL_KMOD_SHIFT);
+        }
+    }
+}
+
+bool BuilderList::activateHotkeySlot(int column, int row) {
+    BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
+    if(pBuilder == nullptr || column >= getColumns()) {
+        return false;
+    }
+    StarPort* pStarport = dynamic_cast<StarPort*>(pBuilder);
+    if(pStarport && (pStarport->okToOrder() == false)) {
+        return true;    // the key belongs to the list, there is just nothing to order right now
+    }
+    const int slot = row * getColumns() + column;
+    if(slot >= getNumButtons(getSize().y)) {
+        return false;
+    }
+    const int index = currentListPos + slot;
+    if(index >= static_cast<int>(pBuilder->getBuildList().size())) {
+        return true;
+    }
+    activateButton(index);
+    return true;
+}
+
+std::string BuilderList::getHotkeyName(int slot) const {
+    // the build grid uses the left hand block of the keyboard by key position (Q W E / A S D / Z X C on a US keyboard);
+    // the plate shows the letter printed on that key of the player's keyboard (QWERTZ: Y instead of Z, AZERTY: A Z E / Q S D / W X C)
+    static constexpr SDL_Scancode keys[3][3] = { { SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E },
+                                                 { SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D },
+                                                 { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C } };
+    const int column = slot % getColumns();
+    const int row = slot / getColumns();
+    if(row >= 3 || column >= 3) {
+        return std::string();
+    }
+    const char* name = SDL_GetKeyName(SDL_GetKeyFromScancode(keys[row][column], SDL_KMOD_NONE, false));
+    return (name != nullptr) ? std::string(name) : std::string();
 }
 
 bool BuilderList::handleMouseRight(Sint32 x, Sint32 y, bool pressed) {
@@ -257,7 +301,7 @@ void BuilderList::drawHD(Point position) {
             if((i >= currentListPos) && (i < currentListPos + getNumButtons(getSize().y))) {
                 const Point buttonPos = getButtonPosition(i - currentListPos);
                 const SDL_FRect slot = { static_cast<float>(position.x + buttonPos.x), static_cast<float>(position.y + buttonPos.y),
-                                         static_cast<float>(BUILDERBTN_WIDTH), static_cast<float>(BUILDERBTN_HEIGHT) };
+                                         static_cast<float>(getButtonWidth()), static_cast<float>(getButtonHeight()) };
 
                 const bool bCurrent = (buildItem.itemID == pBuilder->getCurrentProducedItem());
                 const bool bReady = bCurrent && pBuilder->isWaitingToPlace();
@@ -286,7 +330,15 @@ void BuilderList::drawHD(Point position) {
                 if(bUnavailable) glow.a = 0;
                 else if(bReady) glow.a = static_cast<Uint8>(150.0f + 105.0f * readyPulse);  // ready: the edge breathes
                 else glow.a = static_cast<Uint8>(110.0f + 145.0f * fade);
-                pUI->drawPart(part, slot, glow);
+                // HUD variant A: brass slot frames (Grafik); the ready frame carries the house color
+                std::string frameArt = "slot_frame_normal";
+                if(bUnavailable) frameArt = "slot_frame_disabled";
+                else if(bReady) frameArt = "slot_frame_active_" + HDUI::getHudHouseName();
+                else if(bHovered && mouseLeftButton == i) frameArt = "slot_frame_pressed";
+                else if(bHovered) frameArt = "slot_frame_hover";
+                if(!pUI->drawHud(frameArt, slot, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) {
+                    pUI->drawPart(part, slot, glow);
+                }
 
                 // the picture inside the slot, a little smaller so the metal edge stays visible
                 SDL_Texture* pHDPicture = HDItemPictures::get(buildItem.itemID, pBuilder->getOwner()->getHouseID());
@@ -329,10 +381,10 @@ void BuilderList::drawHD(Point position) {
                 if(isStructure(buildItem.itemID)) {
                     // HD size grid: 3 x 3 cells on a dark plate, the cells the structure covers in sand
                     const Coord size = getStructureSize(buildItem.itemID);
-                    constexpr float CELL = 6.0f;
+                    const float CELL = hdGrid ? 4.0f : 6.0f;
                     constexpr float GAP = 1.0f;
-                    const float gridX = slot.x + 6.0f;
-                    const float gridY = slot.y + 6.0f;
+                    const float gridX = slot.x + (hdGrid ? 5.0f : 6.0f);
+                    const float gridY = slot.y + (hdGrid ? 5.0f : 6.0f);
                     const SDL_FRect plate = { gridX - 2.0f, gridY - 2.0f, 3 * CELL + 2 * GAP + 4.0f, 3 * CELL + 2 * GAP + 4.0f };
                     const SDL_Color field = pUI->getColor("field");
                     const SDL_Color sandHi = pUI->getColor("sand_hi");
@@ -359,6 +411,13 @@ void BuilderList::drawHD(Point position) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
                 SDL_RenderFillRect(renderer, &strip);
                 pUI->drawText(std::to_string(buildItem.price), HDUI::Title, 12.0f, white, strip, HDUI::Align::Center);
+
+                // hotkey plate at the left end of the price strip (Q W E / A S D / Z X C)
+                if(const std::string hotkey = getHotkeyName(i - currentListPos); !hotkey.empty()) {
+                    const SDL_FRect keyPlate = { strip.x + 1.0f, strip.y + 1.5f, 9.0f, 9.0f };
+                    if(!pUI->drawHud("hotkey_plate", keyPlate, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) pUI->drawPart(HDUI::PlateSand, keyPlate);
+                    pUI->drawText(hotkey, HDUI::Title, 7.0f, pUI->getColor("text_sand"), keyPlate, HDUI::Align::Center);
+                }
 
                 if(bUnavailable) {
                     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);
@@ -407,7 +466,7 @@ void BuilderList::drawHD(Point position) {
                 if(buildItem.num > 0) {
                     // queue count in a small sand plate at the top right
                     const SDL_FRect plate = { slot.x + slot.w - 16.0f, slot.y + 3.0f, 13.0f, 12.0f };
-                    pUI->drawPart(HDUI::PlateSand, plate);
+                    if(!pUI->drawHud("hotkey_plate", plate, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) pUI->drawPart(HDUI::PlateSand, plate);
                     pUI->drawText(std::to_string(buildItem.num), HDUI::Title, 11.0f, pUI->getColor("text_sand"), plate, HDUI::Align::Center);
                 }
             }
@@ -577,7 +636,7 @@ void BuilderList::drawOverlay(Point position) {
 
         if(HDUI* pUI = HDUI::get()) {
             const SDL_FPoint screen = HDUI::getLogicalScreenSize();
-            pUI->drawTooltip(text, static_cast<float>(position.x + getButtonPosition(btn).x - 6), static_cast<float>(position.y + lastMousePos.y),
+            pUI->drawTooltip(text, static_cast<float>(position.x + BUILDERBTN_SPACING - 6), static_cast<float>(position.y + lastMousePos.y),
                              1.0f, 0.5f, screen.x, screen.y);
             return;
         }
@@ -598,14 +657,15 @@ void BuilderList::drawOverlay(Point position) {
 
 
 void BuilderList::resize(Uint32 width, Uint32 height) {
-    setWidgetGeometry(  &upButton,Point( (WIDGET_WIDTH - ARROWBTN_WIDTH)/2,-2),upButton.getSize());
+    const int listWidth = getListWidth(width);
+    setWidgetGeometry(  &upButton,Point( (listWidth - ARROWBTN_WIDTH)/2,-2),upButton.getSize());
     setWidgetGeometry(  &downButton,
-                        Point( (WIDGET_WIDTH - ARROWBTN_WIDTH)/2, getRealHeight(height) - ARROWBTN_HEIGHT - ORDERBTN_HEIGHT - BUILDERBTN_SPACING + 2),
+                        Point( (listWidth - ARROWBTN_WIDTH)/2, getRealHeight(height) - ARROWBTN_HEIGHT - ORDERBTN_HEIGHT - BUILDERBTN_SPACING + 2),
                         downButton.getSize());
 
     setWidgetGeometry(  &orderButton,
                         Point( 0, getRealHeight(height) - ORDERBTN_HEIGHT + 2),
-                        Point(WIDGET_WIDTH,ORDERBTN_HEIGHT));
+                        Point(listWidth,ORDERBTN_HEIGHT));
 
     StaticContainer::resize(width,height);
 
@@ -623,8 +683,11 @@ void BuilderList::resize(Uint32 width, Uint32 height) {
         if(currentProducedItemIter != buildList.end()) {
             const int shiftFromTopPos = 1;
             int biggestLegalPosition = ((int)buildList.size()) - getNumButtons(getSize().y);
+            // the grid scrolls by whole rows: round up, so the last item can still be reached with an odd number of items
+            biggestLegalPosition = ((std::max(0, biggestLegalPosition) + getColumns() - 1) / getColumns()) * getColumns();
             int currentProducedItemPos = std::distance(buildList.begin(), currentProducedItemIter);
-            currentListPos = std::max(0, std::min(currentProducedItemPos-shiftFromTopPos,biggestLegalPosition));
+            currentListPos = std::max(0, std::min(currentProducedItemPos-shiftFromTopPos*getColumns(),biggestLegalPosition));
+            currentListPos -= currentListPos % getColumns();    // the grid scrolls by whole rows
         }
     }
 }
@@ -635,14 +698,14 @@ int BuilderList::getRealHeight(int height) {
     tmp -= BUILDERBTN_SPACING;
     tmp -= ORDERBTN_HEIGHT;
     tmp -= BUILDERBTN_SPACING;
-    int numButtons = tmp / (BUILDERBTN_HEIGHT + BUILDERBTN_SPACING);
+    int numRows = tmp / (getButtonHeight() + BUILDERBTN_SPACING);
 
-    return numButtons * (BUILDERBTN_HEIGHT + BUILDERBTN_SPACING) + 3*BUILDERBTN_SPACING + 2*ARROWBTN_HEIGHT + ORDERBTN_HEIGHT + BUILDERBTN_SPACING;
+    return numRows * (getButtonHeight() + BUILDERBTN_SPACING) + 3*BUILDERBTN_SPACING + 2*ARROWBTN_HEIGHT + ORDERBTN_HEIGHT + BUILDERBTN_SPACING;
 }
 
 void BuilderList::onUp() {
     if(currentListPos > 0) {
-        currentListPos--;
+        currentListPos = std::max(0, currentListPos - getColumns());
     }
 }
 
@@ -650,7 +713,7 @@ void BuilderList::onDown() {
     BuilderBase* pBuilder = dynamic_cast<BuilderBase*>(currentGame->getObjectManager().getObject(builderObjectID));
 
     if(pBuilder && (currentListPos < ((int)pBuilder->getBuildList().size()) - getNumButtons(getSize().y))) {
-        currentListPos++;
+        currentListPos += getColumns();
     }
 }
 
@@ -667,13 +730,15 @@ int BuilderList::getNumButtons(int height) {
     tmp -= BUILDERBTN_SPACING;
     tmp -= ORDERBTN_HEIGHT;
     tmp -= BUILDERBTN_SPACING;
-    return tmp / (BUILDERBTN_HEIGHT + BUILDERBTN_SPACING);
+    return (tmp / (getButtonHeight() + BUILDERBTN_SPACING)) * getColumns();
 }
 
 Point BuilderList::getButtonPosition(int BtnNumber) {
-    return Point(BUILDERBTN_SPACING,
+    const int column = BtnNumber % getColumns();
+    const int row = BtnNumber / getColumns();
+    return Point(BUILDERBTN_SPACING + column*(getButtonWidth()+BUILDERBTN_SPACING),
                     ARROWBTN_HEIGHT+2*BUILDERBTN_SPACING
-                    + BtnNumber*(BUILDERBTN_HEIGHT+BUILDERBTN_SPACING));
+                    + row*(getButtonHeight()+BUILDERBTN_SPACING));
 
 }
 
@@ -684,9 +749,9 @@ int BuilderList::getButton(int x, int y) {
         for(int i = 0; i < (int) pBuilder->getBuildList().size(); i++) {
             if((i >= currentListPos) && (i < currentListPos+getNumButtons(getSize().y) )) {
                 if(     (x >= getButtonPosition(i - currentListPos).x)
-                    &&  (x < getButtonPosition(i - currentListPos).x + BUILDERBTN_WIDTH)
+                    &&  (x < getButtonPosition(i - currentListPos).x + getButtonWidth())
                     &&  (y >= getButtonPosition(i - currentListPos).y)
-                    &&  (y < getButtonPosition(i - currentListPos).y + BUILDERBTN_HEIGHT)) {
+                    &&  (y < getButtonPosition(i - currentListPos).y + getButtonHeight())) {
 
                     return i;
                 }

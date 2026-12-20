@@ -49,6 +49,9 @@ public:
     */
     void draw(Point position) override;
 
+    /// HD build tabs: a click on a tab selects a builder of that kind (the next one on repeated clicks)
+    bool handleMouseLeft(Sint32 x, Sint32 y, bool pressed) override;
+
     /// true if (x, y) is on an HD overlay inside the map area (control group bar); such clicks do not reach the map
     bool isOnHDOverlay(int x, int y) const {
         return controlGroupBar.isOnSlot(x - controlGroupBarPosition.x, y - controlGroupBarPosition.y);
@@ -85,6 +88,13 @@ public:
     RadarView& getRadarView() { return radarView; };
 
     /**
+        Build grid hotkeys (HUD variant A, HD look only): with one builder selected, the keys Q W E / A S D / Z X C
+        (by key position, so they sit the same on QWERTZ and AZERTY) act like a click on the visible build slot.
+        \return true if the key was used
+    */
+    bool handleBuildHotkey(SDL_Scancode scancode);
+
+    /**
         Returns the chat manager
         \return the chat manager
     */
@@ -98,6 +108,13 @@ public:
 
 private:
     void removeOldContainer();
+
+    /// where the object interface (build list, unit commands) sits: in the HD look it uses the whole side bar width
+    /// below the credits and power rows, in the classic look the original place beside the two indicator bars
+    SDL_Rect getObjectContainerRect() const;
+
+    /// places the widgets that move between the classic and the HD layout; called whenever F8 switched the look
+    void applyLayout();
 
 
     ObjectInterface*    pObjectContainer;       ///< The container holding information about the currently selected unit/structure
@@ -122,8 +139,14 @@ private:
 
     /// HD look (F8): metal panels instead of the classic bars; credits, power and spice in the HD style
     void drawHDIndicators();
+
+    /// HD build tabs (HUD variant A): one tab per kind of own builder below the power row
+    struct BuildTab { int itemID; std::vector<Uint32> builders; SDL_FRect rect; };
+    std::vector<BuildTab> getHDBuildTabs() const;
+    void drawHDBuildTabs();
     float               hdShownCredits = -1.0f; ///< HD look: the credits counter rolls toward the real value
     float               hdCreditsFlash = 0.0f;  ///< HD look: > 0 after a gain (green), < 0 after a payment (warn), fades to 0
     Uint64              hdLastDrawTicks = 0;
+    int                 layoutHD = -1;              ///< look the layout was made for: -1 none yet, 0 classic, 1 HD
 };
     #endif // GAMEINTERFACE_H

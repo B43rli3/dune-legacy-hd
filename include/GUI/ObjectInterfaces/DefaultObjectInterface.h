@@ -125,11 +125,11 @@ protected:
         this->objectID = objectID;
         itemID = pObject->getItemID();
 
-        addWidget(&topBox,Point(0,0),Point(SIDEBARWIDTH - 25,80));
+        addWidget(&topBox,Point(0,0),Point(getInterfaceWidth(),80));
 
-        addWidget(&mainHBox,Point(0,80),Point(SIDEBARWIDTH - 25,getRendererHeight() - 80 - 148));
+        addWidget(&mainHBox,Point(0,80),Point(getInterfaceWidth(),getMainHeight()));
 
-        topBox.addWidget(&topBoxHBox,Point(0,22),Point(SIDEBARWIDTH - 25,58));
+        topBox.addWidget(&topBoxHBox,Point(0,22),Point(getInterfaceWidth(),58));
 
         topBoxHBox.addWidget(Spacer::create());
         topBoxHBox.addWidget(&objPicture);

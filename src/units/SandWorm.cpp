@@ -140,6 +140,9 @@ bool Sandworm::attack() {
             drawnFrame = 0;
             attackFrameTimer = SANDWORM_ATTACKFRAMETIME;
             throwUpSand(58.0f, 1.5f, 24);
+            if(isVisible(pLocalHouse->getTeamID())) {
+                currentGame->getParticleSystem().addSandFountain(realX.toFloat(), realY.toFloat(), currentGame->getGameCycleCount());
+            }
             primaryWeaponTimer = getWeaponReloadTime();
             return true;
         }
@@ -394,6 +397,9 @@ bool Sandworm::update() {
             }
             lastLocs[0].x = lround(realX);
             lastLocs[0].y = lround(realY);
+            if(moving) {
+                currentGame->getParticleSystem().addWormTrack(getObjectID(), realX.toFloat(), realY.toFloat(), currentGame->getGameCycleCount());
+            }
             shimmerOffsetIndex = ((currentGame->getGameCycleCount() + getObjectID()) % 48)/6;
             if((currentGame->getGameCycleCount() + getObjectID()) % 5 == 0) {
                 throwUpSand(0.0f, 1.2f, 1);
