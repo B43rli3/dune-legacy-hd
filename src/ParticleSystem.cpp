@@ -962,9 +962,12 @@ void ParticleSystem::addContrails(float x, float y, float angle, float speed, fl
     if(!isEnabled() || (strength <= 0.0f) || (speed < 1.5f)) {
         return;     // hovering or landing aircraft leave no trails
     }
+    if(Tile::isWorldPosHiddenInHD(x, y)) {
+        return;     // nothing at all for an aircraft in the fog, not even a number of the random generator: it would give it away
+    }
     const float forwardX = std::cos(angle);
     const float forwardY = -std::sin(angle);
-    const float alpha = 0.16f * strength * std::min(1.0f, (speed - 1.5f) / 2.0f);
+    const float alpha = 0.26f * strength * std::min(1.0f, (speed - 1.5f) / 2.0f);
     for(int side = -1; side <= 1; side += 2) {
         Particle p;
         p.kind = Kind::Smoke;
@@ -975,8 +978,8 @@ void ParticleSystem::addContrails(float x, float y, float angle, float speed, fl
         p.alpha = alpha;
         p.x = x - forwardX * 0.25f * span - forwardY * side * span;
         p.y = y - forwardY * 0.25f * span + forwardX * side * span;
-        p.size0 = 3.0f;
-        p.size1 = 10.0f;
+        p.size0 = 3.5f;
+        p.size1 = 13.0f;
         p.rotation = random(0.0f, 6.28f);
         p.birth = cycle;
         p.life = static_cast<Uint32>(random(26.0f, 36.0f));
