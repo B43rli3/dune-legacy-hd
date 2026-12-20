@@ -175,6 +175,108 @@ float chevronShape(V2 p) {
     return std::min(capsule(p, V2{ 8.0f, 12.0f }, V2{ 16.0f, 20.5f }, 2.8f), capsule(p, V2{ 16.0f, 20.5f }, V2{ 24.0f, 12.0f }, 2.8f));
 }
 
+
+/// arrow to the left out of an open door frame
+float exitShape(V2 p) {
+    float d = capsule(p, V2{ 14.0f, 5.0f }, V2{ 27.0f, 5.0f }, 1.5f);
+    d = std::min(d, capsule(p, V2{ 27.0f, 5.0f }, V2{ 27.0f, 27.0f }, 1.5f));
+    d = std::min(d, capsule(p, V2{ 27.0f, 27.0f }, V2{ 14.0f, 27.0f }, 1.5f));
+    d = std::min(d, capsule(p, V2{ 21.0f, 16.0f }, V2{ 5.0f, 16.0f }, 1.7f));
+    d = std::min(d, capsule(p, V2{ 5.0f, 16.0f }, V2{ 11.0f, 10.0f }, 1.7f));
+    d = std::min(d, capsule(p, V2{ 5.0f, 16.0f }, V2{ 11.0f, 22.0f }, 1.7f));
+    return d;
+}
+
+/// sheet of paper with a folded corner
+float newMapShape(V2 p) {
+    static const std::vector<V2> page = { { 7.0f, 3.5f }, { 19.0f, 3.5f }, { 25.5f, 10.0f }, { 25.5f, 28.5f }, { 7.0f, 28.5f } };
+    static const std::vector<V2> fold = { { 18.0f, 4.0f }, { 18.0f, 11.0f }, { 25.0f, 11.0f } };
+    const float d = polygon(p, page) - 0.4f;
+    return std::max(d, -(polygon(p, fold) + 0.9f));
+}
+
+/// folder
+float loadShape(V2 p) {
+    static const std::vector<V2> back = { { 3.5f, 7.5f }, { 12.0f, 7.5f }, { 14.5f, 10.5f }, { 28.5f, 10.5f }, { 28.5f, 26.5f }, { 3.5f, 26.5f } };
+    static const std::vector<V2> front = { { 3.5f, 26.5f }, { 7.0f, 14.5f }, { 30.0f, 14.5f }, { 26.5f, 26.5f } };
+    const float d = polygon(p, back) - 0.4f;
+    // the front flap is cut out by a thin gap so both parts read
+    const float f = polygon(p, front) - 0.4f;
+    return std::min(std::max(d, -(f + 1.2f)), f);
+}
+
+/// disk with a label and a shutter
+float saveShape(V2 p) {
+    static const std::vector<V2> disk = { { 4.0f, 4.0f }, { 23.5f, 4.0f }, { 28.0f, 8.5f }, { 28.0f, 28.0f }, { 4.0f, 28.0f } };
+    const float d = polygon(p, disk) - 0.4f;
+    const float shutter = box(p, V2{ 15.0f, 8.5f }, V2{ 6.0f, 3.2f });
+    const float label = box(p, V2{ 16.0f, 21.0f }, V2{ 8.0f, 4.5f });
+    return std::max(d, -std::min(shutter, label));
+}
+
+/// curved arrow: an upper half circle ending in an arrow head (mirrored for redo)
+float undoShape(V2 p) {
+    const V2 c = { 17.0f, 19.0f };
+    const float r = 8.5f;
+    const float arc = (p.y <= c.y) ? ring(p, c, r, 3.2f) : disc(p, V2{ c.x + r, c.y }, 1.6f);
+    float d = std::min(arc, capsule(p, V2{ c.x + r, c.y }, V2{ c.x + r - 1.0f, 26.0f }, 1.6f));
+    // head on the left end, pointing down
+    static const std::vector<V2> head = { { c.x - r - 6.5f, c.y - 1.0f }, { c.x - r + 6.5f, c.y - 1.0f }, { c.x - r, c.y + 7.0f } };
+    d = std::min(d, polygon(p, head) - 0.4f);
+    return d;
+}
+
+/// two persons
+float playersShape(V2 p) {
+    float d = std::min(disc(p, V2{ 11.5f, 10.0f }, 4.2f), disc(p, V2{ 21.5f, 11.5f }, 3.8f));
+    const float body1 = std::max(disc(p, V2{ 11.5f, 26.0f }, 9.0f), p.y - 27.5f);
+    const float body2 = std::max(disc(p, V2{ 22.0f, 26.5f }, 8.0f), p.y - 27.5f);
+    d = std::min(d, std::min(body1, body2 + 0.0f));
+    return d;
+}
+
+/// gear wheel
+float settingsShape(V2 p) {
+    const V2 c = { 16.0f, 16.0f };
+    float d = disc(p, c, 9.0f);
+    for(int i = 0; i < 8; i++) {
+        const float a = i * 3.14159265f / 4.0f;
+        const V2 dir = { std::cos(a), std::sin(a) };
+        d = std::min(d, capsule(p, V2{ c.x + dir.x * 8.0f, c.y + dir.y * 8.0f }, V2{ c.x + dir.x * 12.0f, c.y + dir.y * 12.0f }, 2.2f));
+    }
+    return std::max(d, -disc(p, c, 3.6f));
+}
+
+/// crate with cross braces
+float choamShape(V2 p) {
+    const float outer = box(p, V2{ 16.0f, 17.0f }, V2{ 11.5f, 10.5f }) - 0.5f;
+    float braces = box(p, V2{ 16.0f, 17.0f }, V2{ 8.5f, 7.5f });
+    braces = std::max(braces, -std::min(capsule(p, V2{ 7.5f, 9.5f }, V2{ 24.5f, 24.5f }, 1.4f), capsule(p, V2{ 24.5f, 9.5f }, V2{ 7.5f, 24.5f }, 1.4f)));
+    return std::max(outer, -braces);
+}
+
+/// flag on a pole
+float teamsShape(V2 p) {
+    static const std::vector<V2> flag = { { 9.5f, 4.5f }, { 27.0f, 8.0f }, { 22.0f, 12.0f }, { 27.0f, 16.5f }, { 9.5f, 18.0f } };
+    return std::min(capsule(p, V2{ 8.0f, 4.0f }, V2{ 8.0f, 28.5f }, 1.6f), polygon(p, flag) - 0.4f);
+}
+
+/// mirror modes: a frame with the mirror line(s)
+float mirrorShape(V2 p, int mode) {
+    float d = std::abs(box(p, V2{ 16.0f, 16.0f }, V2{ 11.0f, 11.0f })) - 1.3f;
+    if(mode == 1 || mode == 3) {
+        d = std::min(d, capsule(p, V2{ 16.0f, 4.0f }, V2{ 16.0f, 28.0f }, 1.3f));
+    }
+    if(mode == 2 || mode == 3) {
+        d = std::min(d, capsule(p, V2{ 4.0f, 16.0f }, V2{ 28.0f, 16.0f }, 1.3f));
+    }
+    if(mode == 4) {
+        d = std::min(d, capsule(p, V2{ 5.0f, 27.0f }, V2{ 27.0f, 5.0f }, 1.1f));
+        d = std::min(d, disc(p, V2{ 16.0f, 16.0f }, 3.0f));
+    }
+    return d;
+}
+
 struct Style {
     std::function<float(V2)> shape;
     SDL_Color color;        ///< middle tone of the fill; lighter at the top, darker at the bottom
@@ -200,6 +302,21 @@ Style getStyle(HDIcon icon) {
         case HDIcon::Chevron:       return { chevronShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
         case HDIcon::ChevronUp:     return { [](V2 p) { return chevronShape(V2{ p.x, 32.0f - p.y }); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
         case HDIcon::Check:         return { checkShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Exit:          return { exitShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::NewMap:        return { newMapShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Load:          return { loadShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Save:          return { saveShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Undo:          return { undoShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Redo:          return { [](V2 p) { return undoShape(V2{ 32.0f - p.x, p.y }); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Players:       return { playersShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Settings:      return { settingsShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Choam:         return { choamShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Teams:         return { teamsShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::MirrorNone:        return { [](V2 p) { return mirrorShape(p, 0); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
+        case HDIcon::MirrorHorizontal:  return { [](V2 p) { return mirrorShape(p, 1); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
+        case HDIcon::MirrorVertical:    return { [](V2 p) { return mirrorShape(p, 2); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
+        case HDIcon::MirrorBoth:        return { [](V2 p) { return mirrorShape(p, 3); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
+        case HDIcon::MirrorPoint:       return { [](V2 p) { return mirrorShape(p, 4); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.2f };
         default:                    return { arrowShape, SDL_Color{ 255, 255, 255, 255 }, 1.3f };
     }
 }
