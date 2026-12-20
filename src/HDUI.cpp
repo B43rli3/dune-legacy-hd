@@ -473,6 +473,17 @@ SDL_Color HDUI::getColor(const std::string& name) const {
     return (iter != colors.end()) ? iter->second : SDL_Color{ 255, 255, 255, 255 };
 }
 
+SDL_Color HDUI::getRelationColor(const House* owner) const {
+    if(owner == nullptr || pLocalHouse == nullptr || owner == pLocalHouse) {
+        return getColor("ok");
+    }
+    if(owner->getTeamID() == pLocalHouse->getTeamID()) {
+        auto iter = colors.find("ally");
+        return (iter != colors.end()) ? iter->second : SDL_Color{ 242, 210, 74, 255 };
+    }
+    return getColor("bad");
+}
+
 SDL_Color HDUI::getGlowColor(int house) const {
     if(house < 0 && currentGame != nullptr && pLocalHouse != nullptr) {
         house = pLocalHouse->getHouseID();

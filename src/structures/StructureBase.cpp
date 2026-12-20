@@ -280,7 +280,7 @@ void StructureBase::drawHDHover() {
     // HD look: faint brackets and the health bar of the structure under the mouse
     const SDL_FRect rect = { static_cast<float>(screenborder->world2screenX(realX)), static_cast<float>(screenborder->world2screenY(realY)),
                              static_cast<float>(getWidth(graphic[currentZoomlevel]) / numImagesX), static_cast<float>(getHeight(graphic[currentZoomlevel]) / numImagesY) };
-    SDL_Color c = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+    SDL_Color c = pUI->getRelationColor(getOwner());
     c.a = 110;
     HDUI::drawSelectionBrackets(rect, c);
     const float health = (getHealth() / getMaxHealth()).toFloat();
@@ -297,7 +297,7 @@ void StructureBase::drawSelectionBox() {
     if(HDUI* pUI = HDUI::get()) {
         // HD look: soft brackets in the selection color, segmented health bar above the structure
         const SDL_FRect rect = { static_cast<float>(dest.x), static_cast<float>(dest.y), static_cast<float>(dest.w), static_cast<float>(dest.h) };
-        SDL_Color c = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+        SDL_Color c = pUI->getRelationColor(getOwner());
         c.a = 230;
         HDUI::drawSelectionBrackets(rect, c);
         const float health = (getHealth() / getMaxHealth()).toFloat();
