@@ -84,7 +84,13 @@ public:
             }
             SDL_RenderGeometry(renderer, nullptr, v, 3, nullptr, 0);
         } else {
-            pUI->drawText(hdLabel, HDUI::Title, std::clamp(rect.h * 0.55f, 11.0f, 20.0f), textColor, textRect);
+            // long texts ("Verlassen") get a smaller font, so they stay inside the button
+            float sizePx = std::clamp(rect.h * 0.55f, 11.0f, 20.0f);
+            const float maxWidth = rect.w - 14.0f;
+            while((sizePx > 9.0f) && (pUI->getTextWidth(hdLabel, HDUI::Title, sizePx) > maxWidth)) {
+                sizePx -= 0.5f;
+            }
+            pUI->drawText(hdLabel, HDUI::Title, sizePx, textColor, textRect);
         }
     }
 

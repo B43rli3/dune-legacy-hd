@@ -23,6 +23,9 @@
 #include <FileClasses/GFXManager.h>
 #include <FileClasses/TextManager.h>
 #include <FileClasses/Palfile.h>
+#include <HDUI.h>
+#include <misc/format.h>
+#include <sand.h>
 
 HouseChoiceInfoMenu::HouseChoiceInfoMenu(int newHouse) : MentatMenu(HOUSE_INVALID)
 {
@@ -49,6 +52,18 @@ HouseChoiceInfoMenu::HouseChoiceInfoMenu(int newHouse) : MentatMenu(HOUSE_INVALI
 
     SDL_Texture* pQuestionTexture = pGFXManager->getUIGraphic(UI_MentatHouseChoiceInfoQuestion, newHouse);
     questionLabel.setTexture(pQuestionTexture);
+    questionLabel.setHDDraw([newHouse](const SDL_FRect& rect) {
+        // HD look: the question in the title font instead of the pixel letters of the original
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr) {
+            return false;
+        }
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawTitle(fmt::sprintf(_("Do you want to fight for House %s?"), getHouseNameByNumber(static_cast<HOUSETYPE>(newHouse))),
+                       24.0f, rect, glow);
+        return true;
+    });
     windowWidget.addWidget(&questionLabel, Point(0,0), getTextureSize(pQuestionTexture));
     questionLabel.setVisible(false);
 
@@ -61,6 +76,7 @@ HouseChoiceInfoMenu::HouseChoiceInfoMenu(int newHouse) : MentatMenu(HOUSE_INVALI
     SDL_Texture* pMentatYesPressed = pGFXManager->getUIGraphic(UI_MentatYes_Pressed);
 
     yesButton.setTextures(pMentatYes, pMentatYesPressed);
+    yesButton.setHDLabel(_("Yes"));
     yesButton.setEnabled(false);
     yesButton.setVisible(false);
     yesButton.setOnClick(std::bind(&HouseChoiceInfoMenu::onYes, this));
@@ -70,6 +86,7 @@ HouseChoiceInfoMenu::HouseChoiceInfoMenu(int newHouse) : MentatMenu(HOUSE_INVALI
     SDL_Texture* pMentatNoPressed = pGFXManager->getUIGraphic(UI_MentatNo_Pressed);
 
     noButton.setTextures(pMentatNo, pMentatNoPressed);
+    noButton.setHDLabel(_("No"));
     noButton.setEnabled(false);
     noButton.setVisible(false);
     noButton.setOnClick(std::bind(&HouseChoiceInfoMenu::onNo, this));

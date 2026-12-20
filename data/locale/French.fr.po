@@ -1986,7 +1986,7 @@ msgstr ""
 
 #: src/MapEditor/ReinforcementsWindow.cpp:166
 msgid "Repeat"
-msgstr ""
+msgstr "Répéter"
 
 #: src/MapEditor/ReinforcementsWindow.cpp:258 src/MapEditor/TeamsWindow.cpp:251
 msgid "Dune2-compatible maps support only up to 16 entries!"
@@ -3018,3 +3018,13 @@ msgstr "Paramètres de jeu par défaut"
 
 msgid "Screen shake"
 msgstr "Tremblement de l'écran"
+
+msgid "Exit"
+msgstr "Quitter"
+
+msgid "Proceed"
+msgstr "Continuer"
+
+#, c-format
+msgid "Do you want to fight for House %s?"
+msgstr "Voulez-vous combattre pour la Maison %s ?"

@@ -20,6 +20,7 @@
 
 #include "MentatMenu.h"
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/dune/AnimationLabel.h>
 
 #define BRIEFING        0
@@ -43,8 +44,8 @@ private:
     void onProcced();
     int mission;
     int type;
-    PictureButton   proccedButton;
-    PictureButton   repeatButton;
+    HDPictureButton proccedButton;
+    HDPictureButton repeatButton;
     AnimationLabel  animation;
 };
 

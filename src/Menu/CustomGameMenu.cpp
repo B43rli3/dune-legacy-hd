@@ -37,6 +37,7 @@
 #include <GameInitSettings.h>
 
 #include <globals.h>
+#include <HDUI.h>
 #include <mod/ModManager.h>
 
 #include <memory>
@@ -55,6 +56,7 @@ CustomGameMenu::CustomGameMenu(bool multiplayer, bool LANServer)
 
     captionLabel.setText(bMultiplayer ? (bLANServer ? _("LAN Game") : _("Internet Game")) : _("Custom Game"));
     captionLabel.setAlignment(Alignment_HCenter);
+    captionLabel.setHDTitle(true);
     mainVBox.addWidget(&captionLabel, 24);
     mainVBox.addWidget(VSpacer::create(24));
 
@@ -113,6 +115,15 @@ CustomGameMenu::CustomGameMenu(bool multiplayer, bool LANServer)
     mainHBox.addWidget(&rightVBox, 180);
     mainHBox.addWidget(Spacer::create(), 0.05);
     minimap.setSurface( GUIStyle::getInstance().createButtonSurface(130,130,_("Choose map"), true, false) );
+    minimap.setHDDraw([](const SDL_FRect& rect) {
+        // HD look: the map preview sits in a dark field with a metal edge, the preview itself stays
+        if(HDUI* pUI = HDUI::get()) {
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = 120;
+            pUI->drawPart(HDUI::Field, SDL_FRect{ rect.x - 7.0f, rect.y - 7.0f, rect.w + 14.0f, rect.h + 14.0f }, glow);
+        }
+        return false;
+    });
     rightVBox.addWidget(&minimap);
 
     rightVBox.addWidget(VSpacer::create(10));

@@ -49,6 +49,7 @@ CustomGameStatsMenu::CustomGameStatsMenu() : MenuBase()
     captionLabel.setText(getBasename(currentGame->getGameInitSettings().getFilename(), true));
     captionLabel.setTextColor(localHouseColor);
     captionLabel.setAlignment(Alignment_HCenter);
+    captionLabel.setHDTitle(true);
     mainVBox.addWidget(&captionLabel, 24);
     mainVBox.addWidget(VSpacer::create(24));
 
