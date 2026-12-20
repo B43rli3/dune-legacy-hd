@@ -35,6 +35,8 @@
 #include <misc/draw_util.h>
 
 #include <units/UnitBase.h>
+#include <structures/BuilderBase.h>
+#include <structures/Refinery.h>
 
 #include <GUI/ObjectInterfaces/DefaultStructureInterface.h>
 
@@ -233,6 +235,7 @@ void StructureBase::blitToScreen() {
 
     if(!fogged && ParticleSystem::isEnabled()) {
         if(isActive()) {
+            showHDWork();
             currentGame->getParticleSystem().showDamage(getObjectID(), realX.toFloat(), realY.toFloat(), getStructureSizeX(), getStructureSizeY(),
                                                         getHealth().toFloat() / getMaxHealth(), currentGame->getGameCycleCount());
         }
@@ -265,6 +268,52 @@ void StructureBase::blitToScreen() {
             smokeSource.x = smokeFrame * smokeSource.w;
             sdl3::renderTexture(renderer, pSmokeTex, &smokeSource, &smokeDest);
         }
+    }
+}
+
+void StructureBase::showHDWork() {
+    // chimneys of the HD pictures, in tiles from the left upper corner (the pictures reach above the structure)
+    struct Chimney { float x, y; };
+    static constexpr Chimney refinery[] = { { 0.19f, -0.22f }, { 0.44f, -0.22f } };
+    static constexpr Chimney heavyFactory[] = { { 2.44f, -0.19f }, { 2.75f, -0.19f } };
+    static constexpr Chimney lightFactory[] = { { 1.61f, 0.62f }, { 1.77f, 0.62f } };
+
+    bool working = false;
+    const Chimney* chimneys = nullptr;
+    SDL_Color color = { 110, 104, 98, 255 };
+    float alpha = 0.45f;
+    float rise = 1.0f;
+    switch(itemID) {
+        case Structure_Refinery: {
+            working = !static_cast<const Refinery*>(this)->isFree();
+            chimneys = refinery;
+            color = { 220, 218, 210, 255 };     // steam, while spice is unloaded
+            alpha = 0.32f;
+            rise = 0.8f;
+        } break;
+        case Structure_HeavyFactory:
+        case Structure_LightFactory: {
+            const auto* pBuilder = static_cast<const BuilderBase*>(this);
+            working = pBuilder->isUpgrading() || ((pBuilder->getCurrentProducedItem() != ItemID_Invalid) && !pBuilder->isOnHold());
+            chimneys = (itemID == Structure_HeavyFactory) ? heavyFactory : lightFactory;
+        } break;
+        default: return;
+    }
+
+    const Uint32 cycle = currentGame->getGameCycleCount();
+    if(working) {
+        if(!hdWorking || (cycle - hdWorkTo > 2)) {
+            hdWorkFrom = cycle;
+        }
+        hdWorkTo = cycle;
+    }
+    hdWorking = working;
+    if((hdWorkTo == 0) || (cycle - hdWorkTo > MILLI2CYCLES(3000))) {
+        return;     // never worked, or the last puffs are gone
+    }
+    for(int i = 0; i < 2; i++) {
+        currentGame->getParticleSystem().showWork(getObjectID() * 13 + i, realX.toFloat() + chimneys[i].x * TILESIZE, realY.toFloat() + chimneys[i].y * TILESIZE,
+                                                  0.55f, hdWorkFrom, hdWorkTo, color, alpha, rise, cycle);
     }
 }
 

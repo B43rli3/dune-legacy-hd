@@ -201,6 +201,12 @@ protected:
 
 private:
     void init();
+
+    /// HD look: steam or smoke from the chimneys while the structure works (only a picture, not saved)
+    void showHDWork();
+    bool    hdWorking = false;
+    Uint32  hdWorkFrom = 0;     ///< game cycle when the work began
+    Uint32  hdWorkTo = 0;       ///< game cycle when it last worked
 };
 
 #endif //STRUCTUREBASE_H

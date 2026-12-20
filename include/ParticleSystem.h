@@ -144,7 +144,21 @@ public:
         \param start       game cycle when it began to smoke
         \param end         game cycle when the source stops
     */
-    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, float gray = 24.0f, float alpha = 0.85f);
+    void showSmoke(Uint32 seed, float x, float y, float scale, Uint32 start, Uint32 end, Uint32 cycle, SDL_Color color = { 24, 24, 24, 255 },
+                   float alpha = 0.85f, float rise = 1.0f);
+
+    /**
+        Shows smoke, steam or dust of a working object in the next draw() only, e.g. steam of a refinery that unloads spice.
+        Call it in every frame; while it works the source stays on, afterwards the last puffs fade.
+        \param from, to   game cycles when it began and last worked
+    */
+    void showWork(Uint32 seed, float x, float y, float scale, Uint32 from, Uint32 to, SDL_Color color, float alpha, float rise, Uint32 cycle);
+
+    /**
+        Dust that the rotor wind of a hovering carryall blows over the ground. Call it once per game cycle.
+        \param x, y   ground below the carryall in world coordinates
+    */
+    void addDownwash(float x, float y, Uint32 cycle);
 
     /**
         Shows the damage of a structure in the next draw() only: below half of its health it smokes, below a quarter it
