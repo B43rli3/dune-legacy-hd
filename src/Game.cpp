@@ -1526,6 +1526,38 @@ void Game::drawWorldZooming() {
     SDL_RenderTexture(renderer, zoomTexture, &source, &dest);
 }
 
+float Game::getSandStorm() const {
+    if(!settings.video.sandStorms) {
+        return 0.0f;
+    }
+    if(testStorm) {
+        return 1.0f;
+    }
+    // only a picture: it depends on nothing but the game cycle and the map, so it is the same after loading a game
+    constexpr Uint32 PERIOD = MILLI2CYCLES(7 * 60 * 1000);
+    constexpr Uint32 LENGTH = MILLI2CYCLES(55 * 1000);
+    constexpr Uint32 RAMP = MILLI2CYCLES(12 * 1000);
+    const Uint32 period = gameCycleCount / PERIOD;
+    if(period == 0) {
+        return 0.0f;        // the start of a game stays clear
+    }
+    Uint32 hash = period * 2654435761u ^ static_cast<Uint32>(currentGameMap->getSizeX() * 131 + currentGameMap->getSizeY()) * 2246822519u;
+    hash = (hash ^ (hash >> 15)) * 2246822519u;
+    hash ^= hash >> 13;
+    if(hash % 100 >= 60) {
+        return 0.0f;        // not every period has a storm
+    }
+    const Uint32 start = (PERIOD - LENGTH) / 8 * ((hash >> 8) % 8);
+    const Uint32 time = gameCycleCount % PERIOD;
+    if((time < start) || (time >= start + LENGTH)) {
+        return 0.0f;
+    }
+    const float rise = std::min(1.0f, static_cast<float>(time - start) / RAMP);
+    const float fall = std::min(1.0f, static_cast<float>(start + LENGTH - time) / RAMP);
+    const float t = std::min(rise, fall);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 void Game::updatePostGround() {
     const int width = currentGameMap->getSizeX();
     const int height = currentGameMap->getSizeY();
@@ -1537,7 +1569,9 @@ void Game::updatePostGround() {
             // no hot air in the fog: where it is missing there would be an enemy structure
             const bool hidden = Tile::isWorldPosHiddenInHD((x + 0.5f) * TILESIZE, (y + 0.5f) * TILESIZE);
             const bool hot = pTile->isRock() && !hidden && !pTile->hasAStructure();
-            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), 0, 255 });
+            const int drawnType = pTile->getDrawnType();
+            const Uint8 spice = hidden ? 0 : (drawnType == Terrain_ThickSpice) ? 255 : (drawnType == Terrain_Spice) ? 150 : 0;
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), spice, 255 });
         }
     }
     postPass.setGround(width, height, ground);
@@ -1652,6 +1686,12 @@ void Game::drawWorld()
         map.left = -screenborder->world2screenX(0) * screenTextureScale / map.tilePixels;
         map.top = -screenborder->world2screenY(0) * screenTextureScale / map.tilePixels;
         map.seconds = gameCycleCount / 62.0;        // stands still while the game is paused
+        std::vector<PostPass::Wave> waves;
+        for(const ParticleSystem::ShockWave& wave : particleSystem.getShockWaves(gameCycleCount)) {
+            waves.push_back({ wave.x, wave.y, wave.radius, wave.strength });
+        }
+        postPass.setWaves(waves);
+        postPass.setStorm(getSandStorm());
         postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
                                                             static_cast<float>(board.w), static_cast<float>(board.h) }, map);
     }

@@ -290,6 +290,81 @@ namespace {
                 brightest[0], brightest[1], brightest[2]);
         ok = ok && veilOk;
 
+        // in a sand storm the veils also cover rock, still nothing below the map
+        postPass.setStorm(1.0f);
+        int stormy[3] = {};
+        for(int i = 0; i < 20; i++) {
+            map.seconds = 20 + i;
+            pPixels = run(0, 0, 0, nullptr);
+            for(int x = 0; (pPixels != nullptr) && (x < SIZE); x++) {
+                for(const int y : { 32, 100 }) {
+                    Uint8 r = 0, g = 0, b = 0, a = 0;
+                    SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                    int* pArea = (y > 64) ? &stormy[2] : (x < 32) ? &stormy[0] : (x >= 96) ? &stormy[1] : nullptr;
+                    if(pArea != nullptr) {
+                        *pArea = std::max(*pArea, static_cast<int>(r));
+                    }
+                }
+            }
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setStorm(0.0f);
+        postPass.look.veil = 0.0f;
+        const bool stormOk = (stormy[0] > 60) && (stormy[1] > 60) && (stormy[2] == 0);
+        SDL_Log("%s: sand storm %s, brightest pixel on rock %d, on sand %d, outside the map %d", driver, stormOk ? "ok" : "FAILED",
+                stormy[0], stormy[1], stormy[2]);
+        ok = ok && stormOk;
+
+        // spice glitters only on the right tile
+        postPass.setGround(2, 1, { SDL_Color{ 0, 0, 0, 255 }, SDL_Color{ 0, 0, 255, 255 } });
+        int sparks[3] = {};         // no spice, spice, outside
+        for(int i = 0; i < 40; i++) {
+            map.seconds = 60 + i * 0.23;
+            pPixels = run(0, 0, 0, nullptr);
+            for(int y = 0; (pPixels != nullptr) && (y < SIZE); y++) {
+                for(int x = 0; x < SIZE; x++) {
+                    Uint8 r = 0, g = 0, b = 0, a = 0;
+                    SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                    int* pArea = (y >= 64) ? &sparks[2] : (x < 40) ? &sparks[0] : (x >= 72) ? &sparks[1] : nullptr;
+                    if(pArea != nullptr) {
+                        *pArea = std::max(*pArea, static_cast<int>(r));
+                    }
+                }
+            }
+            SDL_DestroySurface(pPixels);
+        }
+        const bool sparksOk = (sparks[0] == 0) && (sparks[1] > 100) && (sparks[2] == 0);
+        SDL_Log("%s: glittering spice %s, brightest pixel without spice %d, on spice %d, outside the map %d", driver,
+                sparksOk ? "ok" : "FAILED", sparks[0], sparks[1], sparks[2]);
+        ok = ok && sparksOk;
+
+        // a shock wave makes a bright ring that is the same in all directions; nothing happens far away from it
+        postPass.look.glitter = 0.0f;
+        postPass.setGround(2, 2, std::vector<SDL_Color>(4, SDL_Color{ 0, 0, 0, 255 }));
+        postPass.setWaves({ PostPass::Wave{ 1.0f, 1.0f, 0.5f, 0.15f } });
+        pPixels = run(0, 0, 0, nullptr);
+        int ring[4] = {};
+        int still = 255;
+        if(pPixels != nullptr) {
+            const auto red = [&](int x, int y) {
+                Uint8 r = 0, g = 0, b = 0, a = 0;
+                SDL_ReadSurfacePixel(pPixels, x, y, &r, &g, &b, &a);
+                return static_cast<int>(r);
+            };
+            ring[0] = red(32, 64);
+            ring[1] = red(95, 64);
+            ring[2] = red(64, 32);
+            ring[3] = red(64, 95);
+            still = std::max(red(64, 64), red(4, 4));
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setWaves({});
+        const auto ringRange = std::minmax_element(std::begin(ring), std::end(ring));
+        const bool waveOk = (*ringRange.first >= 15) && (*ringRange.second - *ringRange.first <= 3) && (still <= 2);
+        SDL_Log("%s: shock wave %s, ring %d %d %d %d, middle and far away %d", driver, waveOk ? "ok" : "FAILED",
+                ring[0], ring[1], ring[2], ring[3], still);
+        ok = ok && waveOk;
+
         const auto range = std::minmax_element(std::begin(glow), std::end(glow));
         ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
         SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,

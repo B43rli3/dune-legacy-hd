@@ -52,11 +52,26 @@ before selection marks, fog and user interface, so those keep their colors and u
    the fog, because a gap in it would give away a hidden structure. Everything moves with the game cycles, so it stands
    still while the game is paused.
 
+The same step also draws:
+
+- **Glittering spice**: a fine grid of three by three cells per tile, a few cells on spice flash for a moment like
+  crystals in the sun, each at its own time; more on thick spice. Blue channel of the ground texture (Game::updatePostGround()).
+  Not in the fog.
+- **Shock waves**: big explosions of destroyed units and structures send a ring outwards that bends the picture for about
+  half a second and is a little brighter (`ParticleSystem::getShockWaves()`, up to 8 at once). A structure that explodes on all
+  its tiles gives one wave from its middle. Not in the fog.
+- **Sand storms**: now and then (about every 7 minutes, not every time, never in the first 7 minutes) a storm blows for
+  55 seconds: the veils become thicker, move faster and also cover rock, the light turns ochre. It is only a picture: it
+  depends only on the game cycle and the map, so every player sees the same, also after loading a game. `Sand Storms = false`
+  in `[Video]` turns it off, `--test-storm` keeps it on all the time.
+
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 
 ## Changing a shader
 
-Needs [dxc](https://github.com/microsoft/DirectXShaderCompiler/releases) and `spirv-cross` (MSYS2, Homebrew or apt):
+Needs [dxc](https://github.com/microsoft/DirectXShaderCompiler/releases) and `spirv-cross` (MSYS2, Homebrew or apt). The Linux
+release of dxc works too and signs DXIL with its own `libdxil.so`. Other versions of dxc give other bytes for the same
+source, so commit only the headers of the shaders you changed:
 
     python tools/shaders/build_shaders.py --dxc path/to/dxc --spirv-cross path/to/spirv-cross
 
