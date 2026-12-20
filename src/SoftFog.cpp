@@ -10,6 +10,7 @@
 #include <misc/SDL3Compat.h>
 #include <SoftFog.h>
 #include <misc/MemoryLog.h>
+#include <shaders/fog.frag.h>
 
 #include <globals.h>
 
@@ -70,6 +71,7 @@ namespace {
 }
 
 SoftFog::~SoftFog() {
+    fogEffect.destroy();     // its render state uses the cloud texture
     for(SDL_Texture* pTex : { pTexture, pCloudTexture, pLayerTexture }) {
         if(pTex != nullptr) {
             SDL_DestroyTexture(pTex);
@@ -194,6 +196,61 @@ bool SoftFog::drawHaze(const SDL_Rect& dest) {
     return true;
 }
 
+bool SoftFog::isShaderFogAvailable() {
+    if(!fogEffectTried) {
+        fogEffectTried = true;
+        if(((pCloudTexture != nullptr) || createCloudTexture())
+           && fogEffect.create(renderer, SHADER_CODE(fog_frag), {}, 1, { pCloudTexture })) {
+            SDL_Log("Fog: shader clouds");
+        }
+    }
+    return fogEffect.isAvailable();
+}
+
+bool SoftFog::drawShaderFog(const SDL_Rect& dest, int firstTileX, int firstTileY, int tilesX, int tilesY) {
+    struct FogUniforms {
+        float firstTile[2];
+        float tilesPerPicture[2];
+        float drift[4];
+        float warpDrift[4];
+        float fogAlpha;
+        float unused[3];
+    } uniforms = {};
+
+    // the layers drift in tiles per second; the shader repeats the cloud picture every 13, 5.5 and 17 tiles
+    const double seconds = static_cast<double>(SDL_GetTicks() % 3600000u) / 1000.0;
+    const auto repeats = [seconds](double tilesPerSecond, double period) {
+        return static_cast<float>(std::fmod(seconds * tilesPerSecond / period, 1.0));
+    };
+    uniforms.firstTile[0] = static_cast<float>(firstTileX);
+    uniforms.firstTile[1] = static_cast<float>(firstTileY);
+    uniforms.tilesPerPicture[0] = static_cast<float>(tilesX);
+    uniforms.tilesPerPicture[1] = static_cast<float>(tilesY);
+    uniforms.drift[0] = repeats(0.10, 13.0);
+    uniforms.drift[1] = repeats(0.04, 13.0);
+    uniforms.drift[2] = repeats(-0.07, 5.5);
+    uniforms.drift[3] = repeats(0.09, 5.5);
+    uniforms.warpDrift[0] = repeats(0.05, 17.0);
+    uniforms.warpDrift[1] = repeats(-0.03, 17.0);
+    uniforms.warpDrift[2] = repeats(-0.04, 17.0);
+    uniforms.warpDrift[3] = repeats(0.02, 17.0);
+    uniforms.fogAlpha = FOG_ALPHA / 255.0f;
+
+    // normal blending of the colors, the screen's alpha stays (the HD terrain uses it)
+    const SDL_BlendMode overMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+                                                              SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    if(!SDL_SetTextureBlendMode(pTexture, overMode)) {
+        SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_BLEND);
+    }
+    SDL_SetTextureColorMod(pTexture, 255, 255, 255);
+    if(!fogEffect.setUniforms(0, &uniforms, sizeof(uniforms)) || !fogEffect.begin()) {
+        return false;
+    }
+    sdl3::renderTexture(renderer, pTexture, nullptr, &dest);
+    fogEffect.end();
+    return true;
+}
+
 void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     // one extra tile on every side, so the blur at the screen border sees the neighbors
     const int tx1 = x1 - 1;
@@ -284,6 +341,8 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
         }
     }
 
+    const bool bShader = isShaderFogAvailable();
+
     void* pixels = nullptr;
     int pitch = 0;
     if(!SDL_LockTexture(pTexture, nullptr, &pixels, &pitch)) {
@@ -296,7 +355,14 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
             const Uint32 alpha = static_cast<Uint32>(std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f));
             // color: how bright the haze stays (unexplored darker than fogged); unused by the black fallback
             const Uint32 shade = static_cast<Uint32>(std::lround(255.0f - (255.0f - SHROUD_SHADE) * std::clamp(shroud[y*w + x], 0.0f, 1.0f)));
-            row[x] = (alpha << 24) | (shade << 16) | (shade << 8) | shade;
+            if(bShader) {
+                // the shader wants unexplored and fogged apart: green and blue
+                const Uint32 g = static_cast<Uint32>(std::lround(std::clamp(shroud[y*w + x], 0.0f, 1.0f) * 255.0f));
+                const Uint32 b = static_cast<Uint32>(std::lround(std::clamp(fog[y*w + x], 0.0f, 1.0f) * 255.0f));
+                row[x] = (alpha << 24) | (shade << 16) | (g << 8) | b;
+            } else {
+                row[x] = (alpha << 24) | (shade << 16) | (shade << 8) | shade;
+            }
         }
     }
     SDL_UnlockTexture(pTexture);
@@ -304,6 +370,9 @@ void SoftFog::draw(int x1, int y1, int x2, int y2, int teamID, bool bFogOfWar) {
     const int zoomedTileSize = world2zoomedWorld(TILESIZE);
     SDL_Rect dest = { screenborder->world2screenX(tx1*TILESIZE), screenborder->world2screenY(ty1*TILESIZE),
                       tilesX*zoomedTileSize, tilesY*zoomedTileSize };
+    if(bShader && drawShaderFog(dest, tx1, ty1, tilesX, tilesY)) {
+        return;
+    }
     if(!drawHaze(dest)) {
         // black fog: the mask color must not show
         SDL_SetTextureColorMod(pTexture, 0, 0, 0);
