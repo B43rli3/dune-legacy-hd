@@ -27,6 +27,7 @@
 #include <misc/string_util.h>
 #include <misc/SDL2pp.h>
 
+#include <memory>
 #include <stdio.h>
 #include <string>
 
@@ -37,6 +38,7 @@ public:
 
     void setText(const std::string& text);
 
+    void draw() override;
     void drawSpecificStuff() override;
 
     void update() override;
@@ -89,6 +91,13 @@ protected:
     AnimationLabel  specialAnim;
     AnimationLabel  shoulderAnim;
     Label           textLabel;
+
+    // HD look (F8): painted mentat from data/hd/ui/mentat/<house>/ (background.png, eyes.png, mouth.png, mentat.ini)
+    struct HDMentat;
+    std::unique_ptr<HDMentat> pHDMentat;
+    bool bHDMentatLoaded = false;
+    HDMentat* getHDMentat();                ///< nullptr in the classic look or if the house has no HD mentat
+    bool drawHDBackground() override;       ///< HD background, eyes and mouth (below the widgets)
 
 };
 

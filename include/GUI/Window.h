@@ -252,7 +252,7 @@ public:
     virtual void setTransparentBackground(bool bTransparent);
 
     /// draws the background of the HD look (F8) if there is one for this window; false = draw the classic one
-    bool drawHDBackground();
+    virtual bool drawHDBackground();
 
     /// title in the caption band of an HD dialog (the classic dialog pictures have their title baked in)
     void setHDTitle(const std::string& title) { hdTitle = title; }

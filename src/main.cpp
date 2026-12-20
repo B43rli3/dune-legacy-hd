@@ -40,6 +40,7 @@
 #include <Menu/CustomGameStatsMenu.h>
 #include <Menu/CampaignStatsMenu.h>
 #include <Menu/MapChoice.h>
+#include <Menu/BriefingMenu.h>
 #include <FileClasses/LoadSavePNG.h>
 
 #include <misc/fnkdat.h>
@@ -127,7 +128,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -692,6 +693,7 @@ static int testSelectOne = -1;            ///< --test-select-one=N: select only 
 static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
 static bool testSandStorm = false;   ///< --test-storm
+static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
 static std::string testMapChoice;         ///< --test-mapchoice=HOUSE,MISSION: show the campaign map choice after that mission (then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
 
@@ -795,7 +797,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1010,6 +1012,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter.compare(0, 16, "--test-briefing=") == 0) {
+                    testBriefing = parameter.substr(16);
                 } else if(parameter.compare(0, 17, "--test-mapchoice=") == 0) {
                     testMapChoice = parameter.substr(17);
                 } else if(parameter.compare(0, 13, "--test-stats=") == 0) {
@@ -1243,7 +1247,14 @@ int main(int argc, char *argv[]) {
                 // Re-enable cursor for main menu (fixes Windows cursor visibility issue)
                 SDL_ShowCursor();
 
-                if(!testMapChoice.empty()) {
+                if(!testBriefing.empty()) {
+                    // mentat briefing, e.g. --test-briefing=1,2 (Atreides, mission 2); house 6 = no house (Bene Gesserit)
+                    const int testHouse = std::clamp(atoi(testBriefing.c_str()), 0, static_cast<int>(NUM_HOUSES));
+                    const size_t comma = testBriefing.find(',');
+                    const int testMission = (comma != std::string::npos) ? std::clamp(atoi(testBriefing.c_str() + comma + 1), 1, 22) : 1;
+                    BriefingMenu((testHouse == NUM_HOUSES) ? HOUSE_INVALID : testHouse, testMission, BRIEFING).showMenu();
+                    bExitGame = true;
+                } else if(!testMapChoice.empty()) {
                     // campaign map choice of a house after a mission, e.g. --test-mapchoice=0,4 (Harkonnen after mission 4)
                     const int testHouse = std::clamp(atoi(testMapChoice.c_str()), 0, NUM_HOUSES - 1);
                     const size_t comma = testMapChoice.find(',');
