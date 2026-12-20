@@ -133,14 +133,50 @@ void HDSpriteManager::preloadEffects(const std::vector<unsigned int>& objPicIDs)
     if(!settings.video.hdGraphics || !settings.video.hdEffects) {
         return;
     }
+    std::vector<std::string> names;
+    for(const unsigned int id : objPicIDs) {
+        names.push_back("fx/" + ObjPicNames.at(id));
+    }
+    preload(names);
+}
 
+void HDSpriteManager::preloadUnits() {
+    if(!settings.video.hdGraphics || !settings.video.hdUnits || unitsPreloaded) {
+        return;
+    }
+    unitsPreloaded = true;
+    const Uint64 start = SDL_GetTicksNS();
+
+    std::vector<std::string> names;
+    for(const std::string& name : ObjPicNames) {
+        names.push_back("units/" + name);
+    }
+    for(const char* name : { "Concrete", "Deviator_Gun", "ConstructionSite_1x1", "ConstructionSite_2x2", "ConstructionSite_3x2", "ConstructionSite_3x3" }) {
+        names.push_back(std::string("units/") + name);
+    }
+
+    // a few packs at a time: the decoded pictures need a lot of memory until they are on the graphics card
+    names.erase(std::remove_if(names.begin(), names.end(), [](const std::string& name) { return !pFileManager->exists("hd/" + name + "/sprite.ini"); }), names.end());
+    constexpr size_t BatchSize = 12;
+    for(size_t i = 0; i < names.size(); i += BatchSize) {
+        const std::vector<std::string> batch(names.begin() + i, names.begin() + std::min(names.size(), i + BatchSize));
+        preload(batch);
+        for(const std::string& name : batch) {
+            if(const HDSprite* pSprite = getNamed(name)) {
+                pSprite->createTextures(renderer);
+            }
+        }
+    }
+    SDL_Log("HD units: loaded in %d ms", static_cast<int>((SDL_GetTicksNS() - start) / 1000000));
+}
+
+void HDSpriteManager::preload(const std::vector<std::string>& names) {
     struct Job {
         std::unique_ptr<PackFiles> files;
         std::unique_ptr<HDSprite>  sprite;
     };
     std::vector<Job> jobs;
-    for(const unsigned int id : objPicIDs) {
-        const std::string name = "fx/" + ObjPicNames.at(id);
+    for(const std::string& name : names) {
         if(namedSprites.count(name) == 0) {
             if(auto files = readPack(name)) {
                 jobs.push_back({ std::move(files), nullptr });
@@ -164,7 +200,7 @@ void HDSpriteManager::preloadEffects(const std::vector<unsigned int>& objPicIDs)
     std::vector<SDL_Thread*> threads;
     const size_t numThreads = std::min(jobs.size(), static_cast<size_t>(std::max(1, SDL_GetNumLogicalCPUCores())));
     for(size_t i = 1; i < numThreads; i++) {
-        if(SDL_Thread* pThread = SDL_CreateThread(run, "HD effects", &work)) {
+        if(SDL_Thread* pThread = SDL_CreateThread(run, "HD sprites", &work)) {
             threads.push_back(pThread);
         }
     }
@@ -184,16 +220,16 @@ const HDSprite* HDSpriteManager::getSprite(unsigned int objPicID) {
     }
 
     if(sprites.empty()) {
-        sprites.resize(NUM_OBJPICS);
+        sprites.assign(NUM_OBJPICS, nullptr);
         tried.assign(NUM_OBJPICS, false);
     }
 
     if(!tried[objPicID]) {
         tried[objPicID] = true;
-        sprites[objPicID] = load("units/" + ObjPicNames.at(objPicID));
+        sprites[objPicID] = getNamed("units/" + ObjPicNames.at(objPicID));
     }
 
-    return sprites[objPicID].get();
+    return sprites[objPicID];
 }
 
 const HDSprite* HDSpriteManager::getSprite(const std::string& name) {

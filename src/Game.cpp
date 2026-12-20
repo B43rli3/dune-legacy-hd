@@ -2241,6 +2241,12 @@ void Game::runMainLoop() {
         SDL_SetWindowMouseGrab(window, true);
     }
 
+    // load the HD graphics now, not when they are drawn for the first time
+    pGFXManager->preloadHDUnits();
+    if(settings.video.hdGraphics && settings.video.hdEffects) {
+        particleSystem.loadAnimations();
+    }
+
     int frameStart = SDL_GetTicks();
     int frameTime = 0;
 

@@ -305,6 +305,17 @@ void Tile::blitGround(int xPos, int yPos) {
         }
     }
 
+    // concrete: without the pack it looks like rock in HD, the variant depends on the place
+    if ((getDrawnType() == Terrain_Slab) && (destroyedStructureTile == DestroyedStructure_None)) {
+        if (const HDSprite* pHDSlab = pGFXManager->getHDSprite("Concrete")) {
+            const unsigned int hash = (static_cast<unsigned int>(location.x) * 73856093u) ^ (static_cast<unsigned int>(location.y) * 19349663u);
+            const int number = static_cast<int>(((hash >> 3) ^ (hash >> 11)) % 10);
+            const int frame = (number < 6) ? 0 : ((number < 8) ? 1 : (number - 6));       // 60%, 20%, 10%, 10%
+            pHDSlab->draw(renderer, 0.0f, xPos + zoomed_tilesize/2, yPos + zoomed_tilesize/2, zoomed_tilesize, HOUSE_INVALID,
+                          std::min(frame, pHDSlab->getInfo().frames - 1));
+        }
+    }
+
     if (pHDRuin != nullptr) {
         pHDRuin->draw(renderer, 0.0f, xPos + zoomed_tilesize/2, yPos + zoomed_tilesize/2, zoomed_tilesize, HOUSE_INVALID,
                       getHDRuinFrame(pHDRuin->getInfo().frames));
@@ -357,7 +368,7 @@ void Tile::blitGroundMarks(int xPos, int yPos) const {
     for (const auto time : tracksCreationTime) {
         bTracks |= (time != 0);
     }
-    if ((!bTracks && damage.empty()) || isFoggedByTeam(pLocalHouse->getTeamID()))
+    if ((!bTracks && damage.empty()) || isHiddenForLocalTeam())
         return;
 
     // no old tracks and craters under structures
@@ -513,6 +524,18 @@ void Tile::blitDeadUnits(int xPos, int yPos) {
 
             default:
                 break;
+        }
+
+        // HD: DeadAirUnit has the classic order, DeadInfantry leaves out the two unused classic frames 2 and 3
+        const bool bAirUnit = (deadUnit.type == DeadUnit_Carrall) || (deadUnit.type == DeadUnit_Ornithopter);
+        const HDSprite* pHDSprite = (pTexture != nullptr) ? pGFXManager->getHDSprite(bAirUnit ? ObjPic_DeadAirUnit : ObjPic_DeadInfantry) : nullptr;
+        if (pHDSprite != nullptr) {
+            constexpr float FADE_CYCLES = 250.0f;
+            const int classicFrame = source.x / zoomed_tile;
+            const int frame = (!bAirUnit && (classicFrame >= 4)) ? (classicFrame - 2) : classicFrame;
+            pHDSprite->draw(renderer, 0.0f, screenborder->world2screenX(deadUnit.realPos.x), screenborder->world2screenY(deadUnit.realPos.y),
+                            zoomed_tile, deadUnit.house, frame, std::min(1.0f, deadUnit.timer / FADE_CYCLES));
+            continue;
         }
 
         if (pTexture != nullptr) {
