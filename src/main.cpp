@@ -37,6 +37,9 @@
 
 #include <Menu/MainMenu.h>
 #include <Menu/OptionsMenu.h>
+#include <Menu/CustomGameStatsMenu.h>
+#include <Menu/CampaignStatsMenu.h>
+#include <FileClasses/LoadSavePNG.h>
 
 #include <misc/fnkdat.h>
 #include <misc/draw_util.h>
@@ -122,7 +125,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -680,6 +683,7 @@ std::string getUserLanguage() {
     The first house section found in the map is played by the local human player, all others by qBotDefend.
     All houses share one team so nobody wins or loses during the test.
 */
+static std::string testStats;              ///< --test-stats=custom|campaign: after the game, screenshot that stats screen instead
 static int testSelectOne = -1;            ///< --test-select-one=N: select only the Nth own object (units first, then structures)
 static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
@@ -719,7 +723,7 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     currentGame = new Game();
     currentGame->initGame(init);
     if(!screenshotFile.empty()) {
-        currentGame->testScreenshotFile = screenshotFile;
+        currentGame->testScreenshotFile = testStats.empty() ? screenshotFile : screenshotFile + ".game.png";
         currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
     }
     currentGame->testSelectAll = testSelectAllUnits;
@@ -727,6 +731,35 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     currentGame->testReveal = testRevealMap;
     currentGame->testEffects = testShowEffects;
     currentGame->runMainLoop();
+    if(!testStats.empty() && !screenshotFile.empty()) {
+        // stats screen of the game that just ended: let it animate for a few seconds, then save a screenshot
+        const auto shoot = [&screenshotFile](MenuBase& menu) {
+            const Uint64 start = SDL_GetTicks();
+            while(SDL_GetTicks() - start < 5000) {
+                SDL_Event event;
+                while(SDL_PollEvent(&event)) { }
+                menu.update();
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                menu.draw();
+                if(SDL_GetTicks() - start >= 4900) {
+                    sdl2::surface_ptr pScreen = renderReadSurface(renderer);
+                    SavePNG(pScreen.get(), screenshotFile.c_str());
+                    SDL_Log("Test stats screenshot saved to '%s'", screenshotFile.c_str());
+                    break;
+                }
+                SDL_RenderPresent(renderer);
+                SDL_Delay(16);
+            }
+        };
+        if(testStats == "campaign") {
+            CampaignStatsMenu stats(1);
+            shoot(stats);
+        } else {
+            CustomGameStatsMenu stats;
+            shoot(stats);
+        }
+    }
     delete currentGame;
     currentGame = nullptr;
 }
@@ -755,7 +788,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -968,6 +1001,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter.compare(0, 13, "--test-stats=") == 0) {
+                    testStats = parameter.substr(13);
                 } else if(parameter.compare(0, 18, "--test-select-one=") == 0) {
                     testSelectOne = std::max(0, atoi(parameter.c_str() + 18));
                 } else if(parameter == "--test-select") {

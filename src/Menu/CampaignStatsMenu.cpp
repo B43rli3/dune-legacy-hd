@@ -53,6 +53,31 @@ CampaignStatsMenu::CampaignStatsMenu(int level) : MenuBase()
 
     setWindowWidget(&windowWidget);
 
+    // HD look: dark fields where the classic picture has its golden frames (positions as the widgets below)
+    {
+        const float cx = getSize().x / 2.0f;
+        const float cy = getSize().y / 2.0f;
+        addHDField(SDL_FRect{ cx - 195.0f, cy - 180.0f, 390.0f, 30.0f });        // score and time
+        addHDField(SDL_FRect{ cx - 195.0f, cy - 134.0f, 390.0f, 54.0f });        // rank
+        for(const float top : { -46.0f, 28.0f, 102.0f }) {                       // spice, units, buildings
+            addHDField(SDL_FRect{ cx - 300.0f, cy + top, 600.0f, 68.0f });
+            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 24.0f, 70.0f, 20.0f });
+            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 42.0f, 70.0f, 20.0f });
+        }
+        spiceYouShadowProgressBar.setHDBar(true);
+        spiceYouProgressBar.setHDBar(true);
+        spiceEnemyShadowProgressBar.setHDBar(true);
+        spiceEnemyProgressBar.setHDBar(true);
+        unitsYouShadowProgressBar.setHDBar(true);
+        unitsYouProgressBar.setHDBar(true);
+        unitsEnemyShadowProgressBar.setHDBar(true);
+        unitsEnemyProgressBar.setHDBar(true);
+        buildingsYouShadowProgressBar.setHDBar(true);
+        buildingsYouProgressBar.setHDBar(true);
+        buildingsEnemyShadowProgressBar.setHDBar(true);
+        buildingsEnemyProgressBar.setHDBar(true);
+    }
+
     scoreLabel.setTextColor(COLOR_WHITE, COLOR_BLACK);
     scoreLabel.setText(fmt::sprintf(_("@DUNE.ENG|21#Score: %d"), totalScore));
     windowWidget.addWidget(&scoreLabel, (getSize()/2) + Point(-175, -172), scoreLabel.getSize());

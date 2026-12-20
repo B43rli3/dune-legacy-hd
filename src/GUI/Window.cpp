@@ -273,8 +273,14 @@ bool Window::drawHDBackground() {
     const SDL_FRect rect = { static_cast<float>(getPosition().x), static_cast<float>(getPosition().y),
                              static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
     // the golden menu background of the full screen menus: dark HD backdrop
-    if(pGFXManager != nullptr && pBackground && pBackground.get() == pGFXManager->getUIGraphic(UI_MenuBackground)) {
+    if(pGFXManager != nullptr && pBackground && ((pBackground.get() == pGFXManager->getUIGraphic(UI_MenuBackground))
+                                                 || (pBackground.get() == pGFXManager->getUIGraphic(UI_GameStatsBackground)))) {
         pUI->drawMenuBackdrop(rect);
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 120;
+        for(const SDL_FRect& r : hdFields) {
+            pUI->drawPart(HDUI::Field, SDL_FRect{ rect.x + r.x, rect.y + r.y, r.w, r.h }, glow);
+        }
         return true;
     }
     // dialog pictures (in-game menu, settings, load/save, map editor dialogs): HD panel with a caption band
