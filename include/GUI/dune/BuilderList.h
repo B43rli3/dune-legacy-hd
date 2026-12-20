@@ -182,7 +182,7 @@ private:
     std::map<int, float> hdClickFlash;  ///< 1 after a click, fades to 0
     int             hdLastHoverItem = -1;
     Uint64          hdLastDrawTicks = 0;
-    bool            hdWasReady = false;
+    bool            hdWasReady = true;  ///< true at first: no sound for something that was ready before the list was opened
 };
 
 #endif //BUILDERLIST_H
