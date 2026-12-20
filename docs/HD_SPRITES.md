@@ -173,3 +173,24 @@ bloom bursts, its animation is followed by spice dust over the new field. Test m
 picture is drawn. The frames are spread over 90 game cycles, the length of the classic animation. The victim disappears
 after the first 10 cycles, so the mouth should close there for the first time, and the last frame should be almost empty.
 While the worm moves, the classic shimmer stays and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.
+
+## Ruins, craters, tracks, shells and rockets
+
+All packs are optional and lie in `data/hd/units`; without a pack the classic picture is drawn. No house color is needed.
+
+| Pack | Directions | Frames | Size |
+| --- | --- | --- | --- |
+| `DestroyedStructure` | 1 | 21: 0 wall, 1 1x1, 2-5 2x2, 6-11 3x2, 12-20 3x3, row by row | exactly one tile (`WorldScale` 1), transparent, HD ground below |
+| `RockDamage` | 1 | 6: first half small (small rocket), second half large craters | 2 tiles, crater in the middle |
+| `SandDamage` | 1 | 4: first half small, second half large craters | 2 tiles |
+| `Terrain_Tracks` | 1 | 8: driving up, up-right, right, down-right, down, down-left, left, up-left | exactly one tile |
+| `Bullet_SmallRocket`, `Bullet_MediumRocket`, `Bullet_LargeRocket` | 16 | 1 | pivot in the middle, no smoke, no shadow |
+| `Bullet_Small`, `Bullet_Medium`, `Bullet_Large` | 1 | 1 | pivot in the middle |
+
+- The map stores the 14 classic numbers of a ruin, which structures of different sizes share. The game finds out the size from
+  the tiles around, so a piece can change its picture when the rest of the ruin is built over.
+  A `DestroyedStructure` pack with fewer than 21 frames is used in the classic order.
+- Which of the small or large craters is drawn depends on its place on the map.
+- Straight tracks must meet at the middle of the tile edges, diagonal ones at the corners. The game fades them out.
+
+Test map: `tests/maps/hd_ground_marks_test.ini` (with `--test-select`, then key A and a click on a building).

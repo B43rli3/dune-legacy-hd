@@ -250,6 +250,14 @@ public:
     void blitGround(int xPos, int yPos);
 
     /**
+        This method draws the HD tracks and craters of this tile. They may reach over the edge of the tile, so call it after the
+        ground of all tiles is drawn. Without HD packs it does nothing, blitGround() draws the classic pictures.
+        \param xPos the x position of the left top corner of this tile on the screen
+        \param yPos the y position of the left top corner of this tile on the screen
+    */
+    void blitGroundMarks(int xPos, int yPos) const;
+
+    /**
         This method draws the underground units of this tile.
         \param xPos the x position of the left top corner of this tile on the screen
         \param yPos the y position of the left top corner of this tile on the screen
@@ -492,6 +500,9 @@ private:
 
     Sint32                          destroyedStructureTile;         ///< the tile drawn for a destroyed structure
     Uint32                          tracksCreationTime[NUM_ANGLES]; ///< Contains the game cycle the tracks on sand appeared
+    /// frame of the HD pack DestroyedStructure for the ruin on this tile
+    int getHDRuinFrame(int numFrames) const;
+
     std::vector<DAMAGETYPE>         damage;                         ///< damage positions
     std::vector<DEADUNITTYPE>       deadUnits;                      ///< dead units
 
