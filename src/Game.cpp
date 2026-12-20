@@ -1644,7 +1644,9 @@ void Game::updatePostGround() {
             const int drawnType = pTile->getDrawnType();
             const Uint8 spice = hidden ? 0 : (drawnType == Terrain_ThickSpice) ? 255 : (drawnType == Terrain_Spice) ? 150 : 0;
             const Uint8 bloom = (hidden || ((drawnType != Terrain_SpiceBloom) && (drawnType != Terrain_SpecialBloom))) ? 0 : 255;
-            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), spice,
+            // no flying sand under the fog either: the fog would show whether sand or rock lies below
+            const Uint8 flying = hidden ? 0 : pTile->isRock() ? 110 : 255;
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), flying, spice,
                                static_cast<Uint8>(255 - bloom) });
         }
     }

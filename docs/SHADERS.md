@@ -49,7 +49,8 @@ before selection marks, fog and user interface, so those keep their colors and u
 2. `post_blur.frag.hlsl` blurs rows and columns, twice.
 3. `post_grade.frag.hlsl` draws the veils and the hot air, adds the glow and changes the colors, every pixel of the
    screen once. `Game::updatePostGround()` tells it where rock and sand are; there is no hot air over structures and in
-   the fog, because a gap in it would give away a hidden structure. Everything moves with the game cycles, so it stands
+   the fog, because a gap in it would give away a hidden structure, and no flying sand in the fog, so the fog looks the same
+   over sand and rock. Everything moves with the game cycles, so it stands
    still while the game is paused.
 
 The same step also draws:
