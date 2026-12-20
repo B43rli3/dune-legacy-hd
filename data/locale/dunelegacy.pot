@@ -2723,3 +2723,247 @@ msgstr ""
 #: src/GUI/dune/InGameSettingsMenu.cpp:101
 msgid "Credits SFX"
 msgstr ""
+
+msgid "ALREADY\nBUILT"
+msgstr ""
+
+msgid "UNIT LIMIT\nREACHED"
+msgstr ""
+
+msgid "HARVESTER LIMIT\nREACHED"
+msgstr ""
+
+msgid "If checked structures will degrade on power shortage even if built on concrete."
+msgstr ""
+
+msgid "Immortal Human Player"
+msgstr ""
+
+msgid "God mode / cheat: Human-controlled units and structures are invulnerable to damage. Single-player only."
+msgstr ""
+
+msgid "If checked the maximum number of units per house can be overridden; otherwise it is map dependent. 0 = unlimited."
+msgstr ""
+
+msgid "Override max. number of harvesters"
+msgstr ""
+
+msgid "If checked the maximum number of harvesters per house can be overridden; otherwise it is based on map size from ObjectData.ini."
+msgstr ""
+
+msgid "If checked building on bare rock will result in 50% structure health penalty."
+msgstr ""
+
+msgid "If checked explored terrain will become foggy when no unit or structure is next to it."
+msgstr ""
+
+msgid "Invalid file name! File names must not contain \\ or / and must not be empty!"
+msgstr ""
+
+msgid "These units are available at the starport. The given amount of these units is available at the start of the game and every 30s one unit is added."
+msgstr ""
+
+msgid "Level 2:  Radar, Barracks/Light Factory/WOR, Silo, Soldier/Trooper, Trike"
+msgstr ""
+
+msgid "Mod:"
+msgstr ""
+
+msgid "Mod"
+msgstr ""
+
+msgid "Mod download failed: "
+msgstr ""
+
+msgid "Cannot join game with mismatched mods."
+msgstr ""
+
+msgid "Client '"
+msgstr ""
+
+msgid "' failed to sync mod.\nGame cannot start."
+msgstr ""
+
+msgid "' has mismatched checksums.\nGame cannot start."
+msgstr ""
+
+msgid "At least 2 houses must be controlled\nby a human player or an AI player!"
+msgstr ""
+
+msgid "MODS"
+msgstr ""
+
+msgid "EDIT MOD"
+msgstr ""
+
+msgid "Display Name:"
+msgstr ""
+
+msgid "Version:"
+msgstr ""
+
+msgid "To customize this mod, edit these files:"
+msgstr ""
+
+msgid "Mod folder: "
+msgstr ""
+
+msgid "Editable files:"
+msgstr ""
+
+msgid "  - ObjectData.ini (unit/structure stats)"
+msgstr ""
+
+msgid "  - QuantBot Config.ini (AI settings)"
+msgstr ""
+
+msgid "  - GameOptions.ini (game rules)"
+msgstr ""
+
+msgid "SAVE"
+msgstr ""
+
+msgid "CANCEL"
+msgstr ""
+
+msgid "Mod info saved."
+msgstr ""
+
+msgid "Available Mods:"
+msgstr ""
+
+msgid "Mod Details:"
+msgstr ""
+
+msgid "Name: "
+msgstr ""
+
+msgid "Author: "
+msgstr ""
+
+msgid "Description: "
+msgstr ""
+
+msgid "Mod Version: "
+msgstr ""
+
+msgid "Game Version: "
+msgstr ""
+
+msgid "Checksum: "
+msgstr ""
+
+msgid "New mod name:"
+msgstr ""
+
+msgid "CREATE"
+msgstr ""
+
+msgid "ACTIVATE"
+msgstr ""
+
+msgid "EDIT"
+msgstr ""
+
+msgid "DELETE"
+msgstr ""
+
+msgid "(No mods - enter name above)"
+msgstr ""
+
+msgid "Mod activated: "
+msgstr ""
+
+msgid "Failed to activate mod."
+msgstr ""
+
+msgid "Cannot edit vanilla mod.\nCreate a new mod first."
+msgstr ""
+
+msgid "Please enter a mod name."
+msgstr ""
+
+msgid "Invalid character in mod name.\nUse only letters, numbers, spaces, - and _"
+msgstr ""
+
+msgid "Cannot use 'vanilla' as mod name."
+msgstr ""
+
+msgid "A mod with that name already exists."
+msgstr ""
+
+msgid "Created new mod: "
+msgstr ""
+
+msgid "Edit the files in the mod folder to customize."
+msgstr ""
+
+msgid "Failed to create mod."
+msgstr ""
+
+msgid "Cannot delete vanilla mod."
+msgstr ""
+
+msgid "Deleted mod: "
+msgstr ""
+
+msgid "Failed to delete mod."
+msgstr ""
+
+msgid "Multiplayer Game"
+msgstr ""
+
+msgid "Enable VSync"
+msgstr ""
+
+msgid "Play Credits SFX"
+msgstr ""
+
+msgid "Restore Config Defaults"
+msgstr ""
+
+#, c-format
+msgid "Server Port must be between 1 and 65535!\nDefault Server Port is %d!"
+msgstr ""
+
+msgid "Invalid resolution selected. Please choose a valid resolution."
+msgstr ""
+
+msgid "AI support: help you fight"
+msgstr ""
+
+msgid "AI Support: None"
+msgstr ""
+
+msgid "AI Support: Easy"
+msgstr ""
+
+msgid "AI Support: Medium"
+msgstr ""
+
+msgid "AI Support: Hard"
+msgstr ""
+
+msgid "AI Support: Brutal"
+msgstr ""
+
+msgid "Enemy AI"
+msgstr ""
+
+msgid "Enemy AI: Campaign AI"
+msgstr ""
+
+msgid "Enemy AI: QuantBot Easy"
+msgstr ""
+
+msgid "Enemy AI: QuantBot Medium"
+msgstr ""
+
+msgid "Enemy AI: QuantBot Hard"
+msgstr ""
+
+msgid "Enemy AI: QuantBot Brutal"
+msgstr ""
+
+msgid "(AI Support)"
+msgstr ""
