@@ -2571,6 +2571,10 @@ void Game::copyScreen(SDL_Texture*& texture) {
 
 void Game::preloadHDGraphics() {
     const int start = SDL_GetTicks();
+    if(const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain()) {
+        pHDTerrain->preload(renderer);
+        HDSpriteManager::finishUploads();
+    }
     pGFXManager->preloadHDUnits();
     if(settings.video.hdGraphics && settings.video.hdEffects) {
         particleSystem.loadAnimations();

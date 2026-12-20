@@ -293,7 +293,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
     }
 
     // one picture after the other, so that the big ones are freed early
-    const auto build = [&](Layer& layer, HDImage& atlas, bool bHalfSize) {
+    const auto build = [&](Layer& layer, HDImage& atlas, bool bHalfSize, bool bAdditive = false) {
         layer.used = !atlas.empty();
         if(!layer.used) {
             return;
@@ -314,7 +314,7 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
             halve();
         }
         for(int lod = 0; lod < numLods; lod++) {
-            pack(layer, lod, atlas, frame);
+            pack(layer, lod, atlas, frame, bAdditive);
             if((lod + 1 < numLods) && (frame > lodFrameSize[lod + 1]) && (frame % 2 == 0)) {
                 halve();
             } else if((lod + 1 < numLods) && bHalfSize && (frame >= 32) && (frame % 2 == 0)) {
@@ -326,12 +326,13 @@ HDSprite::HDSprite(const HDSpriteInfo& info, HDImage colorAtlas, HDImage maskAtl
     build(color, colorAtlas, false);
     build(paint, maskAtlas, false);
     build(accent, accentAtlas, false);
-    build(emissive, emissiveAtlas, false);
+    build(emissive, emissiveAtlas, info.softEmissive, true);
     build(normal, normalAtlas, true);       // the light is soft anyway
 }
 
-void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) const {
+void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize, bool bAdditive) const {
     // most of a frame is transparent, above all in the masks: keep only the part that is needed
+    constexpr int Invisible = 2;    // of 255; some masks have such a haze over the whole frame
     constexpr int Padding = 1;      // repeats the edge, otherwise the neighbor would shine through when scaled
     const int numCells = info.directions * info.frames;
     std::vector<Cell>& cells = layer.cells[lod];
@@ -347,7 +348,8 @@ void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) 
         for(int y = 0; y < frameSize; y++) {
             const uint8_t* row = &atlas.pixels[(static_cast<size_t>(originY + y) * atlas.width + originX) * 4];
             for(int x = 0; x < frameSize; x++) {
-                if(row[x*4 + 3] != 0) {
+                const uint8_t* pixel = row + x*4;
+                if((pixel[3] > Invisible) && (!bAdditive || (std::max({ pixel[0], pixel[1], pixel[2] }) > Invisible))) {
                     left = std::min(left, x);
                     right = std::max(right, x);
                     top = std::min(top, y);
@@ -372,11 +374,17 @@ void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) 
 
     // rows of similar height
     std::stable_sort(order.begin(), order.end(), [&cells](int a, int b) { return cells[a].src.h > cells[b].src.h; });
-    const int width = std::max(widest, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(area)) * 1.05)));
-    int x = 0, y = 0, rowHeight = 0, usedWidth = 1;
+    HDImage& image = layer.image;
+    if(lod == 0) {
+        // the smaller levels need a third more space
+        image.width = std::max(widest, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(area) * 1.33) * 1.02)));
+    }
+    int& x = layer.rowX;
+    int& y = layer.rowY;
+    int& rowHeight = layer.rowHeight;
     for(const int i : order) {
         Cell& cell = cells[i];
-        if(x + cell.src.w + 2*Padding > width) {
+        if(x + cell.src.w + 2*Padding > image.width) {
             x = 0;
             y += rowHeight;
             rowHeight = 0;
@@ -384,14 +392,11 @@ void HDSprite::pack(Layer& layer, int lod, const HDImage& atlas, int frameSize) 
         cell.src.x = x + Padding;
         cell.src.y = y + Padding;
         x += cell.src.w + 2*Padding;
-        usedWidth = std::max(usedWidth, x);
         rowHeight = std::max(rowHeight, cell.src.h + 2*Padding);
     }
 
-    HDImage& image = layer.images[lod];
-    image.width = usedWidth;
     image.height = std::max(1, y + rowHeight);
-    image.pixels.assign(static_cast<size_t>(image.width) * image.height * 4, 0);
+    image.pixels.resize(static_cast<size_t>(image.width) * image.height * 4, 0);
     for(const int i : order) {
         const Cell& cell = cells[i];
         const int originX = (i % info.columns) * frameSize + cell.x;
@@ -424,11 +429,11 @@ void HDSprite::createTextures(SDL_Renderer* renderer) const {
         return;
     }
     for(const Layer* pLayer : { &color, &paint, &accent, &emissive, &normal }) {
-        for(int i = 0; pLayer->used && (i < numLods); i++) {
-            pLayer->textures[i] = createTextureFromImage(renderer, pLayer->images[i]);
-            pLayer->images[i] = HDImage{};      // the pixels live on the GPU now
+        if(pLayer->used) {
+            pLayer->texture = createTextureFromImage(renderer, pLayer->image);
+            pLayer->image = HDImage{};          // the pixels live on the GPU now
             if(pLayer == &emissive) {
-                SDL_SetTextureBlendMode(pLayer->textures[i].get(), SDL_BLENDMODE_ADD);
+                SDL_SetTextureBlendMode(pLayer->texture.get(), SDL_BLENDMODE_ADD);
             }
         }
     }
@@ -466,7 +471,7 @@ void HDSprite::drawLayer(SDL_Renderer* renderer, const Layer& layer, const Place
     const Cell& cell = layer.cells[placement.lod][placement.cell];
     if(cell.src.w > 0) {
         const SDL_FRect dest = cellDest(cell, placement.dest);
-        sdl3::renderTexture(renderer, layer.textures[placement.lod].get(), &cell.src, &dest);
+        sdl3::renderTexture(renderer, layer.texture.get(), &cell.src, &dest);
     }
 }
 
@@ -476,7 +481,7 @@ void HDSprite::drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int
     }
 
     const Placement p = place(renderer, angle8, screenX, screenY, tilePixels, frame);
-    SDL_Texture* pTexture = color.textures[p.lod].get();
+    SDL_Texture* pTexture = color.texture.get();
     SDL_SetTextureColorMod(pTexture, 0, 0, 0);
     SDL_SetTextureAlphaModFloat(pTexture, alpha);
     drawLayer(renderer, color, p);
@@ -490,38 +495,37 @@ void HDSprite::draw(SDL_Renderer* renderer, float angle8, int screenX, int scree
     }
 
     const Placement placement = place(renderer, angle8, screenX, screenY, tilePixels, frame);
-    const int lod = placement.lod;
 
     if(pRecordedSurfaces != nullptr) {
         const Layer& layer = normal.used ? normal : color;
-        const Cell& cell = layer.cells[lod][placement.cell];
+        const Cell& cell = layer.cells[placement.lod][placement.cell];
         if(cell.src.w > 0) {
             const SDL_FRect dest = cellDest(cell, placement.dest);
-            pRecordedSurfaces->push_back({ layer.textures[lod].get(), normal.used,
+            pRecordedSurfaces->push_back({ layer.texture.get(), normal.used,
                                            { static_cast<float>(cell.src.x), static_cast<float>(cell.src.y), static_cast<float>(cell.src.w), static_cast<float>(cell.src.h) },
                                            { dest.x * placement.scaleX, dest.y * placement.scaleY, dest.w * placement.scaleX, dest.h * placement.scaleY }, alpha });
         }
     }
 
-    SDL_SetTextureAlphaModFloat(color.textures[lod].get(), alpha);
+    SDL_SetTextureAlphaModFloat(color.texture.get(), alpha);
     drawLayer(renderer, color, placement);
 
     if(paint.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::houseColors.size())) {
         const SDL_Color& hc = HDSpriteUtil::houseColors[house];
-        SDL_SetTextureColorMod(paint.textures[lod].get(), hc.r, hc.g, hc.b);
-        SDL_SetTextureAlphaModFloat(paint.textures[lod].get(), alpha);
+        SDL_SetTextureColorMod(paint.texture.get(), hc.r, hc.g, hc.b);
+        SDL_SetTextureAlphaModFloat(paint.texture.get(), alpha);
         drawLayer(renderer, paint, placement);
     }
 
     if(accent.used && house >= 0 && house < static_cast<int>(HDSpriteUtil::accentColors.size())) {
         const SDL_Color& ac = HDSpriteUtil::accentColors[house];
-        SDL_SetTextureColorMod(accent.textures[lod].get(), ac.r, ac.g, ac.b);
-        SDL_SetTextureAlphaModFloat(accent.textures[lod].get(), alpha);
+        SDL_SetTextureColorMod(accent.texture.get(), ac.r, ac.g, ac.b);
+        SDL_SetTextureAlphaModFloat(accent.texture.get(), alpha);
         drawLayer(renderer, accent, placement);
     }
 
     if(emissive.used && (emissiveStrength > 0.0f)) {
-        SDL_SetTextureAlphaModFloat(emissive.textures[lod].get(), alpha * emissiveStrength);
+        SDL_SetTextureAlphaModFloat(emissive.texture.get(), alpha * emissiveStrength);
         drawLayer(renderer, emissive, placement);
     }
 }

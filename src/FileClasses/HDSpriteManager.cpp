@@ -91,6 +91,7 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
         if(info.emissive.empty() && (name.rfind("fx/", 0) == 0) && pFileManager->exists(dir + "glow.png")) {
             info.emissive = "glow.png";
         }
+        info.softEmissive = (name.rfind("fx/", 0) == 0);
 
         const auto readOptional = [&dir](const std::string& filename) {
             return filename.empty() ? std::vector<uint8_t>{} : readWholeFile(dir + filename);
