@@ -516,6 +516,24 @@ const char* HDUI::getHudIconName(HDIcon icon) {
         case HDIcon::Ambush:        return "icons/ambush";
         case HDIcon::Hunt:          return "icons/hunt";
         case HDIcon::Retreat:       return "icons/retreat";
+        case HDIcon::Check:         return "icons/check";
+        case HDIcon::Chevron:       return "icons/chevron_down";
+        case HDIcon::ChevronUp:     return "icons/chevron_up";
+        case HDIcon::Exit:          return "icons/exit";
+        case HDIcon::NewMap:        return "icons/newmap";
+        case HDIcon::Load:          return "icons/load";
+        case HDIcon::Save:          return "icons/save";
+        case HDIcon::Undo:          return "icons/undo";
+        case HDIcon::Redo:          return "icons/redo";
+        case HDIcon::Players:       return "icons/players";
+        case HDIcon::Settings:      return "icons/settings";
+        case HDIcon::Choam:         return "icons/choam";
+        case HDIcon::Teams:         return "icons/teams";
+        case HDIcon::MirrorNone:        return "icons/mirror_none";
+        case HDIcon::MirrorHorizontal:  return "icons/mirror_horizontal";
+        case HDIcon::MirrorVertical:    return "icons/mirror_vertical";
+        case HDIcon::MirrorBoth:        return "icons/mirror_both";
+        case HDIcon::MirrorPoint:       return "icons/mirror_point";
         default:                    return nullptr;
     }
 }
