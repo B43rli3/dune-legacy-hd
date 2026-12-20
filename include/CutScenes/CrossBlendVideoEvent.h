@@ -22,6 +22,8 @@
 #include <misc/BlendBlitter.h>
 #include <misc/SDL2pp.h>
 
+class Wsafile;
+
 /**
     This VideoEvent blends between two pictures. The blending is done in 30 steps revealing more and more pixels
     of the destination picture in every frame.
@@ -36,6 +38,9 @@ public:
         \param  bCenterVertical    true = center the surfaces vertically on the screen, false = blit the surfaces at the top of the screen (default is true)
     */
     CrossBlendVideoEvent(SDL_Surface* pStartSurface, SDL_Surface* pEndSurface, bool bCenterVertical = true);
+
+    /// blends between two frames of WSA animations (with their HD pictures, if there are both)
+    CrossBlendVideoEvent(const Wsafile* pStartWsafile, int startFrame, const Wsafile* pEndWsafile, int endFrame, bool bCenterVertical = true);
 
     /// destructor
     virtual ~CrossBlendVideoEvent();
@@ -53,6 +58,8 @@ public:
     bool isFinished() override;
 
 private:
+    static constexpr int NUM_BLEND_STEPS = 30;
+
     int currentFrame;               ///< the current frame number relative to the start of this CrossBlendVideoEvent
     std::unique_ptr<BlendBlitter> pBlendBlitter;    ///< the used blend blitter
     sdl2::surface_ptr pBlendBlitterTargetSurface;   ///< the picture holding the current blending frame

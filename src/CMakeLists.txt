@@ -289,6 +289,7 @@ target_sources(dunelegacy
         CutScenes/CrossBlendVideoEvent.cpp
         CutScenes/TextEvent.cpp
         CutScenes/CutSceneTrigger.cpp
+        CutScenes/HDCutscene.cpp
 
         # MapEditor
         MapEditor/ChoamWindow.cpp

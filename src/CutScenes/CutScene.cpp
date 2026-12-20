@@ -22,6 +22,10 @@
 #include <FileClasses/music/MusicPlayer.h>
 #include <misc/SDL2pp.h>
 
+#include <CutScenes/HDCutscene.h>
+#include <FileClasses/INIFile.h>
+#include <main.h>
+
 #include <globals.h>
 #include <sand.h>
 
@@ -32,6 +36,8 @@ CutScene::CutScene()
 
 CutScene::~CutScene()
 {
+    HDCutscene::clear();
+
     // Fixes some flickering
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
@@ -63,6 +69,14 @@ void CutScene::run()
                         SDL_RenderClear(renderer);
                         SDL_RenderPresent(renderer);
                         quiting = true;
+                    } else if(event.key.key == SDLK_F8) {
+                        // Classic/HD switch, also during cut scenes
+                        settings.video.hdGraphics = !settings.video.hdGraphics;
+                        INIFile myINIFile(getConfigFilepath());
+                        myINIFile.setBoolValue("Video", "HD Graphics", settings.video.hdGraphics);
+                        if(!myINIFile.saveChangesTo(getConfigFilepath())) {
+                            SDL_Log("Warning: Could not save the Classic/HD choice to the config file");
+                        }
                     }
                 }
             }
@@ -129,15 +143,21 @@ int CutScene::draw()
 
 std::unique_ptr<Wsafile> CutScene::create_wsafile(const char* name1)
 {
-    return std::make_unique<Wsafile>(pFileManager->openFile(name1).get());
+    auto pWsafile = std::make_unique<Wsafile>(pFileManager->openFile(name1).get());
+    HDCutscene::registerWsa(pWsafile.get(), name1);
+    return pWsafile;
 }
 
 std::unique_ptr<Wsafile> CutScene::create_wsafile(const char* name1, const char* name2)
 {
-    return std::make_unique<Wsafile>(pFileManager->openFile(name1).get(), pFileManager->openFile(name2).get());
+    auto pWsafile = std::make_unique<Wsafile>(pFileManager->openFile(name1).get(), pFileManager->openFile(name2).get());
+    HDCutscene::registerWsa(pWsafile.get(), name1);
+    return pWsafile;
 }
 
 std::unique_ptr<Wsafile> CutScene::create_wsafile(const char* name1, const char* name2, const char* name3)
 {
-    return std::make_unique<Wsafile>(pFileManager->openFile(name1).get(), pFileManager->openFile(name2).get(), pFileManager->openFile(name3).get());
+    auto pWsafile = std::make_unique<Wsafile>(pFileManager->openFile(name1).get(), pFileManager->openFile(name2).get(), pFileManager->openFile(name3).get());
+    HDCutscene::registerWsa(pWsafile.get(), name1);
+    return pWsafile;
 }

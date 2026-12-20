@@ -19,6 +19,7 @@
 #include <CutScenes/HoldPictureVideoEvent.h>
 #include <misc/Scaler.h>
 #include <misc/draw_util.h>
+#include <FileClasses/Wsafile.h>
 #include <globals.h>
 
 HoldPictureVideoEvent::HoldPictureVideoEvent(SDL_Surface* pSurface, int numFrames2Hold, bool bCenterVertical)
@@ -28,17 +29,29 @@ HoldPictureVideoEvent::HoldPictureVideoEvent(SDL_Surface* pSurface, int numFrame
     } else {
         sdl2::surface_ptr pTmp = convertSurfaceToDisplayFormat(Scaler::defaultDoubleSurface(pSurface).get());
         pTexture = sdl2::texture_ptr{ SDL_CreateTextureFromSurface(renderer, pTmp.get()) };
+        classicW = pTmp->w;
+        classicH = pTmp->h;
     }
     this->numFrames2Hold = numFrames2Hold;
     this->bCenterVertical = bCenterVertical;
     currentFrame = 0;
 }
 
+HoldPictureVideoEvent::HoldPictureVideoEvent(const Wsafile* pWsafile, int frame, int numFrames2Hold, bool bCenterVertical)
+ : HoldPictureVideoEvent(pWsafile->getPicture(frame).get(), numFrames2Hold, bCenterVertical)
+{
+    setHD(HDCutscene::ref(pWsafile, frame));
+}
+
 HoldPictureVideoEvent::~HoldPictureVideoEvent() = default;
 
 int HoldPictureVideoEvent::draw()
 {
-    if(pTexture != nullptr) {
+    const SDL_Rect screen = getRendererSize();
+    const SDL_Rect hdDest = { screen.w/2 - classicW/2, bCenterVertical ? (screen.h/2 - classicH/2) : 0, classicW, classicH };
+    if(HDCutscene::draw(hdPicture, hdDest)) {
+        // HD picture drawn
+    } else if(pTexture != nullptr) {
         SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
         sdl3::renderTexture(renderer, pTexture.get(), nullptr, &dest);
     }
