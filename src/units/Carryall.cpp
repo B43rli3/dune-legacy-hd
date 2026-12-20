@@ -113,7 +113,7 @@ bool Carryall::update() {
     }
 
     // HD look: hovering low to pick up or drop off, the rotors blow dust over the ground
-    if(active && (dist >= 0) && (dist < TILESIZE)) {
+    if(active && (dist >= 0) && (dist < 5 * TILESIZE / 2) && (currentMaxSpeed < maxSpeed)) {     // slowing down to land, hovering, lifting
         currentGame->getParticleSystem().addDownwash(realX.toFloat(), realY.toFloat(), currentGame->getGameCycleCount());
     }
 
