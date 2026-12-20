@@ -26,6 +26,7 @@
 #include <GUI/Spacer.h>
 #include <GUI/Checkbox.h>
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/ProgressBar.h>
 #include <GUI/dune/DigitsTextBox.h>
 
@@ -81,8 +82,8 @@ private:
     Checkbox manualCarryallDropsCheckbox;           ///< If checked player can request carryall to transport units
     Checkbox immortalHumanPlayerCheckbox;           ///< If checked human-controlled units and structures are invulnerable (god mode / cheat)
     HBox            gameSpeedHBox;                  ///< The HBox containing the game speed selection
-    PictureButton   gameSpeedPlus;                  ///< The button for increasing the game speed
-    PictureButton   gameSpeedMinus;                 ///< The button for decreasing the game speed
+    HDPictureButton gameSpeedPlus;                  ///< The button for increasing the game speed
+    HDPictureButton gameSpeedMinus;                 ///< The button for decreasing the game speed
     TextProgressBar gameSpeedBar;                   ///< The bar showing the current game speed
     HBox            maxUnitsOverrideHBox;           ///< The HBox containing the override option for the maximum number of units
     Checkbox        maxUnitsOverrideCheckbox;       ///< If checked the maximum number of units is set directly, otherwise it is determined by the map
