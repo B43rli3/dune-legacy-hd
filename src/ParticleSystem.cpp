@@ -361,16 +361,22 @@ void ParticleSystem::addShockWave(float x, float y, float radius, float strength
 void ParticleSystem::addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life) {
     constexpr size_t MAX_STORED = 48;
     embers.erase(std::remove_if(embers.begin(), embers.end(), [&](const Ember& e) { return cycle - e.birth >= e.life; }), embers.end());
-    // a structure explodes on every tile: the tiles of one structure glow as one
+    // a structure explodes on all its tiles at once: one spot from its middle that grows with the structure
     for(Ember& e : embers) {
-        if((cycle - e.birth <= 2) && (std::fabs(e.x - x) < 0.5f * TILESIZE) && (std::fabs(e.y - y) < 0.5f * TILESIZE)) {
+        if((cycle - e.birth <= 2) && (std::fabs(e.x - x) <= 2.5f * TILESIZE) && (std::fabs(e.y - y) <= 2.5f * TILESIZE)) {
+            const float n = static_cast<float>(e.parts);
+            e.x = (e.x * n + x) / (n + 1.0f);
+            e.y = (e.y * n + y) / (n + 1.0f);
+            e.parts++;
+            e.radius = std::min(radius * (0.8f + 0.25f * std::sqrt(static_cast<float>(e.parts))), 1.6f);
+            e.life = std::max(e.life, life);
             return;
         }
     }
     if(embers.size() >= MAX_STORED) {
         embers.erase(embers.begin());
     }
-    embers.push_back({ x, y, radius, cycle, life });
+    embers.push_back({ x, y, radius, cycle, life, 1 });
 }
 
 std::vector<ParticleSystem::HeatSpot> ParticleSystem::getEmbers(Uint32 cycle) const {

@@ -238,6 +238,7 @@ private:
         float  radius;          ///< tiles
         Uint32 birth;
         Uint32 life;            ///< game cycles
+        int    parts;           ///< explosions in this spot, e.g. the tiles of a structure
     };
     std::vector<Ember>      embers;         ///< oldest first
     void addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life);
