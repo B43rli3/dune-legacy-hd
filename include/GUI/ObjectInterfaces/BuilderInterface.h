@@ -59,8 +59,10 @@ protected:
         upgradeProgressBar.setText(_("Upgrade"));
         upgradeProgressBar.setTextColor(color);
         upgradeProgressBar.setVisible(false);
-        topBox.addWidget(&upgradeButton,Point(18,2),Point(83,18));
-        topBox.addWidget(&upgradeProgressBar,Point(18,2),Point(83,18));
+        // the HD interface is wider (HUD variant A): center the upgrade button over the picture there
+        const Point upgradePos((HDUI::get() != nullptr) ? (getInterfaceWidth() - 83) / 2 : 18, 2);
+        topBox.addWidget(&upgradeButton,upgradePos,Point(83,18));
+        topBox.addWidget(&upgradeProgressBar,upgradePos,Point(83,18));
 
         mainHBox.addWidget(Spacer::create());
 
