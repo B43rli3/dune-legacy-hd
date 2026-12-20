@@ -41,7 +41,7 @@ public:
         \param  text The new text for this message box
     */
     virtual inline void setText(const std::string& text) {
-        textLabel.setText(text);
+        textLabel.setText(Label::wrapForHD(text, textLabel.getTextFontSize(), 340));
         resize(std::max(vbox.getMinimumSize().x,120),vbox.getMinimumSize().y);
     }
 
@@ -133,16 +133,17 @@ private:
     */
     void init(const std::string& text) {
         setWindowWidget(&vbox);
-        vbox.addWidget(VSpacer::create(6));
         // the HD panel has no wide frame like the classic box: keep the text off its edges
-        const int textMargin = (HDUI::get() != nullptr) ? 16 : 0;
+        const bool bHD = (HDUI::get() != nullptr);
+        const int textMargin = bHD ? 16 : 0;
+        vbox.addWidget(VSpacer::create(bHD ? 14 : 6));
         textHBox.addWidget(HSpacer::create(textMargin));
         textHBox.addWidget(&textLabel);
         textHBox.addWidget(HSpacer::create(textMargin));
         vbox.addWidget(&textHBox);
-        vbox.addWidget(VSpacer::create(3));
+        vbox.addWidget(VSpacer::create(bHD ? 10 : 3));
         vbox.addWidget(&hbox);
-        vbox.addWidget(VSpacer::create(6));
+        vbox.addWidget(VSpacer::create(bHD ? 10 : 6));
         hbox.addWidget(Spacer::create());
         hbox.addWidget(&vbox2);
         vbox2.addWidget(VSpacer::create(4));

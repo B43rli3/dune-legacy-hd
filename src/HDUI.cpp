@@ -25,6 +25,7 @@
 #include <FileClasses/FileManager.h>
 #include <FileClasses/HDSprite.h>
 #include <FileClasses/INIFile.h>
+#include <SoundPlayer.h>
 #include <misc/DrawingRectHelper.h>
 
 #include <algorithm>
@@ -576,4 +577,56 @@ float HDUI::drawTitle(const std::string& text, float sizePx, const SDL_FRect& re
     const SDL_FRect shadow = { rect.x + 1.0f, rect.y + 2.0f, rect.w, rect.h };
     drawText(text, Title, sizePx, SDL_Color{ 0, 0, 0, 180 }, shadow, Align::Center);
     return drawText(text, Title, sizePx, getColor("sand_hi"), rect, Align::Center);
+}
+
+bool HDUI::playSound(UISound sound) {
+    const int index = static_cast<int>(sound);
+    if(index < 0 || index >= static_cast<int>(UISound::NUM)) {
+        return false;
+    }
+
+    if(!soundLoaded[index]) {
+        soundLoaded[index] = true;
+        static const char* NAMES[] = { "hover", "click", "ready" };
+        const std::string filename = std::string("hd/ui/sfx/") + NAMES[index] + ".wav";
+        int frequency = 0;
+        SDL_AudioFormat format = SDL_AUDIO_UNKNOWN;
+        int channels = 0;
+        if(pFileManager->exists(filename) && Mix_QuerySpec(&frequency, &format, &channels) != 0) {
+            try {
+                sdl2::RWops_ptr rw = pFileManager->openFile(filename);
+                SDL_AudioSpec srcSpec;
+                Uint8* srcBuf = nullptr;
+                Uint32 srcLen = 0;
+                if(SDL_LoadWAV_IO(rw.get(), false, &srcSpec, &srcBuf, &srcLen)) {
+                    const SDL_AudioSpec dstSpec = { format, channels, frequency };
+                    Uint8* dstBuf = nullptr;
+                    int dstLen = 0;
+                    if(SDL_ConvertAudioSamples(&srcSpec, srcBuf, static_cast<int>(srcLen), &dstSpec, &dstBuf, &dstLen)) {
+                        sdl2::mix_chunk_ptr chunk{ static_cast<Mix_Chunk*>(SDL_calloc(sizeof(Mix_Chunk), 1)) };
+                        chunk->allocated = 1;
+                        chunk->abuf = dstBuf;
+                        chunk->alen = static_cast<Uint32>(dstLen);
+                        chunk->volume = MIX_MAX_VOLUME;
+                        sounds[index] = std::move(chunk);
+                    } else {
+                        SDL_Log("HDUI: cannot convert %s: %s", filename.c_str(), SDL_GetError());
+                    }
+                    SDL_free(srcBuf);
+                } else {
+                    SDL_Log("HDUI: cannot read %s: %s", filename.c_str(), SDL_GetError());
+                }
+            } catch(std::exception& e) {
+                SDL_Log("HDUI: cannot load %s: %s", filename.c_str(), e.what());
+            }
+        }
+    }
+
+    if(!sounds[index]) {
+        return false;
+    }
+    if(soundPlayer) {
+        soundPlayer->playSound(sounds[index].get());
+    }
+    return true;
 }
