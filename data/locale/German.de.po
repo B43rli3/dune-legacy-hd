@@ -3065,3 +3065,13 @@ msgstr "Standard-Spieleinstellungen"
 
 msgid "Screen shake"
 msgstr "Bildschirmwackeln"
+
+msgid "Exit"
+msgstr "Verlassen"
+
+msgid "Proceed"
+msgstr "Weiter"
+
+#, c-format
+msgid "Do you want to fight for House %s?"
+msgstr "Möchtest du für Haus %s kämpfen?"

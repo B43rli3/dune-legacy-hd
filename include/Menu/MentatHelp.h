@@ -23,6 +23,7 @@
 #include <FileClasses/MentatTextFile.h>
 
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/dune/AnimationLabel.h>
 #include <GUI/Label.h>
 #include <GUI/ListBox.h>
@@ -48,7 +49,7 @@ private:
 
     Label           backgroundLabel;
     Label           itemDescriptionLabel;
-    PictureButton   exitButton;
+    HDPictureButton exitButton;
     AnimationLabel  animation;
     ListBox         mentatTopicsList;
 

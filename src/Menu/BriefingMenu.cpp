@@ -34,6 +34,7 @@ BriefingMenu::BriefingMenu(int newHouse,int mission,int type) : MentatMenu(newHo
     SDL_Texture* pMentatProcceed = pGFXManager->getUIGraphic(UI_MentatProcced);
     SDL_Texture* pMentatProcceedPressed = pGFXManager->getUIGraphic(UI_MentatProcced_Pressed);
     proccedButton.setTextures(pMentatProcceed, pMentatProcceedPressed);
+    proccedButton.setHDLabel(_("Proceed"));
     proccedButton.setEnabled(false);
     proccedButton.setVisible(false);
     proccedButton.setOnClick(std::bind(&BriefingMenu::onProcced, this));
@@ -42,6 +43,7 @@ BriefingMenu::BriefingMenu(int newHouse,int mission,int type) : MentatMenu(newHo
     SDL_Texture* pMentatRepeat = pGFXManager->getUIGraphic(UI_MentatRepeat);
     SDL_Texture* pMentatRepeatPressed = pGFXManager->getUIGraphic(UI_MentatRepeat_Pressed);
     repeatButton.setTextures(pMentatRepeat, pMentatRepeatPressed);
+    repeatButton.setHDLabel(_("Repeat"));
     repeatButton.setEnabled(false);
     repeatButton.setVisible(false);
     repeatButton.setOnClick(std::bind(&BriefingMenu::onRepeat, this));

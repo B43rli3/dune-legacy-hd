@@ -2995,3 +2995,13 @@ msgstr ""
 
 msgid "Screen shake"
 msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Proceed"
+msgstr ""
+
+#, c-format
+msgid "Do you want to fight for House %s?"
+msgstr ""
