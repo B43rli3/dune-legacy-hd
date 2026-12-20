@@ -59,7 +59,19 @@ bool ShaderEffect::create(SDL_Renderer* newRenderer, const ShaderCode& code, con
     samplerInfo.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     samplerInfo.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 
-    shader = SDL_CreateGPUShader(device, &shaderInfo);
+    // SDL's renderer finds its pipelines by the address of the shader and keeps them as long as it lives. A new shader at
+    // the address of a released one would be drawn with the old pipeline, so every shader is created once and never
+    // released before the renderer ends.
+    char name[64];
+    SDL_snprintf(name, sizeof(name), "dunelegacy.shader.%p", static_cast<const void*>(code.spirv));
+    const SDL_PropertiesID properties = SDL_GetRendererProperties(renderer);
+    auto* shader = static_cast<SDL_GPUShader*>(SDL_GetPointerProperty(properties, name, nullptr));
+    if(shader == nullptr) {
+        shader = SDL_CreateGPUShader(device, &shaderInfo);
+        if(shader != nullptr) {
+            SDL_SetPointerProperty(properties, name, shader);
+        }
+    }
     sampler = SDL_CreateGPUSampler(device, &samplerInfo);
 
     std::vector<SDL_GPUTextureSamplerBinding> bindings;
@@ -96,12 +108,8 @@ void ShaderEffect::destroy() {
     if(sampler != nullptr) {
         SDL_ReleaseGPUSampler(device, sampler);
     }
-    if(shader != nullptr) {
-        SDL_ReleaseGPUShader(device, shader);
-    }
     state = nullptr;
     sampler = nullptr;
-    shader = nullptr;
     device = nullptr;
     renderer = nullptr;
 }

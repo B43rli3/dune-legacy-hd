@@ -97,6 +97,7 @@ target_sources(dunelegacy
         Explosion.cpp
         ParticleSystem.cpp
         LightPass.cpp
+        PostPass.cpp
         ShaderEffect.cpp
         Game.cpp
         GameInitSettings.cpp
