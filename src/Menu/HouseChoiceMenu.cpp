@@ -25,6 +25,7 @@
 #include <GUI/dune/GameOptionsWindow.h>
 #include <Menu/HouseChoiceInfoMenu.h>
 #include <SoundPlayer.h>
+#include <HDUI.h>
 
 
 static const int houseOrder[] = { HOUSE_ATREIDES, HOUSE_ORDOS, HOUSE_HARKONNEN, HOUSE_MERCENARY, HOUSE_FREMEN, HOUSE_SARDAUKAR };
@@ -63,9 +64,9 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
 
     // set up window
     int xpos = std::max(0,(getRendererWidth() - 640)/2);
-    int ypos = std::max(0,(getRendererHeight() - 560)/2);
+    int ypos = std::max(0,(getRendererHeight() - 480)/2);
 
-    setCurrentPosition(xpos,ypos,640,560);
+    setCurrentPosition(xpos,ypos,640,480);
 
     setTransparentBackground(true);
 
@@ -73,6 +74,17 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
 
 
     selectYourHouseLabel.setTexture(pGFXManager->getUIGraphic(UI_SelectYourHouseLarge));
+    selectYourHouseLabel.setHDDraw([this](const SDL_FRect&) {
+        // HD look: the caption in the title font instead of the golden pixel letters
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr) {
+            return false;
+        }
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawTitle(_("Select your House"), 34.0f, SDL_FRect{ static_cast<float>(getPosition().x), static_cast<float>(getPosition().y) + 28.0f, 640.0f, 50.0f }, glow);
+        return true;
+    });
     windowWidget.addWidget(&selectYourHouseLabel, Point(0,0), Point(100, 640));
 
     // set up buttons
@@ -88,21 +100,23 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
     SDL_Texture *pArrowLeft = pGFXManager->getUIGraphic(UI_Herald_ArrowLeftLarge);
     SDL_Texture *pArrowLeftHighlight = pGFXManager->getUIGraphic(UI_Herald_ArrowLeftHighlightLarge);
     houseLeftButton.setTextures(pArrowLeftHighlight, pArrowLeftHighlight, pArrowLeftHighlight);
+    houseLeftButton.setHDArrow(-2);
     houseLeftButton.setOnClick(std::bind(&HouseChoiceMenu::onHouseLeft, this));
     houseLeftButton.setVisible(true);
-    windowWidget.addWidget( &houseLeftButton, Point(320 - getWidth(pArrowLeft) - 85, 360), getTextureSize(pArrowLeft));
+    windowWidget.addWidget( &houseLeftButton, Point(320 - getWidth(pArrowLeft) - 85, 340), getTextureSize(pArrowLeft));
 
     SDL_Texture *pArrowRight = pGFXManager->getUIGraphic(UI_Herald_ArrowRightLarge);
     SDL_Texture *pArrowRightHighlight = pGFXManager->getUIGraphic(UI_Herald_ArrowRightHighlightLarge);
     houseRightButton.setTextures(pArrowRightHighlight, pArrowRightHighlight, pArrowRightHighlight);
+    houseRightButton.setHDArrow(2);
     houseRightButton.setOnClick(std::bind(&HouseChoiceMenu::onHouseRight, this));
     houseRightButton.setVisible(true);
-    windowWidget.addWidget( &houseRightButton, Point(320 + 85, 360), getTextureSize(pArrowRight));
+    windowWidget.addWidget( &houseRightButton, Point(320 + 85, 340), getTextureSize(pArrowRight));
 
     // Add AI options below the house selection and arrows
-    // Position these centered below the arrows (at Y=390)
+    // Centered between the arrows, everything has to fit into 640x480
     int optionsX = 240;  // Centered at 320 (half of 640) - 80 (half of 160)
-    int optionsY = 390;
+    int optionsY = 345;
     
     // AI Support label
     Label* supportLabel = Label::create(_("AI support: help you fight"));
@@ -147,6 +161,18 @@ HouseChoiceMenu::HouseChoiceMenu() : MenuBase()
 }
 
 HouseChoiceMenu::~HouseChoiceMenu() = default;
+
+void HouseChoiceMenu::draw() {
+    if(HDUI* pUI = HDUI::get()) {
+        // the menu is transparent: in the HD look the dark menu backdrop fills the whole screen behind it
+        pUI->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+        // a dark panel behind the crests: their pictures have a black background
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawPart(HDUI::Field, SDL_FRect{ getPosition().x + 30.0f, getPosition().y + 102.0f, 580.0f, 194.0f }, glow);
+    }
+    MenuBase::draw();
+}
 
 void HouseChoiceMenu::onChildWindowClose(Window* pChildWindow) {
     GameOptionsWindow* pGameOptionsWindow = dynamic_cast<GameOptionsWindow*>(pChildWindow);

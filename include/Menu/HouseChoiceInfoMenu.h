@@ -20,6 +20,7 @@
 
 #include "MentatMenu.h"
 #include <GUI/PictureButton.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/PictureLabel.h>
 #include <GUI/dune/AnimationLabel.h>
 
@@ -39,8 +40,8 @@ private:
 
     AnimationLabel  planetAnimation;
     PictureLabel    questionLabel;
-    PictureButton   yesButton;
-    PictureButton   noButton;
+    HDPictureButton yesButton;
+    HDPictureButton noButton;
 };
 
 #endif // HOUSECHOICEINFOMENU_H
