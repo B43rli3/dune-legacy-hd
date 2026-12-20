@@ -28,6 +28,7 @@ namespace MemoryLog {
         SpriteAccent,
         SpriteEmissive,
         SpriteNormal,
+        SpriteShadow,
         Terrain,
         ClassicPictures,
         UserInterface,

@@ -311,6 +311,26 @@ bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, i
     return true;
 }
 
+bool UnitBase::isOnStructure() const {
+    return currentGameMap->tileExists(location) && currentGameMap->getTile(location)->hasAStructure();
+}
+
+void UnitBase::castHDShadow() const {
+    const HDSprite* pHDSprite = (graphicID >= 0) ? pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID)) : nullptr;
+    if((pHDSprite == nullptr) || isOnStructure()) {
+        return;
+    }
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const int x = screenborder->world2screenX(realX);
+    const int y = screenborder->world2screenY(realY);
+    const HDSprite* pTurret = getHDTurretSprite();
+    pHDSprite->drawShadow(renderer, angle.toFloat(), x, y, tilePixels, (pTurret != nullptr) ? 0 : getHDFrame(), 1.0f);
+    if(pTurret != nullptr) {
+        // the barrel reaches beyond the hull
+        pTurret->drawShadow(renderer, getHDWeaponAngle(), x + lround(0.24f * tilePixels), y + lround(0.07f * tilePixels), tilePixels, 0, 0.6f);
+    }
+}
+
 bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     // only all-HD: Sonic Tank, Launcher and Deviator share the battle tank hull, and a classic
     // pixel-art turret on an HD hull looks wrong, so both packs must exist.
@@ -325,6 +345,7 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     const int tilePixels = world2zoomedWorld(TILESIZE);
     const int house = getOwner()->getHouseID();
     pHull->draw(renderer, angle.toFloat(), screenX, screenY, tilePixels, house);
+    pTurret->drawShadow(renderer, getHDWeaponAngle(), screenX + lround(0.08f * tilePixels), screenY + lround(0.025f * tilePixels), tilePixels, 0, 0.45f);
     pTurret->draw(renderer, getHDWeaponAngle(), screenX, screenY, tilePixels, house);
     drawHDMuzzleFlash();
 

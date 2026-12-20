@@ -278,6 +278,9 @@ public:
     */
     void blitInfantry(int xPos, int yPos);
 
+    /// adds the infantry and the ground units that blitInfantry() and blitNonInfantryGroundUnits() draw
+    void getVisibleGroundUnits(std::vector<UnitBase*>& units) const;
+
     /**
         This method draws the ground units of this tile.
         \param xPos the x position of the left top corner of this tile on the screen

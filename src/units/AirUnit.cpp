@@ -96,12 +96,12 @@ void AirUnit::checkPos()
 void AirUnit::blitToScreen()
 {
     if(const HDSprite* pHDSprite = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
-        // the packs have no shadow: it falls to the right like the shadows in the other HD graphics, but further away
-        constexpr int SHADOW_X = 22;
-        constexpr int SHADOW_Y = 8;
+        // the shadow falls to the right like all others, but further away
+        constexpr int SHADOW_X = 30;
+        constexpr int SHADOW_Y = 11;
         const int tilePixels = world2zoomedWorld(TILESIZE);
         pHDSprite->drawShadow(renderer, angle.toFloat(), screenborder->world2screenX(realX + SHADOW_X), screenborder->world2screenY(realY + SHADOW_Y),
-                              tilePixels, drawnFrame, 0.45f);
+                              tilePixels, drawnFrame, 0.5f);
         pHDSprite->draw(renderer, angle.toFloat(), screenborder->world2screenX(realX), screenborder->world2screenY(realY), tilePixels,
                         getOwner()->getHouseID(), drawnFrame);
         return;

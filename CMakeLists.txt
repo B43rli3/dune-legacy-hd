@@ -120,6 +120,7 @@ if(DUNELEGACY_BUILD_HD_TOOLS)
     # Renders HD unit packs with the game's HDSprite code; needs no Dune II data and no window
     add_executable(hdsprite_preview
         tools/hd/hdsprite_preview.cpp
+        src/FileClasses/HDShadow.cpp
         src/FileClasses/HDSprite.cpp
         src/FileClasses/lodepng.cpp
     )

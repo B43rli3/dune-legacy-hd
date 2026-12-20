@@ -548,6 +548,24 @@ void Tile::blitDeadUnits(int xPos, int yPos) {
     }
 }
 
+void Tile::getVisibleGroundUnits(std::vector<UnitBase*>& units) const {
+    if (isHiddenForLocalTeam())
+        return;
+
+    const auto add = [&](Uint32 objectID) {
+        auto pObject = currentGame->getObjectManager().getObject(objectID);
+        if ((pObject != nullptr) && pObject->isAUnit() && pObject->isVisible(pLocalHouse->getTeamID()) && (location == pObject->getLocation())) {
+            units.push_back(static_cast<UnitBase*>(pObject));
+        }
+    };
+    for (const auto objectID : assignedInfantryList) {
+        add(objectID);
+    }
+    for (const auto objectID : assignedNonInfantryGroundObjectList) {
+        add(objectID);
+    }
+}
+
 void Tile::blitInfantry(int xPos, int yPos) {
     if (isHiddenForLocalTeam())
         return;
@@ -561,6 +579,7 @@ void Tile::blitInfantry(int xPos, int yPos) {
         if (pInfantry->isVisible(pLocalHouse->getTeamID())) {
             if (location == pInfantry->getLocation()) {
                 pInfantry->drawHDSelectionRing();
+                HDSprite::setShadowsSeparate(!pInfantry->isOnStructure());
                 pInfantry->blitToScreen();
             }
         }
@@ -577,6 +596,7 @@ void Tile::blitNonInfantryGroundUnits(int xPos, int yPos) {
         if (pObject->isAUnit() && pObject->isVisible(pLocalHouse->getTeamID())) {
             if (location == pObject->getLocation()) {
                 static_cast<UnitBase*>(pObject)->drawHDSelectionRing();
+                HDSprite::setShadowsSeparate(!static_cast<UnitBase*>(pObject)->isOnStructure());
                 pObject->blitToScreen();
             }
         }

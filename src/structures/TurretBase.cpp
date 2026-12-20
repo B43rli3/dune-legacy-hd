@@ -274,6 +274,7 @@ float TurretBase::getDrawnDirection() const {
 
 void TurretBase::drawHDTop(int screenX, int screenY, int tilePixels) const {
     if(const HDSprite* pGun = getHDGunSprite()) {
+        pGun->drawShadow(renderer, getHDGunAngle(), screenX + lround(0.12f * tilePixels), screenY + lround(0.04f * tilePixels), tilePixels, 0, 0.45f);
         pGun->draw(renderer, getHDGunAngle(), screenX, screenY, tilePixels, getOwner()->getHouseID());
     }
 }

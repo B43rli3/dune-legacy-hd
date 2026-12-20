@@ -381,7 +381,7 @@ bool ObjectBase::isOnScreen() const {
     // so they don't pop in and out at the screen edge
     if(graphicID >= 0) {
         if(const HDSprite* pHD = pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID))) {
-            const int hdSize = static_cast<int>(std::ceil(pHD->getInfo().worldScale * TILESIZE));
+            const int hdSize = static_cast<int>(std::ceil(pHD->getDrawnSize() * TILESIZE));
             size.x = std::max(size.x, hdSize);
             size.y = std::max(size.y, hdSize);
         }

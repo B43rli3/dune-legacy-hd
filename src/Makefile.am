@@ -105,6 +105,7 @@ dunelegacy_SOURCES =	AStarSearch.cpp\
 						FileClasses/INIFile.cpp\
 						FileClasses/FileManager.cpp\
 						FileClasses/GFXManager.cpp\
+						FileClasses/HDShadow.cpp\
 						FileClasses/HDSprite.cpp\
 						FileClasses/HDSpriteManager.cpp\
 						FileClasses/SFXManager.cpp\

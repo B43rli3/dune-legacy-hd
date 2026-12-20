@@ -57,6 +57,7 @@ public:
 
     void assignToMap(const Coord& pos) override;
     void blitToScreen() override;
+    int getHDFrame() const override;
     void checkPos() override;
     void destroy() override;
     void move() override;

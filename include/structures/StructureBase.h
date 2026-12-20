@@ -46,6 +46,7 @@ struct StructureSmoke {
 };
 
 class HDSprite;
+class HDShadowScene;
 struct HDSpriteInfo;
 
 class StructureBase : public ObjectBase
@@ -81,6 +82,9 @@ public:
     /// HD graphic of this structure, or nullptr if it is drawn with the classic graphic.
     /// HD structures have a transparent background: the ground is drawn underneath them.
     virtual const HDSprite* getHDStructureSprite() const;
+
+    /// draws the shadow on the ground, before all structures and units, and adds it to the scene for those that stand in it
+    void castHDShadow(HDShadowScene& scene) const;
 
     /// HD frame of the construction site (0 or 1) while the structure is being set up, otherwise -1
     int getConstructionSiteFrame() const;
@@ -168,6 +172,17 @@ protected:
 
     // drawing information
     const HDSprite* getHDConstructionSite() const;
+
+    /// the HD picture that is shown now
+    struct HDPicture {
+        const HDSprite* pSprite = nullptr;      ///< nullptr = classic graphic
+        int frame = 0;
+        bool bFinished = false;                 ///< false = construction site
+        int centerX = 0;                        ///< on the screen
+        int centerY = 0;
+        int tilePixels = 0;
+    };
+    HDPicture getHDPicture() const;
 
     /// HD frame for a classic frame, only called with frames that are not a construction site
     virtual int getHDFrame(const HDSpriteInfo& info, int classicFrame) const;
