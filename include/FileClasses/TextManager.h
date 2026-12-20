@@ -94,6 +94,10 @@ private:
         \return the localized version of unlocalizedString
     */
     const std::string& getLocalizedRaw(const std::string& unlocalizedString) const {
+        // the translation of the empty text is the header of the .po file
+        if(unlocalizedString.empty()) {
+            return unlocalizedString;
+        }
         auto iter = localizedString.find(unlocalizedString);
         if((iter != localizedString.end()) && !iter->second.empty()) {
             return iter->second;
