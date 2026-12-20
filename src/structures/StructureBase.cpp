@@ -178,30 +178,45 @@ int StructureBase::getHDFrame(const HDSpriteInfo& info, int classicFrame) const 
     return HDSpriteUtil::structureFrame(info, classicFrame);
 }
 
+StructureBase::HDPicture StructureBase::getHDPicture() const {
+    HDPicture picture;
+    picture.pSprite = getHDStructureSprite();
+    if(picture.pSprite == nullptr) {
+        return picture;
+    }
+    const int index = fogged ? lastVisibleFrame : curAnimFrame;
+    const int siteFrame = getConstructionSiteFrame();
+    if((siteFrame >= 0) && (picture.pSprite == getHDConstructionSite())) {
+        picture.frame = siteFrame;
+    } else if((index >= 2) || (itemID == Structure_Wall)) {
+        picture.frame = getHDFrame(picture.pSprite->getInfo(), index);
+        picture.bFinished = true;
+    } else {
+        picture.pSprite = nullptr;    // no HD construction site: show the classic one, HD packs start with frame 2
+        return picture;
+    }
+    picture.tilePixels = world2zoomedWorld(TILESIZE);
+    picture.centerX = screenborder->world2screenX(lround(realX)) + structureSize.x*picture.tilePixels/2;
+    picture.centerY = screenborder->world2screenY(lround(realY)) + structureSize.y*picture.tilePixels/2;
+    return picture;
+}
+
+void StructureBase::castHDShadow(HDShadowScene& scene) const {
+    const HDPicture picture = getHDPicture();
+    if(picture.pSprite != nullptr) {
+        picture.pSprite->drawShadow(renderer, 0.0f, picture.centerX, picture.centerY, picture.tilePixels, picture.frame, 1.0f);
+        picture.pSprite->addToShadowScene(scene, picture.centerX, picture.centerY, picture.tilePixels, picture.frame);
+    }
+}
+
 void StructureBase::blitToScreen() {
     int index = fogged ? lastVisibleFrame : curAnimFrame;
 
-    const HDSprite* pHDSprite = getHDStructureSprite();
-    int hdFrame = 0;
-    bool bFinished = false;
-    if(pHDSprite != nullptr) {
-        const int siteFrame = getConstructionSiteFrame();
-        if((siteFrame >= 0) && (pHDSprite == getHDConstructionSite())) {
-            hdFrame = siteFrame;
-        } else if((index >= 2) || (itemID == Structure_Wall)) {
-            hdFrame = getHDFrame(pHDSprite->getInfo(), index);
-            bFinished = true;
-        } else {
-            pHDSprite = nullptr;    // no HD construction site: show the classic one, HD packs start with frame 2
-        }
-    }
-    if(pHDSprite != nullptr) {
-        const int tilePixels = world2zoomedWorld(TILESIZE);
-        const int centerX = screenborder->world2screenX(lround(realX)) + structureSize.x*tilePixels/2;
-        const int centerY = screenborder->world2screenY(lround(realY)) + structureSize.y*tilePixels/2;
-        pHDSprite->draw(renderer, 0.0f, centerX, centerY, tilePixels, getOwner()->getHouseID(), hdFrame);
-        if(bFinished) {
-            drawHDTop(centerX, centerY, tilePixels);
+    const HDPicture picture = getHDPicture();
+    if(picture.pSprite != nullptr) {
+        picture.pSprite->draw(renderer, 0.0f, picture.centerX, picture.centerY, picture.tilePixels, getOwner()->getHouseID(), picture.frame);
+        if(picture.bFinished) {
+            drawHDTop(picture.centerX, picture.centerY, picture.tilePixels);
         }
     } else {
         int indexX = index % numImagesX;

@@ -32,6 +32,9 @@ public:
 
     void addMessage(const std::string& msg);
 
+    /// HD look: draw the text in the HD font (the owner sets it when it draws the HD ticker field)
+    void setHDText(bool bHD) { bHDText = bHD; }
+
     /**
         Draws this button to screen. This method is called before drawOverlay().
         \param  position    Position to draw the button to
@@ -50,6 +53,8 @@ public:
 
 private:
     std::queue<sdl2::texture_ptr> messageTextures;
+    std::queue<std::string> messageTexts;       ///< the same messages as text, for the HD look
+    bool bHDText = false;
     int timer;
 };
 

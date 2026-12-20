@@ -18,6 +18,7 @@
 #ifndef HDSPRITE_H
 #define HDSPRITE_H
 
+#include <FileClasses/HDShadow.h>
 #include <misc/LargeMemory.h>
 #include <misc/SDL2pp.h>
 #include <LightPass.h>
@@ -147,15 +148,17 @@ public:
         \param accent     accent mask atlas (may be empty): drawn like the mask, in the house's accent color
         \param emissive   glow atlas (may be empty): drawn additively on top
         \param normal     normal atlas (may be empty), see recordSurfaces()
+        \param shadowKind where the shadow comes from, see HDShadow.h
     */
     HDSprite(const HDSpriteInfo& info, HDImage color, HDImage mask, int maxFrame = 128, HDImage accent = HDImage{}, HDImage emissive = HDImage{},
-             HDImage normal = HDImage{});
+             HDImage normal = HDImage{}, HDShadowKind shadowKind = HDShadowKind::Painted);
 
     /// uploads the textures (done automatically on the first draw); must run on the render thread
     void createTextures(SDL_Renderer* renderer) const;
 
     /**
-        Draws one frame centered on (screenX, screenY).
+        Draws one frame centered on (screenX, screenY). A shadow of the kind Cast is drawn before it, unless
+        setShadowsSeparate() says that this has already been done.
         \param renderer   the renderer
         \param angle8     angle of the object (8 = 360 degrees)
         \param screenX    pivot on screen
@@ -169,8 +172,27 @@ public:
     void draw(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int house, int frame = 0,
               float alpha = 1.0f, float emissiveStrength = 1.0f) const;
 
-    /// draws only the outline of a frame in black: the shadow of an aircraft on the ground. Parameters as in draw()
+    /// draws only the shadow of a frame; with Silhouette it has no offset. Parameters as in draw()
     void drawShadow(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame, float alpha) const;
+
+    /// true: the shadows on the ground are already there, draw() leaves them out
+    static void setShadowsSeparate(bool bSeparate) { bShadowsSeparate = bSeparate; }
+
+    /// while the shadows are drawn into the picture of ShadowPass: the darkest one wins instead of adding up
+    static void setShadowBlendMode(SDL_BlendMode blendMode) { shadowBlendMode = blendMode; }
+
+    /// adds the shadow of a structure to the scene, so that it falls on the units beside it. Parameters as in draw()
+    void addToShadowScene(HDShadowScene& scene, int screenX, int screenY, int tilePixels, int frame) const;
+
+    /**
+        From now on draw() darkens the parts of a sprite that stand in the shadow of a structure.
+        \param pScene   nullptr = stop
+        \param height   how high the drawn objects are on average, in map tiles: the higher, the less shadow reaches them
+    */
+    static void setShadowScene(const HDShadowScene* pScene, float height = 0.0f) { pShadowScene = pScene; shadedHeight = height; }
+
+    /// width of everything that is drawn, in map tiles
+    float getDrawnSize() const { return info.worldScale * (shadow.used ? shadowFrameScale : 1.0f); }
 
     /// from now on every draw() is also added to this list, in pixels of the render target; nullptr = stop
     static void recordSurfaces(std::vector<LitSurface>* pSurfaces) { pRecordedSurfaces = pSurfaces; }
@@ -207,14 +229,31 @@ private:
         float scaleX;
         float scaleY;
     };
+    /// darkness of the surrounding shadows on a net over a sprite
+    struct Shade {
+        static constexpr int MAX_STEPS = 16;
+        bool used = false;
+        SDL_FRect area = { 0.0f, 0.0f, 0.0f, 0.0f };
+        int columns = 1;
+        int rows = 1;
+        std::array<SDL_FColor, (MAX_STEPS + 1) * (MAX_STEPS + 1)> colors;
+    };
+    Shade getShade(const Placement& placement, int screenX, int tilePixels) const;
     Placement place(SDL_Renderer* renderer, float angle8, int screenX, int screenY, int tilePixels, int frame) const;
 
+    void buildShadow(HDImage& colorAtlas, int objectFrame);
     void pack(Layer& layer, int lod, const HDImage& atlas, int frameSize, bool bAdditive) const;
     static SDL_FRect cellDest(const Cell& cell, const SDL_FRect& frameDest);
     static void drawLayer(SDL_Renderer* renderer, const Layer& layer, const Placement& placement);
+    static void drawLayerShaded(SDL_Renderer* renderer, const Layer& layer, const Placement& placement, const Shade& shade, const SDL_Color& tint, float alpha);
+    Placement shadowPlacement(const Placement& placement) const;
 
     HDSpriteInfo info;
     static std::vector<LitSurface>* pRecordedSurfaces;
+    static bool bShadowsSeparate;
+    static SDL_BlendMode shadowBlendMode;
+    static const HDShadowScene* pShadowScene;
+    static float shadedHeight;
     int numLods = 0;
     std::array<int, NUM_LODS> lodFrameSize{};
     Layer color;
@@ -222,6 +261,10 @@ private:
     Layer accent;
     Layer emissive;
     Layer normal;       ///< half the resolution of the others
+    Layer shadow;       ///< the same; its frames are larger by shadowFrameScale
+    HDShadowKind shadowKind = HDShadowKind::Painted;
+    float shadowFrameScale = 1.0f;
+    std::vector<HDShadowGrid> shadowGrids;      ///< structures only, one per frame
     mutable bool texturesCreated = false;
 };
 

@@ -311,12 +311,32 @@ bool UnitBase::blitHDGraphic(unsigned int objPicID, float angle8, int screenX, i
     return true;
 }
 
+bool UnitBase::isOnStructure() const {
+    return currentGameMap->tileExists(location) && currentGameMap->getTile(location)->hasAStructure();
+}
+
+void UnitBase::castHDShadow() const {
+    const HDSprite* pHDSprite = (graphicID >= 0) ? pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID)) : nullptr;
+    if((pHDSprite == nullptr) || isOnStructure()) {
+        return;
+    }
+    const int tilePixels = world2zoomedWorld(TILESIZE);
+    const int x = screenborder->world2screenX(realX);
+    const int y = screenborder->world2screenY(realY);
+    const HDSprite* pTurret = getHDTurretSprite();
+    pHDSprite->drawShadow(renderer, angle.toFloat(), x, y, tilePixels, (pTurret != nullptr) ? 0 : getHDFrame(), 1.0f);
+    if(pTurret != nullptr) {
+        // the barrel reaches beyond the hull
+        pTurret->drawShadow(renderer, getHDWeaponAngle(), x + lround(0.24f * tilePixels), y + lround(0.07f * tilePixels), tilePixels, 0, 0.6f);
+    }
+}
+
 bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     // only all-HD: Sonic Tank, Launcher and Deviator share the battle tank hull, and a classic
     // pixel-art turret on an HD hull looks wrong, so both packs must exist.
     // Hull and turret are both centered on the unit's pivot: the turret offset is baked into
     // the HD sheets, the classic offset tables are not applied here.
-    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pHull = getHDHullSprite();
     const HDSprite* pTurret = getHDTurretSprite();
     if((pHull == nullptr) || (pTurret == nullptr)) {
         return false;
@@ -325,6 +345,7 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     const int tilePixels = world2zoomedWorld(TILESIZE);
     const int house = getOwner()->getHouseID();
     pHull->draw(renderer, angle.toFloat(), screenX, screenY, tilePixels, house);
+    pTurret->drawShadow(renderer, getHDWeaponAngle(), screenX + lround(0.08f * tilePixels), screenY + lround(0.025f * tilePixels), tilePixels, 0, 0.45f);
     pTurret->draw(renderer, getHDWeaponAngle(), screenX, screenY, tilePixels, house);
     drawHDMuzzleFlash();
 
@@ -334,8 +355,12 @@ bool UnitBase::blitHDHullAndTurret(int screenX, int screenY) {
     return true;
 }
 
+const HDSprite* UnitBase::getHDHullSprite() const {
+    return (graphicID >= 0) ? pGFXManager->getHDSprite(static_cast<unsigned int>(graphicID)) : nullptr;
+}
+
 const HDSprite* UnitBase::getHDWeaponSprite() const {
-    const HDSprite* pHull = pGFXManager->getHDSprite(graphicID);
+    const HDSprite* pHull = getHDHullSprite();
     const HDSprite* pTurret = getHDTurretSprite();
     return ((pHull != nullptr) && (pTurret != nullptr)) ? pTurret : pHull;
 }
@@ -390,7 +415,8 @@ void UnitBase::blitToScreen() {
     int x = screenborder->world2screenX(realX);
     int y = screenborder->world2screenY(realY);
 
-    if(blitHDGraphic(graphicID, angle.toFloat(), x, y, drawnFrame)) {
+    if(const HDSprite* pHDSprite = getHDHullSprite()) {
+        pHDSprite->draw(renderer, angle.toFloat(), x, y, world2zoomedWorld(TILESIZE), getOwner()->getHouseID(), drawnFrame);
         drawHDMuzzleFlash();
         if(isBadlyDamaged()) {
             drawSmoke(x, y);
@@ -533,7 +559,7 @@ SDL_Rect UnitBase::getSelectionRect(SDL_Texture* selectionBox) const {
     const int centerY = screenborder->world2screenY(realY);
     int w = getWidth(selectionBox);
     int h = getHeight(selectionBox);
-    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+    if(const HDSprite* pHD = getHDHullSprite()) {
         const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
         w = std::max(w, hdSize);
         h = std::max(h, hdSize);
@@ -592,7 +618,7 @@ SDL_Rect UnitBase::drawSelectionBoxGraphic(SDL_Texture* selectionBox) const {
     // (about 3/4 of the frame, the rest is shadow and padding) by moving the four corners apart
     int w = boxW;
     int h = boxH;
-    if(const HDSprite* pHD = pGFXManager->getHDSprite(graphicID)) {
+    if(const HDSprite* pHD = getHDHullSprite()) {
         const int hdSize = static_cast<int>(std::lround(pHD->getInfo().worldScale * world2zoomedWorld(TILESIZE) * 0.75f));
         w = std::max(w, hdSize);
         h = std::max(h, hdSize);

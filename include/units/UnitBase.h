@@ -282,6 +282,12 @@ protected:
     bool drawHDSelection(bool bOwnSelection, float extraBar = -1.0f) const;
 
 public:
+    /// HD look: draws the shadow on the ground, before all structures and units
+    void castHDShadow() const;
+
+    /// units on a structure (repair yard, refinery) throw their shadow on it, not on the ground
+    bool isOnStructure() const;
+
     /// HD look: selection ring on the ground, drawn right before the unit itself so it lies under the unit
     void drawHDSelectionRing() const;
 
@@ -291,8 +297,14 @@ protected:
 
     bool blitHDHullAndTurret(int screenX, int screenY);
 
+    /// the picture of the HD pack that blitToScreen() draws
+    virtual int getHDFrame() const { return drawnFrame; }
+
     /// HD sprite of the turret, nullptr = no turret or no pack
     virtual const class HDSprite* getHDTurretSprite() const { return nullptr; }
+
+    /// HD pack of the hull, or of the whole unit if it has no turret: the one of graphicID, unless the unit has a pack of its own
+    virtual const class HDSprite* getHDHullSprite() const;
 
     /// angle of the turret in the simulation (8 = 360 degrees); most turrets point like the hull
     virtual float getHDTurretAngle() const { return angle.toFloat(); }

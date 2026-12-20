@@ -110,6 +110,27 @@ std::unique_ptr<HDSpriteManager::PackFiles> HDSpriteManager::readPack(const std:
     }
 }
 
+/// where the shadow of a pack in data/hd/units/ comes from, see docs/HD_SPRITES.md
+static HDShadowKind shadowKindOf(const std::string& name) {
+    const size_t slash = name.find_last_of('/');
+    const std::string pack = (slash == std::string::npos) ? name : name.substr(slash + 1);
+    const auto startsWith = [&pack](const char* text) { return pack.rfind(text, 0) == 0; };
+    const auto endsWith = [&pack](const std::string& text) {
+        return (pack.size() >= text.size()) && (pack.compare(pack.size() - text.size(), text.size(), text) == 0);
+    };
+    if((name.find("units/") == std::string::npos) || startsWith("Bullet_") || startsWith("Dead") || startsWith("Terrain_") || endsWith("Damage")
+       || (pack == "Concrete") || (pack == "DestroyedStructure") || (pack == "Sandworm") || (pack == "Harvester_Sand")) {
+        return HDShadowKind::Painted;
+    }
+    if(endsWith("_Gun") || (pack == "Carryall") || (pack == "Frigate") || (pack == "Ornithopter")) {
+        return HDShadowKind::Silhouette;
+    }
+    if((pack == "Soldier") || (pack == "Trooper") || (pack == "Saboteur")) {
+        return HDShadowKind::CastShort;
+    }
+    return HDShadowKind::Cast;
+}
+
 std::unique_ptr<HDSprite> HDSpriteManager::decodePack(PackFiles& files) {
     try {
         const HDSpriteInfo& info = files.info;
@@ -118,7 +139,7 @@ std::unique_ptr<HDSprite> HDSpriteManager::decodePack(PackFiles& files) {
         };
         auto sprite = std::make_unique<HDSprite>(info, HDSpriteUtil::decodePNG(files.color), decodeOptional(info.mask, files.mask), files.maxFrame,
                                                  decodeOptional(info.accent, files.accent), decodeOptional(info.emissive, files.emissive),
-                                                 decodeOptional(info.normal, files.normal));
+                                                 decodeOptional(info.normal, files.normal), shadowKindOf(files.name));
         SDL_Log("HD sprite for '%s' loaded: %d directions, %d frames, %d px", files.name.c_str(), info.directions, info.frames, info.frameSize);
         return sprite;
     } catch(std::exception& e) {
@@ -154,7 +175,7 @@ void HDSpriteManager::preloadUnits() {
     for(const std::string& name : ObjPicNames) {
         names.push_back("units/" + name);
     }
-    for(const char* name : { "Concrete", "Deviator_Gun", "ConstructionSite_1x1", "ConstructionSite_2x2", "ConstructionSite_3x2", "ConstructionSite_3x3" }) {
+    for(const char* name : { "Concrete", "Deviator_Gun", "RaiderTrike", "ConstructionSite_1x1", "ConstructionSite_2x2", "ConstructionSite_3x2", "ConstructionSite_3x3" }) {
         names.push_back(std::string("units/") + name);
     }
 

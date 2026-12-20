@@ -35,6 +35,7 @@
 #include <CursorManager.h>
 #include <ParticleSystem.h>
 #include <PostPass.h>
+#include <FileClasses/HDShadow.h>
 
 #include <DataTypes.h>
 
@@ -114,10 +115,11 @@ public:
     */
     void processObjects();
 
-    /**
-        This method draws all visible structures, ordered so that shadows and overhanging roofs look right.
-    */
-    void drawStructures();
+    /// all structures on the screen, ordered so that overhanging roofs look right
+    std::vector<StructureBase*> getVisibleStructures() const;
+
+    /// draws the shadows of these objects on the ground
+    void drawShadows(const std::vector<StructureBase*>& structures, const std::vector<UnitBase*>& units);
 
     /**
         Automated visual test (--test-effects, --test-muzzle), see testEffects.
@@ -927,6 +929,8 @@ private:
     bool    bSelectionChanged = false;                  ///< Has the selected list changed (and must be retransmitted to other plays in multiplayer games)
     std::set<Uint32> selectedList;                      ///< A set of all selected units/structures
     std::set<Uint32> selectedByOtherPlayerList;         ///< This is only used in multiplayer games where two players control one house
+    ShadowPass          shadowPass;                     ///< shadows on the ground (HD graphics)
+    HDShadowScene       shadowScene;                    ///< shadows of the structures in this frame, for the units that stand in them
     PostPass            postPass;                       ///< flying sand, glow and color grading, only with the light quality High
     Uint32              postGroundCycle = INVALID_GAMECYCLE;    ///< when postPass got the ground the last time
     ParticleSystem      particleSystem;                 ///< HD effects; only drawn, never saved

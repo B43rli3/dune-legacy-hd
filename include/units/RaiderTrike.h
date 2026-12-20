@@ -33,6 +33,9 @@ public:
     bool hasBumpyMovementOnRock() const override { return true; }
 
     void playAttackSound() override;
+
+protected:
+    const class HDSprite* getHDHullSprite() const override;
 };
 
 #endif //RAIDERTRIKE_H

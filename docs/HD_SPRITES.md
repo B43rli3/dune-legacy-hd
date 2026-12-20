@@ -37,6 +37,7 @@ then frame 1 for all directions, and so on (cell = frame x Directions + directio
 | Rocket launcher | `Tank_Base` + `Launcher_Gun` | shares the battle tank hull |
 | Deviator | `Tank_Base` + `Deviator_Gun` (falls back to `Launcher_Gun`) | shares the battle tank hull |
 | Harvester | `Harvester`, optional `Harvester_Sand` | sand plume: Frames = 4 played as a loop (0,1,2,3), same pivot as the body |
+| Raider trike | `RaiderTrike` (falls back to `Trike`) | |
 | Trike, Quad, MCV and all other units using the default drawing | their ObjPic | e.g. `Trike`, `Quad`, `MCV` |
 | Sandworm | `Sandworm` | only the mouth while it eats, see below |
 | Structures except walls and turrets | their ObjPic | e.g. `ConstructionYard`, see below |
@@ -62,6 +63,22 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
     --layer sand=Harvester_Sand --frames 4 --out data/hd/units
 ```
 
+## Shadows
+
+The packs keep their painted shadow: black (RGB below 25), alpha below 215, light from the left and a little from above, no shadow
+cut off at the edge of the frame. When a pack is loaded, `src/FileClasses/HDShadow.cpp` takes this shadow out of the picture, makes it
+2.2 times as long and softer with the distance. Four kinds, chosen by the name of the pack in `HDSpriteManager.cpp`:
+
+- `Cast`: structures and ground vehicles, as described above.
+- `CastShort`: infantry. The same, but only 1.4 times as long, otherwise a soldier throws a longer shadow than a tank.
+- `Silhouette`: aircraft and `*_Gun`. The pack has no shadow, the game makes it from the outline.
+- `Painted`: slabs, tracks, craters, ruins, dead units, bullets, the sandworm and the harvester's sand. The picture stays as it is.
+
+In the game all shadows lie on the ground below all structures and units. With the light quality Medium and High they are collected in
+one picture of 1/4 or 1/2 of the resolution, so that they do not add up where two meet; with Low and Off they are drawn one by one.
+Units and structures that stand in the shadow of a structure get darker, with every quality. Units on a structure (repair yard,
+refinery) throw their shadow on it. The classic graphics are not affected. Test map: `tests/maps/hd_shadow_test.ini`.
+
 ## Structures
 
 - `Directions=1`, pivot = center of the structure's tiles. At 160 px per tile a 2x2 structure uses a
@@ -81,7 +98,7 @@ python3 tools/hd/pack_unit.py out/harvester/sheets harvester \
 - Infantry (`Soldier`, `Trooper`, `Saboteur`) has 16 directions and 3 frames: 0 = standing, 1 = left step, 2 = right step, played
   as 0, 1, 0, 2. Groups need no pack, the game splits them into single soldiers. Test map: `tests/maps/hd_infantry_test.ini`.
 - Aircraft (`Ornithopter` with 3 wing frames, `Carryall` with frame 0 = empty and 1 = with cargo, `Frigate`) have no shadow in the
-  picture: the game draws it from the outline, to the right of the aircraft. Test map: `tests/maps/hd_aircraft_test.ini`.
+  picture: the game makes it from the outline, see Shadows. Test map: `tests/maps/hd_aircraft_test.ini`.
 - `ConstructionSite_<width>x<height>` (tiles) is shown while a new structure is set up, for every structure of that size
   except walls: frame 0, then frame 1, then the structure, about 4 seconds in all. The classic graphics blink instead.
 - Structures are drawn from the upper left to the lower right, so a building covers the shadow of its left

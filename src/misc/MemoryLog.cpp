@@ -85,7 +85,7 @@ void MemoryLog::write(const char* moment, bool withTextures) {
     if(!withTextures) {
         return;
     }
-    static constexpr const char* names[] = { "HD sprites: color", "HD sprites: paint", "HD sprites: accent", "HD sprites: emissive", "HD sprites: normal",
+    static constexpr const char* names[] = { "HD sprites: color", "HD sprites: paint", "HD sprites: accent", "HD sprites: emissive", "HD sprites: normal", "HD sprites: shadow",
                                              "HD terrain", "classic pictures", "user interface", "size of the screen", "other" };
     static_assert(SDL_arraysize(names) == static_cast<size_t>(Category::Count), "one name for each category");
     double sum = 0.0;

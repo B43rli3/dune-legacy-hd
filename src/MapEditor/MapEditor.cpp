@@ -1426,6 +1426,7 @@ bool MapEditor::drawHDStructure(const Structure& structure, const SDL_Rect& dest
 bool MapEditor::drawHDUnit(const Unit& unit, int centerX, int centerY) const {
     int hull = -1;
     int turret = -1;
+    const char* hullName = nullptr;         // packs without a classic picture
     const char* turretName = nullptr;
     switch(unit.itemID) {
         case Unit_Carryall:         hull = ObjPic_Carryall;                                         break;
@@ -1444,13 +1445,16 @@ bool MapEditor::drawHDUnit(const Unit& unit, int centerX, int centerY) const {
         case Unit_SiegeTank:        hull = ObjPic_Siegetank_Base;   turret = ObjPic_Siegetank_Gun;  break;
         case Unit_SonicTank:        hull = ObjPic_Tank_Base;        turret = ObjPic_Sonictank_Gun;  break;
         case Unit_Tank:             hull = ObjPic_Tank_Base;        turret = ObjPic_Tank_Gun;       break;
-        case Unit_Trike:
-        case Unit_RaiderTrike:      hull = ObjPic_Trike;                                            break;
+        case Unit_Trike:            hull = ObjPic_Trike;                                            break;
+        case Unit_RaiderTrike:      hull = ObjPic_Trike;            hullName = "RaiderTrike";       break;
         case Unit_Trooper:          hull = ObjPic_Trooper;                                          break;
         default:                    return false;       // groups of infantry stay classic
     }
 
-    const HDSprite* pHull = pGFXManager->getHDSprite(static_cast<unsigned int>(hull));
+    const HDSprite* pHull = (hullName != nullptr) ? pGFXManager->getHDSprite(hullName) : nullptr;
+    if(pHull == nullptr) {
+        pHull = pGFXManager->getHDSprite(static_cast<unsigned int>(hull));
+    }
     if(pHull == nullptr) {
         return false;
     }
