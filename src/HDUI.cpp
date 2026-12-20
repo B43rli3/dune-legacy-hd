@@ -735,10 +735,20 @@ bool HDUI::playSound(UISound sound) {
     return true;
 }
 
+int HDUI::animationHouse = -1;
+
 bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs) {
     if(name.empty()) {
         return false;
     }
+    // a picture of the house of the mentat (<name>_<house>, e.g. harvester_atreides) wins over the neutral one
+    if(animationHouse >= 0 && animationHouse < NUM_HOUSES && drawAnimationFile(name + "_" + getHudHouseName(animationHouse), rect, elapsedMs)) {
+        return true;
+    }
+    return drawAnimationFile(name, rect, elapsedMs);
+}
+
+bool HDUI::drawAnimationFile(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs) {
     auto iter = animations.find(name);
     if(iter == animations.end()) {
         std::unique_ptr<HDAnimation> anim;

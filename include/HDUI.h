@@ -132,6 +132,12 @@ public:
     bool drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs);
 
     /**
+        House of the mentat screen that is open (HOUSETYPE), -1 = none. drawAnimation then first looks for
+        <name>_<house> (harkonnen, atreides, ordos, fremen, sardaukar, mercenary) and falls back to <name>.
+    */
+    static int animationHouse;
+
+    /**
         HUD art of HUD variant A (Grafik package DuneHD_hud_v1): data/hd/ui/hud/<name>.png, painted at Scale times the
         logical size, with an optional <name>.ini: [NineSlice] Scale=4, Border=b (logical pixels), Content=c, Tile=0|1
         (1 = edges and middle are repeated instead of stretched); [Animation] Scale, Frames, Columns, FPS, Loop.
@@ -218,6 +224,7 @@ public:
 private:
     HDUI() = default;
     bool load();
+    bool drawAnimationFile(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs);
     int pickLevel() const;
     float physicalScale() const;
 
