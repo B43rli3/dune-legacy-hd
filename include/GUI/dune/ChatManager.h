@@ -82,7 +82,15 @@ private:
 
         Uint32      messageTime;
         MessageType messageType;
+
+        // the plain texts for the HD look (F8)
+        std::string hdTime;
+        std::string hdUsername;
+        std::string hdText;
     };
+
+    /// HD look: dark fields with HD text, fading out at the end
+    void drawHD(Point position);
 
     std::list<ChatMessage> chatMessages;
 };

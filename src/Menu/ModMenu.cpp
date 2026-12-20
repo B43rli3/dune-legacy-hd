@@ -201,7 +201,7 @@ void ModMenu::updateModDetails() {
     const ModInfo& mod = mods[selectedModIndex];
     modNameLabel.setText(_("Name: ") + mod.displayName);
     modAuthorLabel.setText(_("Author: ") + mod.author);
-    modDescLabel.setText(_("Description: ") + mod.description);
+    modDescLabel.setText(_("Description: ") + _(mod.description));   // the built-in vanilla description is translated
     modModVersionLabel.setText(_("Mod Version: ") + (mod.version.empty() ? std::string("-") : mod.version));
     modGameVersionLabel.setText(_("Game Version: ") + mod.gameVersion);
     

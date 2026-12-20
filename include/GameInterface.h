@@ -26,6 +26,7 @@
 #include <GUI/PictureButton.h>
 #include <GUI/PictureLabel.h>
 #include <GUI/dune/HDPictureButton.h>
+#include <GUI/dune/ControlGroupBar.h>
 #include <GUI/dune/ChatManager.h>
 #include <GUI/dune/NewsTicker.h>
 
@@ -47,6 +48,11 @@ public:
         \param  position    Position to draw the window to. The position of the window is added to this.
     */
     void draw(Point position) override;
+
+    /// true if (x, y) is on an HD overlay inside the map area (control group bar); such clicks do not reach the map
+    bool isOnHDOverlay(int x, int y) const {
+        return controlGroupBar.isOnSlot(x - controlGroupBarPosition.x, y - controlGroupBarPosition.y);
+    }
 
     /**
         Checks whether the newticker currently shows a message
@@ -103,6 +109,8 @@ private:
     NewsTicker          newsticker;             ///< The newsticker showing news on the game (e.g. new starport prices, harvester fill level, etc.)
     HDPictureButton     optionsButton;          ///< Button for accessing the ingame menu
     HDPictureButton     mentatButton;           ///< Button for accessing the mentat menu
+    ControlGroupBar     controlGroupBar;        ///< HD look: control groups 1-9 at the bottom of the map
+    Point               controlGroupBarPosition;
     HDPanelLabel        topBar;                 ///< The background of the top bar
 
     HDPanelLabel        sideBar;                ///< The background of the side bar

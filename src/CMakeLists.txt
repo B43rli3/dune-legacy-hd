@@ -180,6 +180,7 @@ target_sources(dunelegacy
         GUI/dune/InGameMenu.cpp
         GUI/dune/InGameSettingsMenu.cpp
         GUI/dune/NewsTicker.cpp
+        GUI/dune/ControlGroupBar.cpp
         GUI/dune/MessageTicker.cpp
         GUI/dune/BuilderList.cpp
         GUI/dune/WaitingForOtherPlayers.cpp

@@ -286,6 +286,10 @@ private:
     void processInput();
     void drawCursor();
     void drawMap(ScreenBorder* pScreenborder, bool bCompleteMap);
+    /// HD graphics of a placed structure inside its classic rectangle; false = no HD pack, draw classic
+    bool drawHDStructure(const Structure& structure, const SDL_Rect& dest) const;
+    /// HD graphics of a placed unit around its tile center; false = no HD pack, draw classic
+    bool drawHDUnit(const Unit& unit, int centerX, int centerY) const;
     TERRAINTYPE getTerrain(int x, int y);
     void saveMapshot();
 

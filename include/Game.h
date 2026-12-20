@@ -386,6 +386,9 @@ public:
     };
 
 
+    /// select control group index (0 = key 1); bAdd = add to the current selection
+    void selectGroup(int selectListIndex, bool bAdd);
+
     void onReceiveSelectionList(const std::string& name, const std::set<Uint32>& newSelectionList, int groupListIndex);
 
     /**

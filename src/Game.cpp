@@ -80,6 +80,7 @@ std::mutex Game::performanceLogMutex;
 #include <units/InfantryBase.h>
 
 #include <algorithm>
+#include <map>
 #include <exception>
 #include <sstream>
 #include <iomanip>
@@ -1982,6 +1983,14 @@ void Game::doInput()
                 case SDL_EVENT_MOUSE_BUTTON_DOWN: {
                     SDL_MouseButtonEvent* mouse = &event.button;
 
+                    if(pInterface->isOnHDOverlay(static_cast<int>(mouse->x), static_cast<int>(mouse->y))) {
+                        // HD overlays on the map (control group bar) take the click; it does not reach the map
+                        if(mouse->button == SDL_BUTTON_LEFT) {
+                            pInterface->handleMouseLeft(mouse->x, mouse->y, true);
+                        }
+                        break;
+                    }
+
                     switch(mouse->button) {
                         case SDL_BUTTON_LEFT: {
                             pInterface->handleMouseLeft(mouse->x, mouse->y, true);
@@ -2698,6 +2707,20 @@ void Game::renderFrame() {
             if(pUnit->getOwner() == pLocalHouse) {
                 selectedList.insert(pUnit->getObjectID());
                 pUnit->setSelected(true);
+            }
+        }
+        // test mode: control groups for the HD control group bar (1 = all, 3, 4, ... = one per unit type)
+        pLocalPlayer->setGroupList(0, selectedList);
+        std::map<int, std::set<Uint32>> perType;
+        for(Uint32 objectID : selectedList) {
+            if(ObjectBase* pObject = objectManager.getObject(objectID)) {
+                perType[pObject->getItemID()].insert(objectID);
+            }
+        }
+        int group = 2;
+        for(const auto& [itemID, ids] : perType) {
+            if(group < NUMSELECTEDLISTS) {
+                pLocalPlayer->setGroupList(group++, ids);
             }
         }
     }
@@ -3638,6 +3661,53 @@ void Game::unselectAll(const std::set<Uint32>& aList)
     }
 }
 
+void Game::selectGroup(int selectListIndex, bool bAdd) {
+    // select control group selectListIndex (0 = key 1); bAdd = add to the current selection (shift)
+    if(selectListIndex < 0 || selectListIndex >= NUMSELECTEDLISTS) {
+        return;
+    }
+    std::set<Uint32>& groupList = pLocalPlayer->getGroupList(selectListIndex);
+
+    // find out if we are choosing a group with all items already selected
+    bool bEverythingWasSelected = (selectedList.size() == groupList.size());
+    Coord averagePosition;
+    for(Uint32 objectID : groupList) {
+        ObjectBase* pObject = objectManager.getObject(objectID);
+        bEverythingWasSelected = bEverythingWasSelected && pObject->isSelected();
+        averagePosition += pObject->getLocation();
+    }
+
+    if(groupList.empty() == false) {
+        averagePosition /= groupList.size();
+    }
+
+
+    if(bAdd) {
+        // we add the items from this list to the list of selected items
+    } else {
+        // we replace the list of the selected items with the items from this list
+        unselectAll(selectedList);
+        selectedList.clear();
+        currentGame->selectionChanged();
+    }
+
+    // now we add the selected items
+    for(Uint32 objectID : groupList) {
+        ObjectBase* pObject = objectManager.getObject(objectID);
+        if(pObject->getOwner() == pLocalHouse) {
+            pObject->setSelected(true);
+            selectedList.insert(pObject->getObjectID());
+            currentGame->selectionChanged();
+        }
+    }
+
+    if(bEverythingWasSelected && (groupList.empty() == false)) {
+        // we center around the newly selected units/structures
+        screenborder->setNewScreenCenter(averagePosition*TILESIZE);
+    }
+
+}
+
 void Game::onReceiveSelectionList(const std::string& name, const std::set<Uint32>& newSelectionList, int groupListIndex)
 {
     HumanPlayer* pHumanPlayer = dynamic_cast<HumanPlayer*>(getPlayerByName(name));
@@ -3883,45 +3953,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
 
                 pInterface->updateObjectInterface();
             } else {
-                std::set<Uint32>& groupList = pLocalPlayer->getGroupList(selectListIndex);
-
-                // find out if we are choosing a group with all items already selected
-                bool bEverythingWasSelected = (selectedList.size() == groupList.size());
-                Coord averagePosition;
-                for(Uint32 objectID : groupList) {
-                    ObjectBase* pObject = objectManager.getObject(objectID);
-                    bEverythingWasSelected = bEverythingWasSelected && pObject->isSelected();
-                    averagePosition += pObject->getLocation();
-                }
-
-                if(groupList.empty() == false) {
-                    averagePosition /= groupList.size();
-                }
-
-
-                if(SDL_GetModState() & SDL_KMOD_SHIFT) {
-                    // we add the items from this list to the list of selected items
-                } else {
-                    // we replace the list of the selected items with the items from this list
-                    unselectAll(selectedList);
-                    selectedList.clear();
-                    currentGame->selectionChanged();
-                }
-
-                // now we add the selected items
-                for(Uint32 objectID : groupList) {
-                    ObjectBase* pObject = objectManager.getObject(objectID);
-                    if(pObject->getOwner() == pLocalHouse) {
-                        pObject->setSelected(true);
-                        selectedList.insert(pObject->getObjectID());
-                        currentGame->selectionChanged();
-                    }
-                }
-
-                if(bEverythingWasSelected && (groupList.empty() == false)) {
-                    // we center around the newly selected units/structures
-                    screenborder->setNewScreenCenter(averagePosition*TILESIZE);
-                }
+                selectGroup(selectListIndex, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0);
             }
             currentCursorMode = CursorMode_Normal;
         } break;
