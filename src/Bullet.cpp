@@ -487,7 +487,7 @@ void Bullet::update()
         const float x = realX.toFloat() + offset * muzzleOffsetX;
         const float y = realY.toFloat() + offset * muzzleOffsetY;
         SDL_Color gas = { 0, 0, 0, 255 };
-        const bool deviator = (bulletID == Bullet_DRocket) && (owner != nullptr);
+        const bool deviator = (bulletID == Bullet_DRocket) && (owner != nullptr) && (currentGame->getEffectStrength() > 0.0f);     // effects off: the old white smoke
         if(deviator) {
             gas = getHouseRampColor(houseToPaletteIndex[owner->getHouseID()] + 3);
         }
