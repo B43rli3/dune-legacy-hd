@@ -49,6 +49,9 @@ public:
     */
     void draw(Point position) override;
 
+    /// HD build tabs: a click on a tab selects a builder of that kind (the next one on repeated clicks)
+    bool handleMouseLeft(Sint32 x, Sint32 y, bool pressed) override;
+
     /// true if (x, y) is on an HD overlay inside the map area (control group bar); such clicks do not reach the map
     bool isOnHDOverlay(int x, int y) const {
         return controlGroupBar.isOnSlot(x - controlGroupBarPosition.x, y - controlGroupBarPosition.y);
@@ -136,6 +139,11 @@ private:
 
     /// HD look (F8): metal panels instead of the classic bars; credits, power and spice in the HD style
     void drawHDIndicators();
+
+    /// HD build tabs (HUD variant A): one tab per kind of own builder below the power row
+    struct BuildTab { int itemID; std::vector<Uint32> builders; SDL_FRect rect; };
+    std::vector<BuildTab> getHDBuildTabs() const;
+    void drawHDBuildTabs();
     float               hdShownCredits = -1.0f; ///< HD look: the credits counter rolls toward the real value
     float               hdCreditsFlash = 0.0f;  ///< HD look: > 0 after a gain (green), < 0 after a payment (warn), fades to 0
     Uint64              hdLastDrawTicks = 0;

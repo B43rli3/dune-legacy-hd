@@ -18,6 +18,10 @@
 #include <GameInterface.h>
 
 #include <HDUI.h>
+#include <sand.h>
+#include <HDItemPictures.h>
+#include <structures/StructureBase.h>
+#include <structures/BuilderBase.h>
 
 #include <algorithm>
 
@@ -39,8 +43,10 @@
 namespace {
     // HD side bar layout (logical pixels): margin to the side bar edges, top of the object interface
     constexpr int HD_SIDE_MARGIN = 4;
-    constexpr int HD_CONTAINER_Y = 176;
-    constexpr int HD_FOOTER = 34;           ///< at the foot of the side bar (below the build list): the house crest on a sandstone plate (HUD art)
+    constexpr int HD_CONTAINER_Y = 194;
+    constexpr float HD_TABS_Y = 175.0f;     ///< build tabs (Construction Yard, Barracks, factories, ...) between power row and object interface
+    constexpr float HD_TABS_H = 16.0f;
+    constexpr int HD_FOOTER = 26;           ///< at the foot of the side bar (below the build list): the house crest on a sandstone plate (HUD art)
     constexpr int HD_RADAR_Y = 5;           ///< the radar sits a little lower and centered, so its brass bezel fits in the side bar
     constexpr float HD_CREDITS_Y = 144.0f;
     constexpr float HD_POWER_Y = 163.0f;
@@ -136,6 +142,7 @@ void GameInterface::draw(Point position) {
         // top bar and side bar draw themselves as HD panels (HDPanelLabel)
         Window::draw(position);
         drawHDIndicators();
+        drawHDBuildTabs();
         return;
     }
 
@@ -324,10 +331,10 @@ void GameInterface::drawHDIndicators() {
 
     // footer: sandstone plate with the crest of the house in the middle, like a seal at the foot of the war table
     const float footerY = static_cast<float>(sideBar.getLastPosition().y + sideBar.getSize().y - HD_FOOTER - 1);
-    const SDL_FRect header = { rowX + 4.0f, footerY + 6.0f, rowW - 8.0f, static_cast<float>(HD_FOOTER) - 10.0f };
+    const SDL_FRect header = { rowX + 4.0f, footerY + 4.0f, rowW - 8.0f, static_cast<float>(HD_FOOTER) - 6.0f };
     pUI->drawHud("header", header);
-    constexpr float CREST = 31.0f;
-    pUI->drawHud("crest_" + HDUI::getHudHouseName(), SDL_FRect{ header.x + (header.w - CREST) / 2.0f, footerY + 1.5f, CREST, CREST });
+    constexpr float CREST = 25.0f;
+    pUI->drawHud("crest_" + HDUI::getHudHouseName(), SDL_FRect{ header.x + (header.w - CREST) / 2.0f, footerY + 0.5f, CREST, CREST });
 }
 
 SDL_Rect GameInterface::getObjectContainerRect() const {
@@ -436,4 +443,129 @@ bool GameInterface::handleBuildHotkey(SDL_Scancode scancode) {
         }
     }
     return false;
+}
+
+std::vector<GameInterface::BuildTab> GameInterface::getHDBuildTabs() const {
+    // the kinds of builders in the order of the tech tree; one tab per kind the local player owns
+    static constexpr int ORDER[] = { Structure_ConstructionYard, Structure_Barracks, Structure_WOR, Structure_LightFactory,
+                                     Structure_HeavyFactory, Structure_HighTechFactory, Structure_StarPort };
+    std::vector<BuildTab> tabs;
+    for(int itemID : ORDER) {
+        BuildTab tab{ itemID, {}, SDL_FRect{} };
+        for(const StructureBase* pStructure : structureList) {
+            if(pStructure->getOwner() == pLocalHouse && pStructure->getItemID() == itemID && pStructure->isABuilder()) {
+                tab.builders.push_back(pStructure->getObjectID());
+            }
+        }
+        if(!tab.builders.empty()) {
+            tabs.push_back(std::move(tab));
+        }
+    }
+    if(tabs.empty()) {
+        return tabs;
+    }
+    const float sideX = static_cast<float>(sideBar.getLastPosition().x);
+    // inside the brass edge of the side bar frame (QS: with 7 tabs the last one reached into the frame)
+    constexpr float FRAME_INSET = 3.0f;
+    const float rowX = sideX + static_cast<float>(HD_SIDE_MARGIN) + FRAME_INSET;
+    const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN) - 2.0f * FRAME_INSET;
+    constexpr float GAP = 2.0f;
+    const float count = static_cast<float>(tabs.size());
+    const float tabW = std::floor(std::min(30.0f, (rowW - GAP * (count - 1.0f)) / count));
+    for(size_t i = 0; i < tabs.size(); i++) {
+        tabs[i].rect = SDL_FRect{ rowX + static_cast<float>(i) * (tabW + GAP), HD_TABS_Y, tabW, HD_TABS_H };
+    }
+    return tabs;
+}
+
+void GameInterface::drawHDBuildTabs() {
+    HDUI* pUI = HDUI::get();
+    const std::vector<BuildTab> tabs = getHDBuildTabs();
+    const auto& selected = currentGame->getSelectedList();
+    const Uint32 selectedID = (selected.size() == 1) ? *selected.begin() : 0;
+    const float mx = static_cast<float>(drawnMouseX);
+    const float my = static_cast<float>(drawnMouseY);
+    const BuildTab* pHovered = nullptr;
+
+    for(const BuildTab& tab : tabs) {
+        const bool bActive = std::find(tab.builders.begin(), tab.builders.end(), selectedID) != tab.builders.end();
+        const bool bHover = mx >= tab.rect.x && mx < tab.rect.x + tab.rect.w && my >= tab.rect.y && my < tab.rect.y + tab.rect.h;
+        if(bHover) pHovered = &tab;
+        if(!pUI->drawHud(bActive ? "tab_active" : "tab_inactive", tab.rect, SDL_Color{ 255, 255, 255, 255 }, 0.4f)) {
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = bActive ? 255 : (bHover ? 180 : 60);
+            pUI->drawPart(bActive ? HDUI::SlotReady : (bHover ? HDUI::SlotHover : HDUI::SlotNormal), tab.rect, glow);
+        }
+        // picture of the building, a little inset
+        const SDL_FRect pic = { tab.rect.x + 2.0f, tab.rect.y + 2.0f, tab.rect.w - 4.0f, tab.rect.h - 4.0f };
+        SDL_Texture* pTexture = HDItemPictures::get(tab.itemID, pLocalHouse->getHouseID());
+        if(pTexture == nullptr) pTexture = resolveItemPicture(tab.itemID);
+        if(pTexture != nullptr) {
+            const Uint8 shade = (bActive || bHover) ? 255 : 190;
+            SDL_SetTextureColorMod(pTexture, shade, shade, shade);
+            SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
+            SDL_SetTextureColorMod(pTexture, 255, 255, 255);
+        }
+
+        // production state of the builders of this kind: a thin progress line, a breathing green edge when something is ready to place
+        float progress = -1.0f;
+        bool bReady = false;
+        for(Uint32 id : tab.builders) {
+            const BuilderBase* pBuilder = dynamic_cast<const BuilderBase*>(currentGame->getObjectManager().getObject(id));
+            if(pBuilder == nullptr || pBuilder->getCurrentProducedItem() == ItemID_Invalid) continue;
+            if(pBuilder->isWaitingToPlace()) { bReady = true; continue; }
+            for(const BuildItem& item : pBuilder->getBuildList()) {
+                if(item.itemID == pBuilder->getCurrentProducedItem() && item.price > 0) {
+                    progress = std::max(progress, (pBuilder->getProductionProgress() / FixPoint(item.price)).toFloat());
+                }
+            }
+        }
+        if(progress >= 0.0f) {
+            const SDL_Color ok = pUI->getColor("sand_hi");
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 170);
+            const SDL_FRect track = { pic.x, pic.y + pic.h - 2.0f, pic.w, 2.0f };
+            SDL_RenderFillRect(renderer, &track);
+            SDL_SetRenderDrawColor(renderer, ok.r, ok.g, ok.b, 255);
+            const SDL_FRect bar = { track.x, track.y, track.w * std::clamp(progress, 0.0f, 1.0f), track.h };
+            SDL_RenderFillRect(renderer, &bar);
+        }
+        if(bReady) {
+            const SDL_Color ok = pUI->getColor("ok");
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, ok.r, ok.g, ok.b, static_cast<Uint8>(120.0f + 135.0f * HDUI::pulse(1.2f)));
+            SDL_RenderRect(renderer, &pic);
+        }
+    }
+
+    if(pHovered != nullptr) {
+        const SDL_FPoint screen = HDUI::getLogicalScreenSize();
+        std::string text = resolveItemName(pHovered->itemID);
+        if(pHovered->builders.size() > 1) text += " (" + std::to_string(pHovered->builders.size()) + ")";
+        pUI->drawTooltip(text, static_cast<float>(sideBar.getLastPosition().x) - 6.0f, pHovered->rect.y + pHovered->rect.h / 2.0f, 1.0f, 0.5f, screen.x, screen.y);
+    }
+}
+
+bool GameInterface::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
+    if(pressed && HDUI::get() != nullptr) {
+        for(const BuildTab& tab : getHDBuildTabs()) {
+            if(x >= tab.rect.x && x < tab.rect.x + tab.rect.w && y >= tab.rect.y && y < tab.rect.y + tab.rect.h) {
+                // select a builder of this kind; if one is selected already, the next one (cycles through all of them)
+                auto& selectedList = currentGame->getSelectedList();
+                const Uint32 selectedID = (selectedList.size() == 1) ? *selectedList.begin() : 0;
+                auto iter = std::find(tab.builders.begin(), tab.builders.end(), selectedID);
+                const Uint32 nextID = (iter == tab.builders.end() || std::next(iter) == tab.builders.end()) ? tab.builders.front() : *std::next(iter);
+                if(ObjectBase* pObject = currentGame->getObjectManager().getObject(nextID)) {
+                    currentGame->unselectAll(selectedList);
+                    selectedList.clear();
+                    pObject->setSelected(true);
+                    selectedList.insert(nextID);
+                    currentGame->selectionChanged();
+                    HDUI::get()->playSound(HDUI::UISound::Click);
+                }
+                return true;
+            }
+        }
+    }
+    return Window::handleMouseLeft(x, y, pressed);
 }
