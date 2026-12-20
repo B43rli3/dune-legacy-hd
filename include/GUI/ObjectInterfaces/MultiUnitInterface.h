@@ -34,6 +34,7 @@
 #include <GUI/TextButton.h>
 #include <GUI/SymbolButton.h>
 #include <GUI/dune/HDCommandGrid.h>
+#include <GUI/dune/HDSelectionGrid.h>
 
 #include <units/UnitBase.h>
 #include <units/MCV.h>
@@ -208,6 +209,9 @@ protected:
     /// HD look (HUD variant A): the commands and modes as a grid with hotkey plates instead of the classic button column
     void setupHDGrid() {
         mainHBox.removeAllChildWidgets();
+        // selection card: a picture per selected unit instead of the empty classic picture box
+        topBox.removeChildWidget(&topBoxHBox);
+        topBox.addWidget(&hdSelectionGrid, Point(0, 6), hdSelectionGrid.getMinimumSize());
         hdGrid.addCommand(&moveButton, "M");
         hdGrid.addCommand(&attackButton, "A");
         hdGrid.addCommand(&captureButton, "C");
@@ -456,6 +460,7 @@ protected:
     TextButton      retreatButton;
 
     HDCommandGrid   hdGrid{ getInterfaceWidth() };
+    HDSelectionGrid hdSelectionGrid{ getInterfaceWidth() };
 };
 
 #endif //MULTIUNITINTERFACE_H
