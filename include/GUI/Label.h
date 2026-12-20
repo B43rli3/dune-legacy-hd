@@ -109,6 +109,48 @@ public:
     }
 
     /**
+        HD look: breaks a long text into lines of at most maxWidth pixels (in the HD body font of this size), so a
+        dialog does not grow as wide as the screen. Lines that are already broken stay. Classic look: unchanged.
+    */
+    static std::string wrapForHD(const std::string& text, int fontSize, int maxWidth) {
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr) {
+            return text;
+        }
+        const float sizePx = static_cast<float>(fontSize) * 1.05f;
+        std::vector<std::string> out;
+        size_t start = 0;
+        while(true) {
+            const size_t end = text.find('\n', start);
+            const std::string hardLine = text.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+            const std::vector<std::string> lines = greedyWordWrap(hardLine, maxWidth, [pUI, sizePx](const std::string& tmp) {
+                return static_cast<int>(std::ceil(pUI->getTextWidth(tmp, HDUI::Body, sizePx)));
+            });
+            if(lines.empty()) {
+                out.emplace_back();
+            }
+            for(const std::string& line : lines) {
+                const size_t first = line.find_first_not_of(' ');
+                out.push_back((first == std::string::npos) ? std::string() : line.substr(first));
+            }
+            if(end == std::string::npos) {
+                break;
+            }
+            start = end + 1;
+        }
+        std::string result;
+        for(size_t k = 0; k < out.size(); k++) {
+            result += (k > 0 ? "\n" : "") + out[k];
+        }
+        return result;
+    }
+
+    /// HD look: draw the text as a menu caption (title font with glow) instead of body text
+    void setHDTitle(bool bHDTitle) {
+        hdTitle = bHDTitle;
+    }
+
+    /**
         Get the text of this label.
         \return the text of this button
     */
@@ -256,6 +298,14 @@ protected:
 
 private:
     void drawHD(HDUI& ui, Point position) {
+        if(hdTitle) {
+            SDL_Color glow = ui.getGlowColor();
+            glow.a = 150;
+            const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y) - 4.0f,
+                                     static_cast<float>(getSize().x), static_cast<float>(getSize().y) + 8.0f };
+            ui.drawTitle(text, std::max(22.0f, fontSize * 1.9f), rect, glow);
+            return;
+        }
         const float sizePx = static_cast<float>(fontSize) * 1.05f;
         const float lineHeight = sizePx * 1.25f;
         std::vector<std::string> lines = greedyWordWrap(text, getSize().x, [&ui, sizePx](const std::string& tmp) {
@@ -283,6 +333,7 @@ private:
     }
 
     bool hdText = true;                 ///< use the HD font in the HD look
+    bool hdTitle = false;               ///< HD look: draw as a menu caption
     int fontSize = 14;                  ///< the size of the font to use
     Uint32 textcolor = COLOR_DEFAULT;           ///< the text color
     Uint32 textshadowcolor = COLOR_DEFAULT;     ///< the color of the shadow of the text

@@ -125,6 +125,9 @@ static HDShadowKind shadowKindOf(const std::string& name) {
     if(endsWith("_Gun") || (pack == "Carryall") || (pack == "Frigate") || (pack == "Ornithopter")) {
         return HDShadowKind::Silhouette;
     }
+    if((pack == "Soldier") || (pack == "Trooper") || (pack == "Saboteur")) {
+        return HDShadowKind::CastShort;
+    }
     return HDShadowKind::Cast;
 }
 

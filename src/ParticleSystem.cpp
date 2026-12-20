@@ -40,6 +40,7 @@ namespace {
     constexpr int FIRST_DEBRIS_CELL = 1 + NUM_SMOKE_CELLS;
     constexpr int NUM_CELLS = FIRST_DEBRIS_CELL + NUM_DEBRIS_CELLS;     ///< cell 0 = soft dot, then smoke puffs, then broken pieces
     constexpr Uint32 SHAKE_CYCLES = 26;
+    constexpr Uint32 WAVE_CYCLES = 34;      ///< life of a shock wave
 
     /// smooth random field, repeats every 8 units
     float valueNoise(float x, float y, Uint32 seed) {
@@ -306,6 +307,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
                 addSparks(x, y, 20, 7.0f, cycle);
             }
             shake = 2.5f;
+            addShockWave(x, y, 2.2f, 0.16f, cycle);
         } break;
 
         case Explosion_Large1:
@@ -320,6 +322,7 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
                 addLight(static_cast<float>(second.x), static_cast<float>(second.y), 200.0f, 0.5f, later, 22);
             }
             shake = 5.0f;
+            addShockWave(x, y, 3.2f, 0.26f, cycle);
         } break;
 
         default: return;
@@ -334,6 +337,41 @@ void ParticleSystem::addDestruction(Uint32 explosionID, const Coord& position, i
             shakeStrength = shake;
         }
     }
+}
+
+void ParticleSystem::addShockWave(float x, float y, float radius, float strength, Uint32 cycle) {
+    // a structure explodes on all its tiles at once: one wave from the middle instead of one per tile
+    for(WaveStart& wave : waveStarts) {
+        if((cycle - wave.birth <= 2) && (std::fabs(wave.x - x) <= 2.5f * TILESIZE) && (std::fabs(wave.y - y) <= 2.5f * TILESIZE)) {
+            const float n = wave.strength / strength;       // about the number of explosions so far
+            wave.x = (wave.x * n + x) / (n + 1.0f);
+            wave.y = (wave.y * n + y) / (n + 1.0f);
+            wave.radius = std::min(wave.radius + 0.25f * radius, 1.6f * radius);
+            wave.strength = std::min(wave.strength + 0.25f * strength, 1.6f * strength);
+            return;
+        }
+    }
+    waveStarts.erase(std::remove_if(waveStarts.begin(), waveStarts.end(), [&](const WaveStart& wave) { return cycle - wave.birth >= WAVE_CYCLES; }),
+                     waveStarts.end());
+    waveStarts.push_back({ x, y, radius, strength, cycle });
+}
+
+std::vector<ParticleSystem::ShockWave> ParticleSystem::getShockWaves(Uint32 cycle) const {
+    std::vector<ShockWave> waves;
+    if(getLightQuality() != LightQuality::High) {
+        return waves;
+    }
+    for(const WaveStart& wave : waveStarts) {
+        const Uint32 age = cycle - wave.birth;
+        if((age >= WAVE_CYCLES) || Tile::isWorldPosHiddenInHD(wave.x, wave.y)) {
+            continue;
+        }
+        const float rest = 1.0f - static_cast<float>(age) / WAVE_CYCLES;
+        // fast at first, then slower; it fades while it grows
+        waves.push_back({ wave.x / TILESIZE, wave.y / TILESIZE, wave.radius * (1.0f - rest * rest * rest), wave.strength * rest * std::sqrt(rest) });
+    }
+    std::sort(waves.begin(), waves.end(), [](const ShockWave& a, const ShockWave& b) { return a.strength > b.strength; });
+    return waves;
 }
 
 Coord ParticleSystem::getShake(Uint32 cycle) const {

@@ -102,6 +102,16 @@ void BuilderList::handleMouseMovement(Sint32 x, Sint32 y, bool insideOverlay) {
     }
 }
 
+namespace {
+    /// click sound of the build list: the HD click if the HD look has one, the classic button sound otherwise
+    void playBuilderClick() {
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr || !pUI->playSound(HDUI::UISound::Click)) {
+            soundPlayer->playSound(Sound_ButtonClick);
+        }
+    }
+}
+
 bool BuilderList::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
     StaticContainer::handleMouseLeft(x,y,pressed);
 
@@ -121,19 +131,20 @@ bool BuilderList::handleMouseLeft(Sint32 x, Sint32 y, bool pressed) {
         if(mouseLeftButton == getButton(x,y)) {
             // button released
             assert(pBuilder);
+            if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(mouseLeftButton)] = 1.0f;
             if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isWaitingToPlace() == true)) {
-                soundPlayer->playSound(Sound_ButtonClick);
+                playBuilderClick();
                 if(currentGame->currentCursorMode == Game::CursorMode_Placing) {
                     currentGame->setCursorMode(Game::CursorMode_Normal);
                 } else {
                     currentGame->setCursorMode(Game::CursorMode_Placing);
                 }
             } else if((getItemIDFromIndex(mouseLeftButton) == static_cast<int>(pBuilder->getCurrentProducedItem())) && (pBuilder->isOnHold() == true)) {
-                soundPlayer->playSound(Sound_ButtonClick);
+                playBuilderClick();
                 pBuilder->handleSetOnHoldClick(false);
             } else {
                 if(getItemIDFromIndex(mouseLeftButton) != ItemID_Invalid) {
-                    soundPlayer->playSound(Sound_ButtonClick);
+                    playBuilderClick();
                     pBuilder->handleProduceItemClick(getItemIDFromIndex(mouseLeftButton), SDL_GetModState() & SDL_KMOD_SHIFT);
                 }
             }
@@ -164,12 +175,13 @@ bool BuilderList::handleMouseRight(Sint32 x, Sint32 y, bool pressed) {
         if(mouseRightButton == getButton(x,y)) {
             // button released
             assert(pBuilder);
+            if(getItemIDFromIndex(mouseRightButton) != ItemID_Invalid) hdClickFlash[getItemIDFromIndex(mouseRightButton)] = 1.0f;
             if((getItemIDFromIndex(mouseRightButton) == (int) pBuilder->getCurrentProducedItem()) && (pBuilder->isOnHold() == false)) {
-                soundPlayer->playSound(Sound_ButtonClick);
+                playBuilderClick();
                 pBuilder->handleSetOnHoldClick(true);
             } else {
                 if(getItemIDFromIndex(mouseRightButton) != ItemID_Invalid) {
-                    soundPlayer->playSound(Sound_ButtonClick);
+                    playBuilderClick();
                     pBuilder->handleCancelItemClick(getItemIDFromIndex(mouseRightButton), SDL_GetModState() & SDL_KMOD_SHIFT);
                 }
             }
@@ -227,6 +239,19 @@ void BuilderList::drawHD(Point position) {
         const SDL_Color glowColor = pUI->getGlowColor();
         const SDL_Color white = pUI->getColor("text");
 
+        // animation clock: hover fades, click flashes, ready pulse
+        const Uint64 now = SDL_GetTicks();
+        const float dt = (hdLastDrawTicks == 0) ? 0.0f : std::clamp(static_cast<float>(now - hdLastDrawTicks) / 1000.0f, 0.0f, 0.1f);
+        hdLastDrawTicks = now;
+        const int hoverItem = (hoverButton >= 0) ? getItemIDFromIndex(hoverButton) : ItemID_Invalid;
+        if(hoverItem != hdLastHoverItem) {
+            if(hoverItem != ItemID_Invalid) pUI->playSound(HDUI::UISound::Hover);
+            hdLastHoverItem = hoverItem;
+        }
+        for(auto& [id, flash] : hdClickFlash) flash = std::max(0.0f, flash - dt * 4.0f);
+        const float readyPulse = HDUI::pulse(1.2f);
+        bool bAnyReady = false;
+
         int i = 0;
         for(const BuildItem& buildItem : pBuilder->getBuildList()) {
             if((i >= currentListPos) && (i < currentListPos + getNumButtons(getSize().y))) {
@@ -247,12 +272,20 @@ void BuilderList::drawHD(Point position) {
                     status = _("ALREADY\nBUILT");
                 }
 
+                // hover fades in quickly and out a little slower
+                float& fade = hdHoverFade[buildItem.itemID];
+                const bool bHovered = (hoverButton == i) && !bUnavailable;
+                fade = bHovered ? std::min(1.0f, fade + dt * 10.0f) : std::max(0.0f, fade - dt * 5.0f);
+                if(bReady) bAnyReady = true;
+
                 HDUI::Part part = HDUI::SlotNormal;
                 if(bUnavailable) part = HDUI::SlotDisabled;
                 else if(bReady) part = HDUI::SlotReady;
-                else if(hoverButton == i) part = HDUI::SlotHover;
+                else if(bHovered) part = HDUI::SlotHover;
                 SDL_Color glow = glowColor;
-                glow.a = bUnavailable ? 0 : (part == HDUI::SlotNormal) ? 110 : 255;
+                if(bUnavailable) glow.a = 0;
+                else if(bReady) glow.a = static_cast<Uint8>(150.0f + 105.0f * readyPulse);  // ready: the edge breathes
+                else glow.a = static_cast<Uint8>(110.0f + 145.0f * fade);
                 pUI->drawPart(part, slot, glow);
 
                 // the picture inside the slot, a little smaller so the metal edge stays visible
@@ -263,16 +296,34 @@ void BuilderList::drawHD(Point position) {
                     SDL_RenderTexture(renderer, pTexture, nullptr, &pic);
                 }
 
-                if(part == HDUI::SlotHover) {
+                const SDL_FRect lit = { slot.x + 3.0f, slot.y + 3.0f, slot.w - 6.0f, slot.h - 6.0f };
+                if(fade > 0.0f) {
                     // hover: the picture lights up a little, like the hover of the HD buttons
+                    const Uint8 light = static_cast<Uint8>(36.0f * fade);
                     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
-                    SDL_SetRenderDrawColor(renderer, 36, 36, 36, 255);
-                    const SDL_FRect lit = { slot.x + 3.0f, slot.y + 3.0f, slot.w - 6.0f, slot.h - 6.0f };
+                    SDL_SetRenderDrawColor(renderer, light, light, light, 255);
                     SDL_RenderFillRect(renderer, &lit);
                     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
                     // and a bright edge in the house color around the picture
-                    SDL_SetRenderDrawColor(renderer, glowColor.r, glowColor.g, glowColor.b, 255);
+                    SDL_SetRenderDrawColor(renderer, glowColor.r, glowColor.g, glowColor.b, static_cast<Uint8>(255.0f * fade));
                     SDL_RenderRect(renderer, &lit);
+                }
+                if(bReady) {
+                    // ready to place: a soft green light breathes over the picture
+                    const SDL_Color ok = pUI->getColor("ok");
+                    const float a = 0.04f + 0.08f * readyPulse;
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+                    SDL_SetRenderDrawColor(renderer, static_cast<Uint8>(ok.r * a), static_cast<Uint8>(ok.g * a), static_cast<Uint8>(ok.b * a), 255);
+                    SDL_RenderFillRect(renderer, &lit);
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                }
+                if(auto it = hdClickFlash.find(buildItem.itemID); it != hdClickFlash.end() && it->second > 0.0f) {
+                    // click: a short white flash
+                    const Uint8 flash = static_cast<Uint8>(90.0f * it->second);
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+                    SDL_SetRenderDrawColor(renderer, flash, flash, flash, 255);
+                    SDL_RenderFillRect(renderer, &lit);
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
                 }
 
                 if(isStructure(buildItem.itemID)) {
@@ -322,6 +373,18 @@ void BuilderList::drawHD(Point position) {
                         const SDL_FRect rest = { slot.x + slot.w * done, slot.y, slot.w * (1.0f - done), slot.h };
                         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);
                         SDL_RenderFillRect(renderer, &rest);
+                        if(done > 0.0f && done < 1.0f && !pBuilder->isOnHold()) {
+                            // bright leading edge in the house color, with a soft halo, moving with the progress
+                            const float edgeX = slot.x + slot.w * done;
+                            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_ADD);
+                            SDL_SetRenderDrawColor(renderer, glowColor.r / 3, glowColor.g / 3, glowColor.b / 3, 255);
+                            const SDL_FRect halo = { std::max(slot.x + 3.0f, edgeX - 4.0f), slot.y + 3.0f, std::min(8.0f, slot.x + slot.w - 3.0f - std::max(slot.x + 3.0f, edgeX - 4.0f)), slot.h - 6.0f };
+                            if(halo.w > 0.0f) SDL_RenderFillRect(renderer, &halo);
+                            SDL_SetRenderDrawColor(renderer, glowColor.r, glowColor.g, glowColor.b, 255);
+                            const SDL_FRect edge = { edgeX - 1.0f, slot.y + 3.0f, 2.0f, slot.h - 6.0f };
+                            SDL_RenderFillRect(renderer, &edge);
+                            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                        }
                         if(pBuilder->isOnHold()) status = _("ON HOLD");
                         else if(pBuilder->isUnitLimitReached(buildItem.itemID)) status = _("UNIT LIMIT\nREACHED");
                         else status = std::to_string(static_cast<int>(done * 100.0f)) + " %";
@@ -332,6 +395,12 @@ void BuilderList::drawHD(Point position) {
                 if(!status.empty()) {
                     const SDL_Color statusColor = bReady ? pUI->getColor("ok") : white;
                     const float size = (status.size() > 6) ? 11.0f : 16.0f;
+                    // dark band behind the status, so it stays readable on bright pictures and over the ready light
+                    const float bandH = size + 4.0f;
+                    const SDL_FRect band = { slot.x + 3.0f, slot.y + (slot.h - 12.0f - bandH) / 2.0f, slot.w - 6.0f, bandH };
+                    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 120);
+                    SDL_RenderFillRect(renderer, &band);
                     pUI->drawText(status, HDUI::Title, size, statusColor, SDL_FRect{ slot.x, slot.y, slot.w, slot.h - 12.0f }, HDUI::Align::Center);
                 }
 
@@ -344,6 +413,9 @@ void BuilderList::drawHD(Point position) {
             }
             i++;
         }
+
+        if(bAnyReady && !hdWasReady) pUI->playSound(HDUI::UISound::Ready);
+        hdWasReady = bAnyReady;
     }
 
     StaticContainer::draw(position);

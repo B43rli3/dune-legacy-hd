@@ -153,7 +153,7 @@ void ListBox::draw(Point position) {
                 SDL_RenderFillRect(renderer, &row);
             }
             const SDL_FRect textRect = { row.x + 4.0f, row.y, row.w - 6.0f, row.h };
-            pUI->drawText(getEntry(i), HDUI::Body, sizePx, pUI->getColor(i == selectedElement ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+            pUI->drawText(getEntry(i), HDUI::Body, pUI->fitTextSize(getEntry(i), HDUI::Body, sizePx, textRect.w), pUI->getColor(i == selectedElement ? "text" : "text_dim"), textRect, HDUI::Align::Left);
         }
 
         SDL_SetRenderClipRect(renderer, bHadClip ? &oldClip : nullptr);

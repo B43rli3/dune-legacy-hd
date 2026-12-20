@@ -25,7 +25,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <list>
 #include <memory>
 #include <string>
@@ -102,6 +104,9 @@ public:
     */
     void drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed = false);
 
+    /// loads a PNG from the data files as a texture (linear filtering, alpha blending); throws if it cannot be loaded
+    static sdl2::texture_ptr loadImageTexture(const std::string& filename);
+
     /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
     SDL_Texture* getMenuPlanet();
     SDL_Texture* getMenuBackground();
@@ -115,6 +120,12 @@ public:
     /// width of a line of text in logical pixels
     float getTextWidth(const std::string& text, Font font, float sizePx);
 
+    /// font size at which text fits into maxWidth: sizePx if it fits, otherwise smaller (but not below minSizePx)
+    float fitTextSize(const std::string& text, Font font, float sizePx, float maxWidth, float minSizePx = 8.0f) {
+        const float w = getTextWidth(text, font, sizePx);
+        return (w > maxWidth && w > 0.0f) ? std::max(minSizePx, sizePx * maxWidth / w) : sizePx;
+    }
+
     /// minimum distance of the content to the edge of a part in logical pixels
     float getContentInset(Part part) const { return parts[part].content; }
 
@@ -123,6 +134,22 @@ public:
 
     /// glow color of a house (HOUSETYPE); house < 0 = the local player's house in a game, a neutral sand glow elsewhere
     SDL_Color getGlowColor(int house = -1) const;
+
+    /// sounds of the HD interface (hooks for the sound designers)
+    enum class UISound { Hover, Click, Ready, NUM };
+
+    /**
+        Plays data/hd/ui/sfx/hover.wav, click.wav or ready.wav at the sfx volume, if the file exists.
+
+        \return false if there is no such file (the caller then plays its classic sound, or nothing)
+    */
+    bool playSound(UISound sound);
+
+    /// seconds since the start of the program, the clock of the UI animations (pulses, fades)
+    static float getAnimTime() { return static_cast<float>(SDL_GetTicks()) / 1000.0f; }
+
+    /// pulse between 0 and 1 with the given period in seconds (sine, starts at 0.5)
+    static float pulse(float periodSeconds) { return 0.5f + 0.5f * std::sin(getAnimTime() * 6.2831853f / periodSeconds); }
 
 private:
     HDUI() = default;
@@ -159,6 +186,9 @@ private:
     TTF_Font* getFont(Font font, int pixelSize);
 
     std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
+
+    std::array<sdl2::mix_chunk_ptr, static_cast<int>(UISound::NUM)> sounds;
+    std::array<bool, static_cast<int>(UISound::NUM)> soundLoaded{};
 };
 
 #endif // HDUI_H

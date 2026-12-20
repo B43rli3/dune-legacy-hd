@@ -39,6 +39,7 @@
 #include <Menu/OptionsMenu.h>
 #include <Menu/CustomGameStatsMenu.h>
 #include <Menu/CampaignStatsMenu.h>
+#include <Menu/MapChoice.h>
 #include <FileClasses/LoadSavePNG.h>
 
 #include <misc/fnkdat.h>
@@ -126,7 +127,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -555,6 +556,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "HD Effects = true           # Particles, light and smoke on explosions and rockets\n"
                                 "Light Quality = auto        # Light of explosions and shots: auto, off, low, medium or high (high also adds glow, flying sand and warmer colors)\n"
                                 "Screen Shake = true         # The view shakes for a moment when something big explodes\n"
+                                "Sand Storms = true          # Now and then a sand storm blows over the map, only a picture (light quality high)\n"
                                 "HD Terrain = true           # Use HD terrain from data/hd/terrain where available\n"
                                 "Grab Mouse = true           # Keep the mouse inside the window while playing (edge scrolling)\n"
                                 "\n"
@@ -689,6 +691,8 @@ static std::string testStats;              ///< --test-stats=custom|campaign: af
 static int testSelectOne = -1;            ///< --test-select-one=N: select only the Nth own object (units first, then structures)
 static bool testSelectAllUnits = false;   ///< --test-select: select all own units (shows selection boxes)
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
+static bool testSandStorm = false;   ///< --test-storm
+static std::string testMapChoice;         ///< --test-mapchoice=HOUSE,MISSION: show the campaign map choice after that mission (then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
 
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
@@ -732,6 +736,7 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     currentGame->testSelectOne = testSelectOne;
     currentGame->testReveal = testRevealMap;
     currentGame->testEffects = testShowEffects;
+    currentGame->testStorm = testSandStorm;
     currentGame->runMainLoop();
     if(!testStats.empty() && !screenshotFile.empty()) {
         // stats screen of the game that just ended: let it animate for a few seconds, then save a screenshot
@@ -790,7 +795,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -923,6 +928,7 @@ int main(int argc, char *argv[]) {
             settings.video.hdEffects = myINIFile.getBoolValue("Video","HD Effects",true);
             settings.video.lightQuality = static_cast<int>(LightPass::qualityFromName(myINIFile.getStringValue("Video","Light Quality","auto")));
             settings.video.screenShake = myINIFile.getBoolValue("Video","Screen Shake",true);
+            settings.video.sandStorms = myINIFile.getBoolValue("Video","Sand Storms",true);
             settings.video.hdTerrain = myINIFile.getBoolValue("Video","HD Terrain",true);
             settings.video.grabMouse = myINIFile.getBoolValue("Video","Grab Mouse",true);
             settings.audio.musicType = myINIFile.getStringValue("Audio","Music Type","adl");
@@ -1004,6 +1010,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter.compare(0, 17, "--test-mapchoice=") == 0) {
+                    testMapChoice = parameter.substr(17);
                 } else if(parameter.compare(0, 13, "--test-stats=") == 0) {
                     testStats = parameter.substr(13);
                 } else if(parameter.compare(0, 18, "--test-select-one=") == 0) {
@@ -1018,6 +1026,8 @@ int main(int argc, char *argv[]) {
                     testShowEffects = 2;
                 } else if(parameter == "--test-construction") {
                     testShowEffects = 3;
+                } else if(parameter == "--test-storm") {
+                    testSandStorm = true;
                 }
             }
 
@@ -1233,7 +1243,14 @@ int main(int argc, char *argv[]) {
                 // Re-enable cursor for main menu (fixes Windows cursor visibility issue)
                 SDL_ShowCursor();
 
-                if(!testMapFile.empty()) {
+                if(!testMapChoice.empty()) {
+                    // campaign map choice of a house after a mission, e.g. --test-mapchoice=0,4 (Harkonnen after mission 4)
+                    const int testHouse = std::clamp(atoi(testMapChoice.c_str()), 0, NUM_HOUSES - 1);
+                    const size_t comma = testMapChoice.find(',');
+                    const int testMission = (comma != std::string::npos) ? std::clamp(atoi(testMapChoice.c_str() + comma + 1), 1, 22) : 1;
+                    MapChoice(testHouse, testMission, 0).showMenu();
+                    bExitGame = true;
+                } else if(!testMapFile.empty()) {
                     runTestMap(testMapFile, testScreenshotFile, testSeconds);
                     bExitGame = true;
                 } else {

@@ -81,6 +81,16 @@ public:
     /// how far the view is moved by the last big explosion (world pixels); only for drawing
     Coord getShake(Uint32 cycle) const;
 
+    /// a ring that runs away from a big explosion, see PostPass::Wave
+    struct ShockWave {
+        float  x, y;            ///< center in tiles
+        float  radius;          ///< in tiles
+        float  strength;        ///< way of the pixels in tiles
+    };
+
+    /// shock waves of visible explosions at this game cycle, strongest first
+    std::vector<ShockWave> getShockWaves(Uint32 cycle) const;
+
     /// HD animation that replaces the classic graphic of this explosion, or nullptr
     static const HDSprite* getAnimation(Uint32 explosionID);
 
@@ -202,6 +212,14 @@ private:
     Uint32                  randomState = 0x9E3779B9u;
     Uint32                  shakeStart = 0;
     float                   shakeStrength = 0.0f;   ///< world pixels
+    struct WaveStart {
+        float  x, y;            ///< center in world pixels
+        float  radius;          ///< tiles
+        float  strength;        ///< tiles
+        Uint32 birth;
+    };
+    std::vector<WaveStart>  waveStarts;     ///< oldest first
+    void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 
     sdl2::texture_ptr       texture;
     sdl2::texture_ptr       shimmerTexture;     ///< copy of the part of the screen that shimmers
