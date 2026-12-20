@@ -1,0 +1,30 @@
+Dune Legacy HD für den Mac (Stand @VERSION@)
+
+So startest du das Spiel:
+
+1. Ziehe "Dune Legacy HD" in den Ordner "Programme".
+
+2. Kopiere die Dateien deines eigenen Dune II dazu. Aus rechtlichen Gründen sind sie nicht enthalten.
+   Öffne im Finder "Gehe zu > Gehe zum Ordner", gib diesen Ordner ein und lege die Dateien hinein:
+
+     ~/Library/Application Support/Dune Legacy/data
+
+   Gibt es den Ordner noch nicht, lege ihn an. Nötig sind:
+
+     ATRE.PAK  DUNE.PAK  ENGLISH.PAK  FINALE.PAK  HARK.PAK  INTRO.PAK  INTROVOC.PAK
+     MENTAT.PAK  MERC.PAK  ORDOS.PAK  SCENARIO.PAK  SOUND.PAK  VOC.PAK
+     und für Deutsch GERMAN.PAK, für Französisch FRENCH.PAK
+
+   Bitte nicht in die App selbst kopieren, sonst stimmt ihre Signatur nicht mehr.
+
+3. Starte "Dune Legacy HD". Beim ersten Mal blockiert macOS die App, weil sie nicht bei Apple angemeldet ist.
+   Öffne dann "Systemeinstellungen > Datenschutz & Sicherheit" und klicke weiter unten auf "Dennoch öffnen".
+
+Fehlt eine Datei, zeigt das Spiel beim Start, welche es ist und wohin sie gehört.
+
+Voraussetzung: ein Mac mit Apple-Chip. Welche Version von macOS nötig ist, prüft die App beim Start.
+Spielstände und Einstellungen liegen in ~/Library/Application Support/Dune Legacy.
+
+Dune Legacy ist freie Software unter der GNU GPL (COPYING.txt).
+Quelltext: @SOURCE@ (Stand @VERSION@)
+Die mitgelieferten Bibliotheken stehen im Ordner "licenses".
