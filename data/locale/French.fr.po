@@ -2732,3 +2732,7 @@ msgstr "Volume sonore"
 #: src/GUI/dune/InGameSettingsMenu.cpp
 msgid "Scroll speed"
 msgstr "Vitesse de défilement"
+
+#: src/GUI/dune/InGameSettingsMenu.cpp:101
+msgid "Credits SFX"
+msgstr "Effets sonores des crédits"

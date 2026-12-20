@@ -72,10 +72,12 @@ NewMapWindow::NewMapWindow(HOUSETYPE currentHouse) : Window(0,0,0,0), house(curr
     emptyMapRadioButton.setTextColor(color);
     emptyMapRadioButton.setOnClick(std::bind(&NewMapWindow::onMapTypeChanged, this, 0));
     mapTypeHBox.addWidget(&emptyMapRadioButton);
+    mapTypeHBox.addWidget(HSpacer::create(12));     // room between a text and the next radio button
     randomMapRadioButton.setText(_("Random Map"));
     randomMapRadioButton.setTextColor(color);
     randomMapRadioButton.setOnClick(std::bind(&NewMapWindow::onMapTypeChanged, this, 1));
     mapTypeHBox.addWidget(&randomMapRadioButton);
+    mapTypeHBox.addWidget(HSpacer::create(12));
     seedMapRadioButton.setText(_("Dune2-compatible  Map"));
     seedMapRadioButton.setTextColor(color);
     seedMapRadioButton.setOnClick(std::bind(&NewMapWindow::onMapTypeChanged, this, 2));

@@ -25,6 +25,7 @@
 #include <FileClasses/TextManager.h>
 
 #include <GUI/ProgressBar.h>
+#include <HDItemPictures.h>
 
 #include <structures/Palace.h>
 
@@ -97,6 +98,7 @@ protected:
             }
 
             weaponProgressBar.setTexture(pGFXManager->getSmallDetailPic(picID));
+            weaponProgressBar.setHDPicture(HDItemPictures::getByPicture(picID, pPalace->getOwner()->getHouseID()));
             weaponProgressBar.setProgress(pPalace->getPercentComplete());
 
             weaponSelectButton.setVisible(pPalace->isSpecialWeaponReady());

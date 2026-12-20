@@ -127,6 +127,13 @@ SDL_Texture* HDItemPictures::get(int itemID, int house) {
     } catch(std::exception&) {
         return nullptr;
     }
+    return getByPicture(picID, house);
+}
+
+SDL_Texture* HDItemPictures::getByPicture(int picID, int house) {
+    if(!settings.video.hdGraphics || renderer == nullptr || pFileManager == nullptr) {
+        return nullptr;
+    }
     if(picID < 0 || picID >= NUM_SMALLDETAILPICS) {
         return nullptr;
     }
