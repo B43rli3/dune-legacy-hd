@@ -29,6 +29,8 @@
 #include <House.h>
 #include <ScreenBorder.h>
 #include <Tile.h>
+#include <ObjectBase.h>
+#include <sand.h>
 #include <SoundPlayer.h>
 
 #include <globals.h>
@@ -80,6 +82,11 @@ void RadarView::draw(Point position)
             int mapSizeY = currentGameMap->getSizeY();
 
             RadarScaleInfo scaleInfo = calculateScaleAndOffsets(mapSizeX, mapSizeY);
+
+            if(HDUI::get() != nullptr) {
+                drawHD(radarPosition, scaleInfo, mapSizeX, mapSizeY);
+                break;
+            }
 
             updateRadarSurface(mapSizeX, mapSizeY, scaleInfo);
 
@@ -144,6 +151,29 @@ void RadarView::draw(Point position)
             sdl3::renderTexture(renderer, radarStaticAnimation, &source, &dest);
         } break;
     }
+}
+
+void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY) {
+    const bool bRadar = (currentRadarMode == RadarMode::RadarOn) || (currentRadarMode == RadarMode::AnimationRadarOff);
+    const int teamID = pLocalHouse->getTeamID();
+
+    // the terrain callback also collects the units and structures; HDRadar draws them after the terrain
+    hdMarks.clear();
+    auto terrainColor = [&](int tileX, int tileY) -> Uint32 {
+        Tile* pTile = currentGameMap->getTile(tileX, tileY);
+        const Uint32 color = pTile->getRadarColor(pLocalHouse, bRadar);
+        ObjectBase* pObject = pTile->getObject();
+        if(pObject == nullptr || color == COLOR_BLACK || (bRadar && pTile->isFoggedByTeam(teamID))) {
+            return color;   // terrain, black, or what is remembered under the fog
+        }
+        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit() });
+        return (bRadar || debug) ? getColorByTerrainType(pTile->getType()) : COLOR_BLACK;
+    };
+
+    const SDL_FRect viewTiles = { screenborder->getLeft() / static_cast<float>(TILESIZE), screenborder->getTop() / static_cast<float>(TILESIZE),
+                                  (screenborder->getRight() - screenborder->getLeft()) / static_cast<float>(TILESIZE),
+                                  (screenborder->getBottom() - screenborder->getTop()) / static_cast<float>(TILESIZE) };
+    hdRadar.draw(radarPosition, scaleInfo, mapSizeX, mapSizeY, terrainColor, hdMarks, viewTiles);
 }
 
 void RadarView::update() {

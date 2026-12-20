@@ -19,8 +19,11 @@
 #define RADARVIEW_H
 
 #include <RadarViewBase.h>
+#include <HDRadar.h>
 
 #include <DataTypes.h>
+
+#include <vector>
 
 #include <misc/SDL2pp.h>
 
@@ -98,6 +101,9 @@ private:
 
     void updateRadarSurface(int mapSizeX, int mapSizeY, const RadarScaleInfo& scaleInfo);
 
+    /// HD look: smooth terrain, crisp unit and structure marks, HD camera frame
+    void drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInfo, int mapSizeX, int mapSizeY);
+
     RadarMode currentRadarMode;             ///< the current mode of the radar
 
     int animFrame;                          ///< the current animation frame
@@ -106,6 +112,8 @@ private:
 
     sdl2::surface_ptr radarSurface;         ///< contains the image to be drawn when the radar is active
     sdl2::texture_ptr radarTexture;         ///< streaming texture to be used when the radar is active
+    HDRadar hdRadar;                        ///< the radar in the HD look (F8)
+    std::vector<HDRadar::Mark> hdMarks;     ///< units and structures for the HD radar (reused every frame)
     SDL_Texture* radarStaticAnimation;      ///< holds the animation graphic for radar static
 
 };

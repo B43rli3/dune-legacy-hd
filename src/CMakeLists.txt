@@ -117,6 +117,7 @@ target_sources(dunelegacy
         HDUI.cpp
         HDIcons.cpp
         HDItemPictures.cpp
+        HDRadar.cpp
         ScreenBorder.cpp
         sand.cpp
         SoundPlayer.cpp

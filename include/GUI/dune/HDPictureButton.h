@@ -21,6 +21,7 @@
 #include <GUI/PictureButton.h>
 #include <GUI/PictureLabel.h>
 #include <HDUI.h>
+#include <HDIcons.h>
 
 #include <algorithm>
 #include <string>
@@ -36,6 +37,9 @@ public:
 
     /// draw an arrow instead of a text in the HD look: -1 = up, 1 = down, 0 = none
     void setHDArrow(int direction) { hdArrow = direction; }
+
+    /// draw an HD icon instead of a text in the HD look
+    void setHDIcon(HDIcon icon) { hdIcon = icon; }
 
     void draw(Point position) override {
         HDUI* pUI = HDUI::get();
@@ -55,7 +59,11 @@ public:
             textRect.y += 1.0f;
         }
         const SDL_Color textColor = pUI->getColor(isEnabled() ? "text" : "text_dim");
-        if(hdArrow != 0) {
+        if(hdIcon != HDIcon::NUM) {
+            const float side = std::min(textRect.w, textRect.h) * 0.8f;
+            const SDL_FRect iconRect = { textRect.x + (textRect.w - side) / 2.0f, textRect.y + (textRect.h - side) / 2.0f, side, side };
+            pUI->drawIcon(hdIcon, iconRect, !isEnabled());
+        } else if(hdArrow != 0) {
             // a small triangle in the text color
             const float cx = textRect.x + textRect.w / 2.0f;
             const float cy = textRect.y + textRect.h / 2.0f;
@@ -73,6 +81,7 @@ public:
 private:
     std::string hdLabel;
     int hdArrow = 0;
+    HDIcon hdIcon = HDIcon::NUM;
 };
 
 /**
