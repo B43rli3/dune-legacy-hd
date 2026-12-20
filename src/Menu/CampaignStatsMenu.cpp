@@ -61,8 +61,8 @@ CampaignStatsMenu::CampaignStatsMenu(int level) : MenuBase()
         addHDField(SDL_FRect{ cx - 195.0f, cy - 134.0f, 390.0f, 54.0f });        // rank
         for(const float top : { -46.0f, 28.0f, 102.0f }) {                       // spice, units, buildings
             addHDField(SDL_FRect{ cx - 300.0f, cy + top, 600.0f, 68.0f });
-            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 24.0f, 70.0f, 20.0f });
-            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 42.0f, 70.0f, 20.0f });
+            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 23.0f, 70.0f, 18.0f });
+            addHDField(SDL_FRect{ cx + 220.0f, cy + top + 43.0f, 70.0f, 18.0f });
         }
         spiceYouShadowProgressBar.setHDBar(true);
         spiceYouProgressBar.setHDBar(true);

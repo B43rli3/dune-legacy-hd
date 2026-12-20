@@ -84,6 +84,9 @@ public:
         \param  color   the new color (COLOR_DEFAULT = default)
     */
     /// HD look (F8): draw as a groove with a fill in the bar color (opt-in); black (shadow) bars are hidden
+    /// HD look (F8): draw this picture (not owned) scaled to the widget size instead of the background; nullptr = classic
+    void setHDPicture(SDL_Texture* pPicture) { pHDPicture = pPicture; }
+
     void setHDBar(bool bHD) {
         bHDBar = bHD;
     }
@@ -158,7 +161,17 @@ public:
 
         updateTextures();
 
-        if(pBackground) {
+        if(pHDPicture != nullptr && HDUI::get() != nullptr) {
+            // HD look: an HD picture in a field frame, scaled into the widget instead of the classic background
+            HDUI* pUI = HDUI::get();
+            const SDL_FRect dest = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                     static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+            const float inset = pUI->getContentInset(HDUI::Field);
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = 170;
+            pUI->drawPart(HDUI::Field, SDL_FRect{ dest.x - inset, dest.y - inset, dest.w + 2 * inset, dest.h + 2 * inset }, glow);
+            SDL_RenderTexture(renderer, pHDPicture, nullptr, &dest);
+        } else if(pBackground) {
             auto dest = calcDrawingRect(pBackground.get(), position.x, position.y);
             sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
         }
@@ -198,6 +211,7 @@ protected:
     sdl2::texture_unique_or_nonowning_ptr   pBackground;
     sdl2::texture_ptr                       pForeground;
 
+    SDL_Texture* pHDPicture = nullptr;
     bool bHDBar = false;        ///< HD look as a groove
     double percent;             ///< Percent from 0.0 to 100.0
     Uint32 color;               ///< The color of the progress overlay

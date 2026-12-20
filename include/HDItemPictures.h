@@ -31,6 +31,9 @@ namespace HDItemPictures {
     /// the HD picture of an item in the color of a house, or nullptr (HD look off or no pack)
     SDL_Texture* get(int itemID, int house);
 
+    /// the same for a classic small detail picture id (Picture_DeathHand, ...)
+    SDL_Texture* getByPicture(int picID, int house);
+
     /// frees all textures (call before the renderer is destroyed)
     void shutdown();
 }

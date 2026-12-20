@@ -2719,3 +2719,7 @@ msgstr ""
 #: src/GUI/dune/InGameSettingsMenu.cpp
 msgid "Scroll speed"
 msgstr ""
+
+#: src/GUI/dune/InGameSettingsMenu.cpp:101
+msgid "Credits SFX"
+msgstr ""
