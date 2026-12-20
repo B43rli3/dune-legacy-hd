@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Builds a package that runs on a computer without any developer tools.
+
+    python tools/package/package.py windows --build build-win --msys C:/msys64
+    python3 tools/package/package.py mac --build build
+
+The result is a zip file in dist/. The data comes only from the files that git tracks, so the original files of
+Dune II never get into a package, even if they lie in data/ or next to the game. check() makes sure of it.
+"""
+import argparse
+import hashlib
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OWN_PAKS = {"GFXHD.PAK", "LEGACY.PAK", "OPENSD2.PAK"}
+CONFIG = ["ObjectData.ini.default", "QuantBot Config.ini.default", "Dune Legacy.ini", "README.md"]
+SOURCE = "https://github.com/B43rli3/dune-legacy-hd"
+
+
+def run(*command):
+    result = subprocess.run([str(c) for c in command], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode != 0:
+        sys.exit(f"failed: {' '.join(str(c) for c in command)}\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def version():
+    return run("git", "-C", ROOT, "rev-parse", "--short=7", "HEAD").strip()
+
+
+def copy_data(target):
+    """all tracked files of data/ and the config templates"""
+    for name in run("git", "-C", ROOT, "ls-files", "-z", "data").split("\0"):
+        if name:
+            file = target / Path(name).relative_to("data")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, file)
+    (target / "config").mkdir(exist_ok=True)
+    for name in CONFIG:
+        shutil.copyfile(ROOT / "config" / name, target / "config" / name)
+
+
+def copy_texts(target, system):
+    for name in ("COPYING", "AUTHORS"):
+        shutil.copyfile(ROOT / name, target / f"{name}.txt")
+    for name in ("LIESMICH", "README"):
+        text = (Path(__file__).parent / f"{name}-{system}.txt").read_text(encoding="utf-8")
+        text = text.replace("@VERSION@", version()).replace("@SOURCE@", SOURCE)
+        newline = "\r\n" if system == "windows" else "\n"
+        (target / f"{name}.txt").write_text(text, encoding="utf-8-sig" if system == "windows" else "utf-8", newline=newline)
+
+
+def check(folder):
+    """stops if an original file of Dune II is in the package: by name and by checksum"""
+    known = set(re.findall(r"\b[0-9a-f]{32}\b", (ROOT / "data/Dune2-Versions.txt").read_text(encoding="latin-1")))
+    files = [f for f in folder.rglob("*") if f.is_file()]
+    for file in files:
+        if file.suffix.upper() == ".PAK" and file.name not in OWN_PAKS:
+            sys.exit(f"not allowed in a package: {file}")
+        if hashlib.md5(file.read_bytes()).hexdigest() in known:
+            sys.exit(f"original file of Dune II: {file}")
+    print(f"{len(files)} files, no original files of Dune II")
+
+
+def new_folder(path):
+    if path.exists():
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+    return path
+
+
+# ---------------------------------------------------------------------------------------------------- Windows
+
+def windows_dlls(exe, ucrt):
+    """every DLL of MSYS2 that the game needs, also indirectly"""
+    found = {}
+    todo = [exe]
+    while todo:
+        current = todo.pop()
+        names = re.findall(r"DLL Name: (\S+)", run(ucrt / "bin/objdump.exe", "-p", current))
+        if current.name == "SDL3_mixer.dll":
+            # loads the libraries for the music formats only when it needs them, so they are not imports
+            names += [n.decode() for n in re.findall(rb"lib[\w.+-]+\.dll", current.read_bytes())]
+        for name in names:
+            file = ucrt / "bin" / name
+            if name.lower() not in found and file.exists():
+                found[name.lower()] = file
+                todo.append(file)
+    return sorted(found.values())
+
+
+def windows_licenses(dlls, msys, target):
+    """the license texts of all packages the DLLs come from, and a list of these packages"""
+    owner = {}
+    for folder in (msys / "var/lib/pacman/local").iterdir():
+        files = folder / "files"
+        if files.exists():
+            lines = files.read_text(encoding="utf-8", errors="replace").splitlines()
+            for line in lines:
+                owner[line] = (folder, lines)
+    rows = []
+    for folder, lines in {id(v[0]): v for v in (owner[f"ucrt64/bin/{dll.name}"] for dll in dlls)}.values():
+        desc = (folder / "desc").read_text(encoding="utf-8", errors="replace")
+        field = {k: v.strip().replace("\n", ", ") for k, v in re.findall(r"%(\w+)%\n(.*?)\n\n", desc + "\n\n", re.S)}
+        name = field["BASE"].removeprefix("mingw-w64-")
+        own = [dll.name for dll in dlls if owner[f"ucrt64/bin/{dll.name}"][0] == folder]
+        rows.append(f"{name} {field['VERSION']}\n  {field.get('LICENSE', 'license: see the web page')}\n  {field.get('URL', '')}\n  {', '.join(own)}\n")
+        for line in lines:
+            if line.startswith("ucrt64/share/licenses/") and not line.endswith("/"):
+                file = target / name / Path(line).relative_to("ucrt64/share/licenses")
+                file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(msys / line, file)
+    text = "Libraries in this package, built by the MSYS2 project (https://packages.msys2.org has their source code)\n\n"
+    target.mkdir(exist_ok=True)
+    (target / "libraries.txt").write_text(text + "\n".join(sorted(rows)), encoding="utf-8", newline="\r\n")
+
+
+def windows(args):
+    build = Path(args.build).resolve()
+    msys = Path(args.msys)
+    name = f"Dune-Legacy-HD-{version()}-Windows"
+    stage = new_folder(build / "package") / name
+    stage.mkdir()
+    copy_data(stage)
+    copy_texts(stage, "windows")
+    shutil.copyfile(build / "bin/dunelegacy.exe", stage / "dunelegacy.exe")
+    run(msys / "ucrt64/bin/strip.exe", stage / "dunelegacy.exe")
+    dlls = windows_dlls(stage / "dunelegacy.exe", msys / "ucrt64")
+    for dll in dlls:
+        shutil.copyfile(dll, stage / dll.name)
+    print(f"{len(dlls)} DLLs")
+    windows_licenses(dlls, msys, stage / "licenses")
+    check(stage)
+
+    target = ROOT / "dist" / f"{name}.zip"
+    target.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for file in sorted(stage.rglob("*")):
+            if file.is_file():
+                archive.write(file, file.relative_to(stage.parent))
+    return target
+
+
+# ---------------------------------------------------------------------------------------------------- Mac
+
+def is_system(path):
+    return path.startswith(("/usr/lib/", "/System/"))
+
+
+def mac_references(file):
+    """libraries a program or library loads, without its own name"""
+    own = run("otool", "-D", file).splitlines()[1:]
+    lines = run("otool", "-L", file).splitlines()[1:]
+    return [line.strip().split(" (compatibility")[0] for line in lines if line.strip().split(" (compatibility")[0] not in own]
+
+
+def mac_rpaths(file):
+    return re.findall(r"cmd LC_RPATH\n\s*cmdsize \d+\n\s*path (.+) \(offset", run("otool", "-l", file))
+
+
+def mac_min_version(file):
+    versions = re.findall(r"^\s*minos ([\d.]+)", run("otool", "-l", file), re.M)
+    return max((tuple(int(x) for x in v.split(".")) for v in versions), default=(0,))
+
+
+def mac_resolve(reference, loader, rpaths):
+    """real file behind a reference of the original file loader"""
+    candidates = [reference]
+    if reference.startswith("@rpath/"):
+        candidates = [f"{rpath}/{reference[7:]}" for rpath in rpaths + ["/opt/homebrew/lib", "/usr/local/lib"]]
+    for candidate in candidates:
+        candidate = candidate.replace("@loader_path", str(loader.parent)).replace("@executable_path", str(loader.parent))
+        if os.path.exists(candidate):
+            return Path(candidate).resolve()
+    sys.exit(f"{loader} needs {reference}, not found")
+
+
+def mac_embed(program, frameworks):
+    """copies all libraries that do not belong to macOS into the app and changes the references"""
+    frameworks.mkdir()
+    copied = {}                                                             # real file -> file in the app
+    todo = [(program, program)]
+    while todo:
+        original, file = todo.pop()
+        changes = []
+        rpaths = mac_rpaths(original)
+        for reference in mac_references(original):
+            if is_system(reference):
+                continue
+            library = mac_resolve(reference, original, rpaths)
+            if library not in copied:
+                target = frameworks / library.name
+                if target.exists():
+                    sys.exit(f"two libraries with the same name: {library}")
+                shutil.copyfile(library, target)
+                target.chmod(0o755)
+                copied[library] = target
+                todo.append((library, target))
+            changes += ["-change", reference, f"@executable_path/../Frameworks/{copied[library].name}"]
+        if file != program:
+            changes += ["-id", f"@executable_path/../Frameworks/{file.name}"]
+        for rpath in mac_rpaths(file):
+            changes += ["-delete_rpath", rpath]
+        if changes:
+            run("install_name_tool", *changes, file)
+    return copied
+
+
+def mac_loaded_later(original, references):
+    """names of libraries in a file that are not references: SDL3_mixer loads the music formats only when needed"""
+    names = {n.decode() for n in re.findall(rb"[\w./+@-]*lib[\w.+-]+\.dylib", original.read_bytes())}
+    return sorted(n for n in names if Path(n).name not in {Path(r).name for r in references} | {original.name})
+
+
+def mac_check(file):
+    """nothing may point outside of the app any more"""
+    for reference in mac_references(file):
+        if not is_system(reference) and not reference.startswith("@executable_path/../Frameworks/"):
+            sys.exit(f"{file} still needs {reference}")
+
+
+def mac_licenses(libraries, target):
+    target.mkdir()
+    rows = set()
+    for library in libraries:
+        # /opt/homebrew/Cellar/<formula>/<version>/lib/...
+        parts = library.parts
+        if "Cellar" not in parts:
+            rows.add(library.name)
+            continue
+        i = parts.index("Cellar")
+        formula, number = parts[i + 1], parts[i + 2]
+        rows.add(f"{formula} {number}, https://formulae.brew.sh/formula/{formula}")
+        for file in Path(*parts[:i + 3]).iterdir():
+            if file.is_file() and re.match(r"(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE)", file.name, re.I):
+                (target / formula).mkdir(exist_ok=True)
+                shutil.copyfile(file, target / formula / file.name)
+    text = "Libraries in this package, built by the Homebrew project (its web pages have their source code)\n\n"
+    (target / "libraries.txt").write_text(text + "\n".join(sorted(rows)) + "\n", encoding="utf-8")
+
+
+def mac(args):
+    build = Path(args.build).resolve()
+    name = f"Dune-Legacy-HD-{version()}-Mac"
+    stage = new_folder(build / "package") / name
+    contents = stage / "Dune Legacy HD.app/Contents"
+    resources = contents / "Resources"
+    (contents / "MacOS").mkdir(parents=True)
+    resources.mkdir()
+
+    # the app of the build also has everything else that lies in data/, so a new one is put together here
+    program = contents / "MacOS/dunelegacy"
+    shutil.copyfile(build / "bin/dunelegacy.app/Contents/MacOS/dunelegacy", program)
+    program.chmod(0o755)
+    copy_data(resources)
+    shutil.copyfile(ROOT / "dunelegacy.icns", resources / "dunelegacy.icns")
+    copied = mac_embed(program, contents / "Frameworks")
+    print(f"{len(copied)} libraries")
+    mac_licenses(copied, stage / "licenses")
+    binaries = list(copied.values()) + [program]
+    for file in binaries:
+        mac_check(file)
+    for library in copied:
+        if library.name.startswith("libSDL3_mixer"):
+            later = mac_loaded_later(library, mac_references(library))
+            print(f"loaded later by {library.name} and not in the app: {', '.join(later) if later else 'nothing'}")
+    min_version = ".".join(str(x) for x in max(mac_min_version(file) for file in binaries))
+    print(f"needs macOS {min_version}")
+
+    number = re.search(r"project\(DuneLegacy VERSION ([\d.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))[1]
+    (contents / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleExecutable": "dunelegacy",
+        "CFBundleIconFile": "dunelegacy.icns",
+        "CFBundleIdentifier": "net.dunelegacy.DuneLegacy",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundleName": "Dune Legacy HD",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": number,
+        "CFBundleVersion": number,
+        "LSApplicationCategoryType": "public.app-category.games",
+        "LSMinimumSystemVersion": min_version,
+        "NSHighResolutionCapable": True,
+        "NSPrincipalClass": "NSApplication",
+    }))
+    copy_texts(stage, "mac")
+    check(stage)
+
+    # changed programs need a new signature; "-" is one without a (paid) developer account
+    for file in copied.values():
+        run("codesign", "--force", "--sign", "-", file)
+    run("codesign", "--force", "--sign", "-", contents.parent)
+    run("codesign", "--verify", "--deep", "--strict", contents.parent)
+
+    target = ROOT / "dist" / f"{name}.zip"
+    target.parent.mkdir(exist_ok=True)
+    target.unlink(missing_ok=True)
+    run("ditto", "-c", "-k", "--keepParent", stage, target)
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("system", choices=["windows", "mac"])
+    parser.add_argument("--build", required=True, help="folder of a finished release build")
+    parser.add_argument("--msys", default="C:/msys64", help="folder of MSYS2 (Windows)")
+    args = parser.parse_args()
+    target = windows(args) if args.system == "windows" else mac(args)
+    print(f"{target} ({target.stat().st_size / 1e6:.0f} MB)")
+
+
+if __name__ == "__main__":
+    main()
