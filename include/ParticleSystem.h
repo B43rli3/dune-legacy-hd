@@ -114,7 +114,25 @@ public:
         \param scale    size, 1 = normal rocket
         \param cycle    current game cycle
     */
-    void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle);
+    void addRocketTrail(float x, float y, float dx, float dy, float scale, Uint32 cycle, const SDL_Color* tint = nullptr);
+
+    /**
+        The wave of a sonic tank is here in this game cycle; the post pass ripples the air ahead of it and in its wake.
+        \param x, y     front of the wave in world coordinates
+        \param dx, dy   movement in this cycle
+    */
+    void addSonicWave(float x, float y, float dx, float dy, Uint32 cycle);
+
+    /// waves of sonic tanks visible on the screen: x, y in tiles, radius and strength = direction with the strength as length
+    std::vector<HeatSpot> getSonicWaves(Uint32 cycle) const;
+
+    /**
+        Thin trails of condensed air behind the wing tips of a fast aircraft. Call it once per game cycle.
+        \param angle    direction of flight in radians, counter-clockwise
+        \param speed    world pixels per game cycle
+        \param span     half the width of the wings in world pixels
+    */
+    void addContrails(float x, float y, float angle, float speed, float span, Uint32 cycle);
 
     /**
         Adds the glowing trace of a shell for one game cycle.
@@ -300,6 +318,12 @@ private:
     };
     std::vector<TrackPoint> wormTrack;      ///< oldest first
     std::vector<TrackPoint> wormHeads;      ///< where each worm was in the last game cycle
+    struct SonicPoint {
+        float  x, y;            ///< world pixels
+        float  dx, dy;          ///< movement per game cycle
+        Uint32 cycle;
+    };
+    std::vector<SonicPoint> sonicPoints;    ///< waves of the last game cycles
     struct ShownFlame {
         Coord  position;        ///< world pixels
         float  scale;

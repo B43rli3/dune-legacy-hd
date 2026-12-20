@@ -69,8 +69,11 @@ namespace {
         float wormCount;
         float embers[PostPass::MAX_EMBERS][4];
         float worm[PostPass::MAX_WORM][4];
+        float sonicCount;
+        float unused3[3];
+        float sonic[PostPass::MAX_SONIC][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS + PostPass::MAX_WORM)),
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS + PostPass::MAX_WORM + 1 + PostPass::MAX_SONIC)),
                   "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
@@ -250,6 +253,10 @@ void PostPass::setEmbers(const std::vector<Wave>& newEmbers) {
     embers.assign(newEmbers.begin(), newEmbers.begin() + std::min(newEmbers.size(), static_cast<size_t>(MAX_EMBERS)));
 }
 
+void PostPass::setSonicWaves(const std::vector<Wave>& newWaves) {
+    sonicWaves.assign(newWaves.begin(), newWaves.begin() + std::min(newWaves.size(), static_cast<size_t>(MAX_SONIC)));
+}
+
 void PostPass::setWormTrack(const std::vector<Wave>& newTrack) {
     wormTrack.assign(newTrack.begin(), newTrack.begin() + std::min(newTrack.size(), static_cast<size_t>(MAX_WORM)));
 }
@@ -320,7 +327,8 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
         look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {},
         static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {},
-        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, static_cast<float>(wormTrack.size()), {}, {}
+        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, static_cast<float>(wormTrack.size()), {}, {},
+        static_cast<float>(sonicWaves.size()), {}, {}
     };
     const auto copy = [](const std::vector<Wave>& from, float (*to)[4]) {
         for(size_t i = 0; i < from.size(); i++) {
@@ -335,6 +343,11 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
     copy(devils, gradeUniforms.devils);
     copy(embers, gradeUniforms.embers);
     copy(wormTrack, gradeUniforms.worm);
+    copy(sonicWaves, gradeUniforms.sonic);
+    for(size_t i = 0; i < sonicWaves.size(); i++) {
+        gradeUniforms.sonic[i][2] *= look.sonic;
+        gradeUniforms.sonic[i][3] *= look.sonic;
+    }
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);

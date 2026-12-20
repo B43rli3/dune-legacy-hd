@@ -1,5 +1,5 @@
 // Last step for the world picture: shock waves of big explosions bend the picture, hot air trembles over rock, spice
-// glitters, sandworms push ridges of sand, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
+// glitters, sandworms push ridges of sand, sonic waves ripple the air, the wind drives thin veils of sand over the map (thick clouds of dust in a sand storm), then the glow,
 // color grading and darker corners. Outside the map black stays black.
 // Register spaces: see scene_light.frag.hlsl
 
@@ -17,6 +17,7 @@ SamplerState noiseSampler : register(s3, space2);
 #define MAX_DEVILS 4
 #define MAX_EMBERS 12
 #define MAX_WORM 16
+#define MAX_SONIC 4
 
 cbuffer PostGrade : register(b0, space3) {
     float3 tint;            // color of the sunlight, 1 = unchanged
@@ -50,6 +51,9 @@ cbuffer PostGrade : register(b0, space3) {
     float  wormCount;       // number of points of sandworm tracks in use
     float4 embers[MAX_EMBERS];      // glowing embers after explosions: center in tiles, radius in tiles, strength 0..1
     float4 worm[MAX_WORM];          // tracks of burrowing sandworms: center in tiles, radius in tiles, strength 0..1 (1 = the worm is here now)
+    float  sonicCount;      // number of sonic waves in use
+    float3 unused3;
+    float4 sonic[MAX_SONIC];        // waves of sonic tanks: front in tiles, direction (length = strength)
 };
 
 struct PSInput {
@@ -127,12 +131,30 @@ float4 main(PSInput input) : SV_Target0 {
             rough = max(rough, bell * worm[w].w);
         }
     }
+    // the wave of a sonic tank pushes the air: ripples run ahead in its direction, behind it a widening wake
+    float pressure = 0.0;
+    int sonicInUse = min((int)sonicCount, MAX_SONIC);
+    for(int n = 0; n < sonicInUse; n++) {
+        float power = length(sonic[n].zw);
+        float2 heading = sonic[n].zw / max(power, 0.0001);
+        float2 away = tile - sonic[n].xy;
+        float along = dot(away, heading);            // ahead > 0, behind < 0
+        float across = dot(away, float2(-heading.y, heading.x));
+        float width = 0.35 + 0.3 * saturate(-along / 3.0);
+        float envelope = exp(-across * across / (width * width)) * ((along > 0.0) ? exp(-along * along * 8.0) : exp(along * 0.7));
+        if(envelope > 0.002) {
+            float ripple = sin(along * 9.0 - devilTime * 40.0) * envelope * power;
+            shift += heading * (ripple * 0.08);
+            pressure += ripple;
+        }
+    }
     slope *= wormSand;
     rough *= wormSand;
     shift -= slope * 0.10;      // the ridge bulges: the picture moves outwards from it
     float2 uv = input.v_uv + (shift - push) / tilesPerPicture;
     float4 scene = sceneTexture.Sample(sceneSampler, uv) * input.v_color;
     scene.rgb += saturate(flash * 8.0) * 0.12 * onMap;
+    scene.rgb *= 1.0 + 0.06 * clamp(pressure, -1.0, 1.0);        // the crests of a sonic wave catch a little light
     if(rough > 0.0) {
         // the sun is in the north-west: that side of the ridge is bright, the other side in shadow
         float light = clamp(dot(slope, float2(-0.6, -0.8)), -0.5, 0.5);
