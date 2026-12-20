@@ -1573,6 +1573,63 @@ float Game::getSandStorm() const {
     return t * t * (3.0f - 2.0f * t);
 }
 
+std::vector<PostPass::Wave> Game::getDustDevils(float strength) const {
+    std::vector<PostPass::Wave> devils;
+    if(testDevil) {
+        const Coord center = screenborder->getCurrentCenter();
+        devils.push_back({ static_cast<float>(center.x) / TILESIZE, static_cast<float>(center.y) / TILESIZE, 1.2f, 1.0f });
+        return devils;
+    }
+    if((strength <= 0.0f) || !settings.video.sandStorms) {
+        return devils;
+    }
+    // only a picture, like the storm: it depends on nothing but the game cycle and the map
+    constexpr float CYCLES_PER_SECOND = 1000.0f / GAMESPEED_DEFAULT;
+    const int mapWidth = currentGameMap->getSizeX();
+    const int mapHeight = currentGameMap->getSizeY();
+    const int slots = std::clamp(mapWidth * mapHeight / 1024, 1, PostPass::MAX_DEVILS);
+    for(int slot = 0; slot < slots; slot++) {
+        const Uint32 period = MILLI2CYCLES((50 + 17 * slot) * 1000);       // a devil lives up to 24 s, then the slot rests
+        const Uint32 shifted = gameCycleCount + static_cast<Uint32>(slot) * MILLI2CYCLES(13000);
+        const Uint32 round = shifted / period;
+        const float age = static_cast<float>(shifted % period) / CYCLES_PER_SECOND;     // seconds
+        Uint32 hash = round * 2654435761u ^ static_cast<Uint32>(slot * 97 + mapWidth * 131 + mapHeight) * 2246822519u;
+        hash = (hash ^ (hash >> 15)) * 2246822519u;
+        hash ^= hash >> 13;
+        const auto part = [hash](int shift) { return static_cast<float>((hash >> shift) & 0xFF) / 255.0f; };
+        const float life = 14.0f + 10.0f * part(0);
+        if((hash % 100 >= 70) || (age >= life)) {
+            continue;
+        }
+        // it drifts with the wind and wobbles
+        const float x = 2.0f + part(8) * (mapWidth - 4) + age * 0.32f + 0.6f * std::sin(age * 0.9f + 6.0f * part(16));
+        const float y = 2.0f + part(24) * (mapHeight - 4) + age * 0.12f + 0.6f * std::cos(age * 0.7f + 6.0f * part(4));
+        // only over open sand, and never in the fog: it fades out smoothly near rock, structures and fog
+        const auto open = [&](int tileX, int tileY) {
+            if(!currentGameMap->tileExists(tileX, tileY)) {
+                return 0.0f;
+            }
+            const Tile* pTile = currentGameMap->getTile(tileX, tileY);
+            return (pTile->isRock() || pTile->hasAStructure() || Tile::isWorldPosHiddenInHD((tileX + 0.5f) * TILESIZE, (tileY + 0.5f) * TILESIZE))
+                   ? 0.0f : 1.0f;
+        };
+        const float gridX = x - 0.5f;
+        const float gridY = y - 0.5f;
+        const int left = static_cast<int>(std::floor(gridX));
+        const int top = static_cast<int>(std::floor(gridY));
+        const float fx = gridX - left;
+        const float fy = gridY - top;
+        const float openness = (open(left, top) * (1.0f - fx) + open(left + 1, top) * fx) * (1.0f - fy)
+                             + (open(left, top + 1) * (1.0f - fx) + open(left + 1, top + 1) * fx) * fy;
+        const float fade = std::min({ 1.0f, age / 3.0f, (life - age) / 3.0f, openness });
+        if(fade <= 0.0f) {
+            continue;
+        }
+        devils.push_back({ x, y, 0.9f + 0.5f * part(12), strength * fade * fade * (3.0f - 2.0f * fade) });
+    }
+    return devils;
+}
+
 void Game::updatePostGround() {
     const int width = currentGameMap->getSizeX();
     const int height = currentGameMap->getSizeY();
@@ -1725,7 +1782,14 @@ void Game::drawWorld()
             waves.push_back({ wave.x, wave.y, wave.radius, wave.strength });
         }
         postPass.setWaves(waves);
-        postPass.setStorm(getSandStorm());
+        std::vector<PostPass::Wave> heatSpots;
+        for(const ParticleSystem::HeatSpot& spot : particleSystem.getHeatSpots()) {
+            heatSpots.push_back({ spot.x, spot.y, spot.radius, spot.strength });
+        }
+        postPass.setHeatSpots(heatSpots);
+        const float storm = getSandStorm();
+        postPass.setStorm(storm);
+        postPass.setDustDevils(getDustDevils(1.0f - storm));
         postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
                                                             static_cast<float>(board.w), static_cast<float>(board.h) }, map);
     }

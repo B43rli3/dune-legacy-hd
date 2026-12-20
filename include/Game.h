@@ -292,6 +292,9 @@ public:
     /// strength of the sand storm now, 0 = none, 1 = strongest; only a picture
     float getSandStorm() const;
 
+    /// small whirls of sand over open sand at this game cycle, only a picture; strength scales them (0 = none)
+    std::vector<PostPass::Wave> getDustDevils(float strength) const;
+
     /// Draws the world in the middle of the zoom animation
     void drawWorldZooming();
 
@@ -862,6 +865,7 @@ public:
     /// 1 = --test-effects: show all explosions and a few rockets again and again; 2 = --test-muzzle: own units fire in 16 directions
     int         testEffects = 0;
     bool        testStorm = false;      ///< --test-storm: the sand storm blows all the time
+    bool        testDevil = false;      ///< --test-devil: a dust devil stands in the middle of the view
     Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:
 

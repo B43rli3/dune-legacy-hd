@@ -359,6 +359,50 @@ namespace {
             SDL_DestroySurface(pPixels);
         }
         postPass.setWaves({});
+
+        // above a fire the picture trembles near the fire only; a dust devil is sand in its middle and nothing outside
+        SDL_Surface* pCalm = run(0, 0, 0, &square);
+        postPass.setHeatSpots({ PostPass::Wave{ 1.0f, 1.0f, 0.6f, 1.0f } });
+        postPass.look.fireHeat = 0.3f;
+        int trembling = 0;
+        int trembleFar = 0;
+        for(int i = 0; (i < 4) && (pCalm != nullptr); i++) {
+            map.seconds = 120 + i * 0.5;
+            SDL_Surface* pHot = run(0, 0, 0, &square);
+            for(int y = 0; (pHot != nullptr) && (y < SIZE); y++) {
+                for(int x = 0; x < SIZE; x++) {
+                    Uint8 a1 = 0, a2 = 0, g = 0, b = 0, a = 0;
+                    SDL_ReadSurfacePixel(pCalm, x, y, &a1, &g, &b, &a);
+                    SDL_ReadSurfacePixel(pHot, x, y, &a2, &g, &b, &a);
+                    if(std::abs(a1 - a2) > 8) {
+                        const bool near = (std::abs(x - 64) < 48) && (std::abs(y - 64) < 64);
+                        (near ? trembling : trembleFar)++;
+                    }
+                }
+            }
+            SDL_DestroySurface(pHot);
+        }
+        SDL_DestroySurface(pCalm);
+        postPass.setHeatSpots({});
+        postPass.setDustDevils({ PostPass::Wave{ 1.0f, 1.0f, 0.8f, 1.0f } });
+        pPixels = run(0, 0, 0, nullptr);
+        int devilMiddle = 0;
+        int devilOutside = 255;
+        if(pPixels != nullptr) {
+            Uint8 r = 0, g = 0, b = 0, a = 0;
+            SDL_ReadSurfacePixel(pPixels, 64, 64, &r, &g, &b, &a);
+            devilMiddle = r;
+            SDL_ReadSurfacePixel(pPixels, 64, 4, &r, &g, &b, &a);
+            devilOutside = r;
+            SDL_ReadSurfacePixel(pPixels, 4, 64, &r, &g, &b, &a);
+            devilOutside = std::max(devilOutside, static_cast<int>(r));
+            SDL_DestroySurface(pPixels);
+        }
+        postPass.setDustDevils({});
+        const bool fireOk = (trembling > 20) && (trembleFar == 0) && (devilMiddle > 60) && (devilOutside == 0);
+        SDL_Log("%s: hot air above fire and dust devil %s, trembling pixels near %d, far %d, devil middle %d, outside %d", driver,
+                fireOk ? "ok" : "FAILED", trembling, trembleFar, devilMiddle, devilOutside);
+        ok = ok && fireOk;
         const auto ringRange = std::minmax_element(std::begin(ring), std::end(ring));
         const bool waveOk = (*ringRange.first >= 15) && (*ringRange.second - *ringRange.first <= 3) && (still <= 2);
         SDL_Log("%s: shock wave %s, ring %d %d %d %d, middle and far away %d", driver, waveOk ? "ok" : "FAILED",

@@ -65,6 +65,13 @@ The same step also draws:
   depends only on the game cycle and the map, so every player sees the same, also after loading a game. `Sand Storms = false`
   in `[Video]` turns it off, `--test-storm` keeps it on all the time.
 
+- **Hot air above fire**: above burning wrecks and explosions the picture trembles faster and finer than over rock; the
+  hot zone reaches higher than it is wide (`ParticleSystem::getHeatSpots()`, from the visible HD explosion animations).
+- **Dust devils**: small whirls of sand wander with the wind over open sand for 14 to 24 seconds, turn the ground below
+  them a little and throw a soft shadow. Up to one per 32 x 32 tiles, never on rock, under structures, in the fog or during
+  a sand storm. Only a picture like the storm, and `Sand Storms = false` turns them off too. `--test-devil` puts one in
+  the middle of the view.
+
 The strength of everything is in `PostPass::Look`. Like the light pass it may exchange the global `screenTexture`.
 
 ## Changing a shader

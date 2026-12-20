@@ -13,6 +13,8 @@ Texture2D    noiseTexture : register(t3, space2);       // repeats: R, G = soft 
 SamplerState noiseSampler : register(s3, space2);
 
 #define MAX_WAVES 8
+#define MAX_HEAT 8
+#define MAX_DEVILS 4
 
 cbuffer PostGrade : register(b0, space3) {
     float3 tint;            // color of the sunlight, 1 = unchanged
@@ -34,6 +36,12 @@ cbuffer PostGrade : register(b0, space3) {
     float  storm;           // sand storm, 0 = none, 1 = strongest
     float  waveCount;       // number of shock waves in use
     float4 waves[MAX_WAVES];   // shock waves: center in tiles, radius in tiles, strength (way of the pixels in tiles)
+    float  heatCount;       // number of hot spots in use
+    float  devilCount;      // number of dust devils in use
+    float  fireHeat;        // way of the trembling pixels above fire, in tiles
+    float  devilTime;       // seconds, repeats after 1024
+    float4 heatSpots[MAX_HEAT];     // fires and explosions: center in tiles, radius in tiles, strength 0..1
+    float4 devils[MAX_DEVILS];      // small whirls of sand: center in tiles, radius in tiles, strength 0..1
 };
 
 struct PSInput {
@@ -57,33 +65,57 @@ float4 main(PSInput input) : SV_Target0 {
     // a shock wave is a ring that runs outwards and pushes the picture away from the center; it is brighter where it pushes
     float2 push = 0.0;
     float flash = 0.0;
-    for(int i = 0; i < MAX_WAVES; i++) {
-        if(i < (int)waveCount) {
-            float2 away = tile - waves[i].xy;
-            float distance = length(away);
-            float ring = (distance - waves[i].z) * 4.0;      // the ring is half a tile wide
-            float bend = exp(-ring * ring) * ring * -1.6;   // pixels in front come from inside, pixels behind from outside
-            push += away / max(distance, 0.001) * bend * waves[i].w;
-            flash += exp(-ring * ring) * waves[i].w;
-        }
+    int count = min((int)waveCount, MAX_WAVES);
+    for(int i = 0; i < count; i++) {        // usually no wave at all: the loop ends at once
+        float2 away = tile - waves[i].xy;
+        float distance = length(away);
+        float ring = (distance - waves[i].z) * 4.0;      // the ring is half a tile wide
+        float bell = exp(-ring * ring);
+        push += away / max(distance, 0.001) * (bell * ring * -1.6 * waves[i].w);   // pixels in front come from inside, behind from outside
+        flash += bell * waves[i].w;
     }
 
     // hot air rises: the pattern moves up, and it trembles only in patches
     float patches = smoothstep(0.35, 0.65, noiseTexture.Sample(noiseSampler, tile * 0.07 + float2(0.0, drift.w)).g);
     float2 tremble = noiseTexture.Sample(noiseSampler, tile * float2(0.30, 0.55) + float2(0.0, frac(drift.w * 8.0))).rg - 0.5;
-    float2 uv = input.v_uv + (tremble * (heat * ground.r * patches) - push) / tilesPerPicture;
+    float2 shift = tremble * (heat * ground.r * patches);
+
+    // above fire and explosions the air trembles faster and finer; the hot zone reaches up more than down
+    int heatSpotCount = min((int)heatCount, MAX_HEAT);
+    if(heatSpotCount > 0) {
+        float hot = 0.0;
+        for(int i = 0; i < heatSpotCount; i++) {
+            float2 away = (tile - heatSpots[i].xy + float2(0.0, 0.45 * heatSpots[i].z)) / heatSpots[i].z;
+            away.y /= (away.y < 0.0) ? 1.7 : 1.0;
+            float inside = saturate(1.0 - length(away));
+            hot = max(hot, inside * inside * heatSpots[i].w);
+        }
+        float2 flicker = noiseTexture.Sample(noiseSampler, tile * float2(1.1, 1.8) + float2(0.0, frac(drift.w * 40.0))).rg - 0.5;
+        shift += flicker * fireHeat * hot;
+    }
+
+    // a dust devil turns the ground below it a little
+    int devilsInUse = min((int)devilCount, MAX_DEVILS);
+    for(int i = 0; i < devilsInUse; i++) {
+        float2 away = tile - devils[i].xy;
+        float part = saturate(1.0 - length(away) / devils[i].z);
+        float angle = 1.8 * part * part * devils[i].w;
+        float2 turned = float2(away.x * cos(angle) - away.y * sin(angle), away.x * sin(angle) + away.y * cos(angle));
+        shift += turned - away;
+    }
+    float2 uv = input.v_uv + (shift - push) / tilesPerPicture;
     float4 scene = sceneTexture.Sample(sceneSampler, uv) * input.v_color;
     scene.rgb += saturate(flash * 8.0) * 0.12 * onMap;
 
     float pixelSize = fwidth(tile.y);       // in tiles
     // spice glitters in the sun: a few cells of a fine grid flash for a moment, each at its own time
-    if(glitter > 0.0) {
-        float2 grid = tile * 3.0;
-        float2 cell = floor(grid);
+    float2 grid = tile * 3.0;
+    float2 cell = floor(grid);
+    float spice = groundTexture.SampleLevel(groundSampler, (cell + 0.5) / 3.0 * perMapSize, 0.0).b * onMap;
+    if((spice > 0.0) && (glitter > 0.0)) {     // most pixels have no spice
         float3 random = hash3(cell);
         float3 more = hash3(cell + 71.0);
         float2 spot = (frac(grid) - (0.2 + 0.6 * random.xy)) / 3.0;        // in tiles
-        float spice = groundTexture.Sample(groundSampler, (cell + 0.5) / 3.0 * perMapSize).b * onMap;
         float life = frac(glitterTime * (0.18 + 0.12 * more.x) + random.z);
         float blink = smoothstep(0.0, 0.05, life) * (1.0 - smoothstep(0.05, 0.16, life)) * (more.y < 0.55 * spice);
         float size = max(0.03, 1.5 * pixelSize);                // a part of the tile, but never smaller than a pixel and a half
@@ -97,9 +129,26 @@ float4 main(PSInput input) : SV_Target0 {
     float cloud = 0.6 * noiseTexture.Sample(noiseSampler, wind * float2(0.040, 0.110) - float2(drift.x, 0.0)).r
                 + 0.4 * noiseTexture.Sample(noiseSampler, wind * float2(0.090, 0.270) - float2(drift.y, 0.3)).g;
     float grains = noiseTexture.Sample(noiseSampler, wind * float2(0.120, 0.900) - float2(drift.z, 0.0)).b;
-    float flying = lerp(ground.g, 1.0, storm) * onMap;
+    float flying = lerp(ground.g, max(ground.g, 0.6), storm) * onMap;      // thinner over rock: infantry stays visible
     float sand = saturate((veil + 0.28 * storm) * flying * smoothstep(0.45 - 0.15 * storm, 0.75, cloud) * (0.5 + 0.9 * grains));
+    sand = min(sand, lerp(1.0, 0.62 * flying, storm));      // in a storm the thickest veils let a third of the picture through, over rock two thirds: house colors and infantry stay visible
     scene.rgb = lerp(scene.rgb, float3(0.96, 0.84, 0.65), sand);
+    // dust devils: a spiral of sand that turns and is thickest in the middle
+    for(int k = 0; k < devilsInUse; k++) {
+        // the sun is in the north-west: the column of sand throws a soft shadow to the south-east
+        float2 shade = (tile - devils[k].xy - float2(0.35, 0.3) * devils[k].z) / (0.8 * devils[k].z);
+        scene.rgb *= 1.0 - 0.22 * devils[k].w * saturate(1.0 - dot(shade, shade));
+
+        float2 away = tile - devils[k].xy;
+        float distance = length(away) / devils[k].z;
+        if(distance < 1.0) {
+            float around = atan2(away.y, away.x) / 6.2831853;
+            float spiral = noiseTexture.Sample(noiseSampler, float2(2.0 * around + 1.4 * distance - frac(devilTime * 0.9), distance * 0.35)).r;
+            float body = pow(1.0 - distance, 1.2) * devils[k].w * smoothstep(0.25, 0.75, spiral);
+            scene.rgb = lerp(scene.rgb, float3(1.0, 0.91, 0.74), saturate(0.85 * body));
+        }
+    }
+
     // dust in the air darkens the sun and turns everything ochre, in moving patches, but units stay easy to see
     float dust = storm * (0.55 + 0.45 * cloud) * onMap;
     scene.rgb = lerp(scene.rgb, scene.rgb * float3(0.86, 0.72, 0.56) + float3(0.10, 0.06, 0.02), dust);

@@ -467,6 +467,7 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
     constexpr Uint32 FLAMES_FRAME_CYCLES = 3;
     constexpr Uint32 FLAMES_FADE_CYCLES = 24;
     const int tilePixels = world2zoomedWorld(TILESIZE);
+    heatSpots.clear();
     for(const Animation& a : animations) {
         const HDSprite* pSprite = getAnimation(a.explosionID);
         if((pSprite == nullptr) || (static_cast<Sint32>(cycle - a.birth) < 0)) {
@@ -489,7 +490,16 @@ void ParticleSystem::drawAnimations(Uint32 cycle) {
         const int x = screenborder->world2screenX(a.position.x);
         const int y = screenborder->world2screenY(a.position.y);
         pSprite->draw(renderer, 0.0f, x, y, static_cast<int>(std::lround(tilePixels * a.scale)), a.house, frame, alpha, GLOW_STRENGTH);
+
+        // the air above fire trembles; an explosion is hottest at the start
+        if((a.explosionID != Explosion_Gas) && (a.explosionID != Explosion_SpiceBloom)) {
+            const float rest = 1.0f - static_cast<float>(age) / a.life;
+            const float strength = (a.explosionID == Explosion_Flames) ? alpha : rest * std::sqrt(rest);
+            heatSpots.push_back({ a.position.x / static_cast<float>(TILESIZE), a.position.y / static_cast<float>(TILESIZE),
+                                  0.55f * info.worldScale * a.scale, strength });
+        }
     }
+    std::sort(heatSpots.begin(), heatSpots.end(), [](const HeatSpot& p, const HeatSpot& q) { return p.strength > q.strength; });
 }
 
 void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int house, Uint32 cycle) {
@@ -971,6 +981,7 @@ static double milliseconds(Uint64 from, Uint64 to) {
 
 void ParticleSystem::draw(Uint32 cycle) {
     if(!isEnabled()) {
+        heatSpots.clear();
         HDSprite::recordSurfaces(nullptr);
         flashes.clear();
         return;

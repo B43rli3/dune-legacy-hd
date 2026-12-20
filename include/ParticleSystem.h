@@ -91,6 +91,16 @@ public:
     /// shock waves of visible explosions at this game cycle, strongest first
     std::vector<ShockWave> getShockWaves(Uint32 cycle) const;
 
+    /// hot air above a visible fire or explosion of the last draw()
+    struct HeatSpot {
+        float  x, y;            ///< center in tiles
+        float  radius;          ///< in tiles
+        float  strength;        ///< 0..1
+    };
+
+    /// fires and explosions of the last draw(), strongest first
+    const std::vector<HeatSpot>& getHeatSpots() const { return heatSpots; }
+
     /// HD animation that replaces the classic graphic of this explosion, or nullptr
     static const HDSprite* getAnimation(Uint32 explosionID);
 
@@ -219,6 +229,7 @@ private:
         Uint32 birth;
     };
     std::vector<WaveStart>  waveStarts;     ///< oldest first
+    std::vector<HeatSpot>   heatSpots;      ///< of the last draw()
     void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 
     sdl2::texture_ptr       texture;
