@@ -32,9 +32,31 @@
 #include <misc/format.h>
 
 #include <sand.h>
+#include <HDUI.h>
+#include <FileClasses/HDSprite.h>
+
+#include <algorithm>
+
+/// the HD campaign map (data/hd/ui/map, see map.ini); all coordinates in the virtual 640x400 screen
+struct MapChoice::HDMap {
+    sdl2::texture_ptr map;
+    std::array<sdl2::texture_ptr, 28> region;   ///< neutral gray with alpha, tinted per house
+    std::array<sdl2::texture_ptr, 28> rand;     ///< white border strip of each region
+    std::array<SDL_FRect, 28> rect{};
+    std::array<SDL_FPoint, 28> center{};
+    SDL_FRect field{ 16.0f, 48.0f, 608.0f, 240.0f };
+    std::vector<Uint8> click;                   ///< region number per pixel of regions.png (0 = none)
+    int clickW = 0;
+    int clickH = 0;
+};
+
+namespace {
+    constexpr SDL_Color FREMEN_ACCENT = { 25, 105, 255, 255 };
+}
 
 MapChoice::MapChoice(int newHouse, unsigned int lastMission, Uint32 oldAlreadyPlayedRegions) : MenuBase() {
     disableQuiting(true);
+    hdOwner.fill(-1);
     selectedRegion = -1;
     selectionTime = 0;
     stateSwitchTime = 0;
@@ -128,6 +150,15 @@ int MapChoice::showMenu()
 void MapChoice::drawSpecificStuff() {
     SDL_UpdateTexture(mapTexture.get(), nullptr, mapSurface->pixels, mapSurface->pitch);
     sdl3::renderTexture(renderer, mapTexture.get(), nullptr, &centerAreaRect);
+
+    if(mapChoiceState != hdLastState) {
+        hdLastState = mapChoiceState;
+        hdStateStart = SDL_GetTicks();
+    }
+    HDMap* pHD = getHDMap();
+    if(pHD != nullptr) {
+        drawHDMap(*pHD);
+    }
 
     switch(mapChoiceState) {
 
@@ -224,6 +255,7 @@ void MapChoice::drawSpecificStuff() {
                     SDL_Rect dest = calcDrawingRect(pPieceSurface.get(), piecePosition[pieceNum].x, piecePosition[pieceNum].y);
                     curBlendBlitter = std::make_unique<BlendBlitter>(std::move(pPieceSurface), mapSurface.get(), dest);
                     curRegion2Blit++;
+                    hdFades.push_back(HDFade{ pieceNum, static_cast<int>((curHouse2Blit + house) % NUM_HOUSES), SDL_GetTicks() });
 
                     // have to show some text?
                     for(const TGroup::TText& ttext : group[lastScenario].text) {
@@ -263,22 +295,22 @@ void MapChoice::drawSpecificStuff() {
                     continue;
                 }
 
-                const int arrowNum = std::max<int>(0, std::min<int>(8, group[lastScenario].attackRegion[i].arrowNum));
-                SDL_Texture* arrow = pGFXManager->getUIGraphic(UI_MapChoiceArrow_None + arrowNum, house);
-                const int arrowFrame = (SDL_GetTicks() / 128) % 4;
-                SDL_Rect src = calcSpriteSourceRect(arrow, arrowFrame, 4);
-                SDL_Rect dest = calcSpriteDrawingRect(  arrow,
-                                                        group[lastScenario].attackRegion[i].arrowPosition.x + centerAreaRect.x,
-                                                        group[lastScenario].attackRegion[i].arrowPosition.y + centerAreaRect.y,
-                                                        4, 1);
-
-                sdl3::renderTexture(renderer, arrow, &src, &dest);
+                if(pHD != nullptr && mapChoiceState == MAPCHOICESTATE_ARROWS) {
+                    // HD: the regions that can be attacked breathe in the player's color
+                    drawHDRegion(*pHD, regionNum, house, 0.15f + 0.25f * HDUI::pulse(1.4f), true);
+                }
+                drawArrow(i, pHD);
             }
         } break;
 
         case MAPCHOICESTATE_BLINKING:
         {
-            if(((SDL_GetTicks() - selectionTime) % 900) < 450) {
+            if(pHD != nullptr) {
+                // HD: the chosen region blinks brightly in the player's color
+                if(((SDL_GetTicks() - selectionTime) % 900) < 450) {
+                    drawHDRegion(*pHD, selectedRegion, house, 1.0f, true);
+                }
+            } else if(((SDL_GetTicks() - selectionTime) % 900) < 450) {
                 SDL_Texture* pieceTexture = pGFXManager->getMapChoicePiece(selectedRegion,house);
                 SDL_Rect dest = calcDrawingRect(pieceTexture, piecePosition[selectedRegion].x + centerAreaRect.x, piecePosition[selectedRegion].y + centerAreaRect.y);
                 sdl3::renderTexture(renderer, pieceTexture, nullptr, &dest);
@@ -289,16 +321,7 @@ void MapChoice::drawSpecificStuff() {
                     continue;
                 }
 
-                const int arrowNum = std::max<int>(0, std::min<int>(8, group[lastScenario].attackRegion[i].arrowNum));
-                SDL_Texture* arrow = pGFXManager->getUIGraphic(UI_MapChoiceArrow_None + arrowNum, house);
-                const int arrowFrame = (SDL_GetTicks() / 128) % 4;
-                SDL_Rect src = calcSpriteSourceRect(arrow, arrowFrame, 4);
-                SDL_Rect dest = calcSpriteDrawingRect(  arrow,
-                                                        group[lastScenario].attackRegion[i].arrowPosition.x + centerAreaRect.x,
-                                                        group[lastScenario].attackRegion[i].arrowPosition.y + centerAreaRect.y,
-                                                        4, 1);
-
-                sdl3::renderTexture(renderer, arrow, &src, &dest);
+                drawArrow(i, pHD);
             }
 
             if((SDL_GetTicks() - selectionTime) > 2000) {
@@ -318,14 +341,7 @@ bool MapChoice::doInput(SDL_Event &event) {
             int y = event.button.y-centerAreaRect.y;
 
             if((x > 0) && (x < centerAreaRect.w) && (y > 0) && (y < centerAreaRect.h)) {
-                SDL_Surface* clickmap = pGFXManager->getUIGraphicSurface(UI_MapChoiceClickMap);
-
-                Uint8 regionNum;
-                {
-                    sdl2::surface_lock lock{ clickmap };
-
-                    regionNum = static_cast<Uint8*>(clickmap->pixels)[y * clickmap->pitch + x];
-                }
+                const int regionNum = getRegionAt(x, y, getHDMap());
 
                 if((regionNum != 0) && ((alreadyPlayedRegions & (1 << regionNum)) == 0)) {
                     for(int i = 0; i < 4; i++) {
@@ -352,6 +368,9 @@ void MapChoice::createMapSurfaceWithPieces(unsigned int scenario) {
     mapTexture = sdl2::texture_ptr{ MemoryLog::track(MemoryLog::Category::Other, SDL_CreateTexture(renderer, SCREEN_FORMAT, SDL_TEXTUREACCESS_STREAMING, mapSurface->w, mapSurface->h)) };
     SDL_SetTextureBlendMode(mapTexture.get(), SDL_BLENDMODE_BLEND);
 
+    hdOwner.fill(-1);
+    hdFades.clear();
+
     if (group.size() < 2)
         return;
 
@@ -359,6 +378,7 @@ void MapChoice::createMapSurfaceWithPieces(unsigned int scenario) {
         auto g = group[s];
         for(unsigned int h = 0; h < g.newRegion.size(); h++) {
             for (int pieceNum : g.newRegion[h]) {
+                if(pieceNum > 0 && pieceNum < 28) hdOwner[pieceNum] = static_cast<int>(h);
                 SDL_Surface* pieceSurface = pGFXManager->getMapChoicePieceSurface(pieceNum, h);
                 SDL_Rect dest = calcDrawingRect(pieceSurface, piecePosition[pieceNum].x, piecePosition[pieceNum].y);
                 SDL_BlitSurface(pieceSurface,nullptr,mapSurface.get(),&dest);
@@ -474,4 +494,176 @@ void MapChoice::loadINI() {
             }
         }
     }
+}
+
+MapChoice::HDMap* MapChoice::getHDMap() {
+    if(HDUI::get() == nullptr) {
+        return nullptr;
+    }
+    if(!bHDMapLoaded) {
+        bHDMapLoaded = true;
+        try {
+            if(pFileManager->exists("hd/ui/map/map.ini") && pFileManager->exists("hd/ui/map/regions.png")) {
+                auto hd = std::make_unique<HDMap>();
+                INIFile ini(pFileManager->openFile("hd/ui/map/map.ini").get());
+                hd->field = SDL_FRect{ static_cast<float>(ini.getIntValue("Map", "X", 16)), static_cast<float>(ini.getIntValue("Map", "Y", 48)),
+                                       static_cast<float>(ini.getIntValue("Map", "W", 608)), static_cast<float>(ini.getIntValue("Map", "H", 240)) };
+                hd->map = HDUI::loadImageTexture("hd/ui/map/map.png");
+                for(int r = 1; r < 28; r++) {
+                    const std::string section = "Region" + std::to_string(r);
+                    hd->rect[r] = SDL_FRect{ static_cast<float>(ini.getIntValue(section, "X")), static_cast<float>(ini.getIntValue(section, "Y")),
+                                             static_cast<float>(ini.getIntValue(section, "W")), static_cast<float>(ini.getIntValue(section, "H")) };
+                    hd->center[r] = SDL_FPoint{ static_cast<float>(ini.getIntValue(section, "CenterX")), static_cast<float>(ini.getIntValue(section, "CenterY")) };
+                    const std::string num = fmt::sprintf("%02d", r);
+                    hd->region[r] = HDUI::loadImageTexture("hd/ui/map/region_" + num + ".png");
+                    if(pFileManager->exists("hd/ui/map/rand_" + num + ".png")) {
+                        hd->rand[r] = HDUI::loadImageTexture("hd/ui/map/rand_" + num + ".png");
+                    }
+                }
+
+                // click map: gray value = region number
+                sdl2::RWops_ptr rw = pFileManager->openFile("hd/ui/map/regions.png");
+                ByteBuffer data(static_cast<size_t>(std::max<Sint64>(0, SDL_GetIOSize(rw.get()))));
+                if(data.empty() || sdl3::readIO(rw.get(), data.data(), data.size(), 1) != 1) {
+                    throw std::runtime_error("cannot read regions.png");
+                }
+                const HDImage img = HDSpriteUtil::decodePNG(data);
+                hd->clickW = img.width;
+                hd->clickH = img.height;
+                hd->click.resize(static_cast<size_t>(img.width) * img.height);
+                for(size_t i = 0; i < hd->click.size(); i++) {
+                    hd->click[i] = img.pixels[i * 4];
+                }
+                pHDMap = std::move(hd);
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: the HD campaign map could not be loaded: %s", e.what());
+            pHDMap.reset();
+        }
+    }
+    return pHDMap.get();
+}
+
+int MapChoice::getRegionAt(int x, int y, HDMap* pHD) {
+    if(pHD != nullptr) {
+        // HD regions have their own shapes: use the HD click map
+        const float u = (static_cast<float>(x) - pHD->field.x) / pHD->field.w;
+        const float v = (static_cast<float>(y) - pHD->field.y) / pHD->field.h;
+        if(u < 0.0f || u >= 1.0f || v < 0.0f || v >= 1.0f || pHD->clickW <= 0) {
+            return 0;
+        }
+        const int cx = std::min(pHD->clickW - 1, static_cast<int>(u * pHD->clickW));
+        const int cy = std::min(pHD->clickH - 1, static_cast<int>(v * pHD->clickH));
+        const int region = pHD->click[static_cast<size_t>(cy) * pHD->clickW + cx];
+        return (region < 28) ? region : 0;
+    }
+
+    SDL_Surface* clickmap = pGFXManager->getUIGraphicSurface(UI_MapChoiceClickMap);
+    sdl2::surface_lock lock{ clickmap };
+    return static_cast<Uint8*>(clickmap->pixels)[y * clickmap->pitch + x];
+}
+
+void MapChoice::drawHDRegion(HDMap& hd, int region, int houseID, float alpha, bool bBright) {
+    if(region <= 0 || region >= 28 || !hd.region[region]) {
+        return;
+    }
+    HDUI* pUI = HDUI::get();
+    const SDL_Color color = pUI->getGlowColor(houseID);
+    const SDL_FRect dest = { centerAreaRect.x + hd.rect[region].x, centerAreaRect.y + hd.rect[region].y, hd.rect[region].w, hd.rect[region].h };
+    const Uint8 a = static_cast<Uint8>(255.0f * std::clamp(alpha, 0.0f, 1.0f));
+
+    SDL_Texture* pRegion = hd.region[region].get();
+    SDL_SetTextureColorMod(pRegion, color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(pRegion, a);
+    SDL_SetTextureBlendMode(pRegion, SDL_BLENDMODE_BLEND);
+    SDL_RenderTexture(renderer, pRegion, nullptr, &dest);
+
+    if(SDL_Texture* pRand = hd.rand[region].get()) {
+        // the border in the house color; Fremen regions get their blue accent
+        const SDL_Color edge = (houseID == HOUSE_FREMEN) ? FREMEN_ACCENT : color;
+        SDL_SetTextureColorMod(pRand, edge.r, edge.g, edge.b);
+        SDL_SetTextureAlphaMod(pRand, a);
+        SDL_SetTextureBlendMode(pRand, bBright ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
+        SDL_RenderTexture(renderer, pRand, nullptr, &dest);
+    }
+}
+
+void MapChoice::drawHDMap(HDMap& hd) {
+    const Uint64 now = SDL_GetTicks();
+    const float stateTime = static_cast<float>(now - hdStateStart) / 1000.0f;
+    const float blendTime = bFastBlending ? 0.3f : 1.8f;
+    const SDL_FRect field = { centerAreaRect.x + hd.field.x, centerAreaRect.y + hd.field.y, hd.field.w, hd.field.h };
+
+    // the planet (approach) and the map, cross-faded like the classic dissolve
+    float planetAlpha = 0.0f;
+    float mapAlpha = 1.0f;
+    switch(mapChoiceState) {
+        case MAPCHOICESTATE_FADEINPLANET:   planetAlpha = std::min(1.0f, stateTime / blendTime); mapAlpha = 0.0f; break;
+        case MAPCHOICESTATE_SHOWPLANET:     planetAlpha = 1.0f; mapAlpha = 0.0f; break;
+        case MAPCHOICESTATE_BLENDPLANET:    planetAlpha = 1.0f; mapAlpha = std::min(1.0f, stateTime / blendTime); break;
+        default: break;
+    }
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderFillRect(renderer, &field);
+
+    if(planetAlpha > 0.0f) {
+        if(SDL_Texture* pPlanet = HDUI::get()->getMenuPlanet()) {
+            // cut the middle of the planet picture to the shape of the field
+            float tw = 0.0f, th = 0.0f;
+            SDL_GetTextureSize(pPlanet, &tw, &th);
+            const float srcH = std::min(th, tw * field.h / field.w);
+            const SDL_FRect src = { 0.0f, (th - srcH) / 2.0f, tw, srcH };
+            SDL_SetTextureAlphaMod(pPlanet, static_cast<Uint8>(255.0f * planetAlpha));
+            SDL_SetTextureBlendMode(pPlanet, SDL_BLENDMODE_BLEND);
+            SDL_RenderTexture(renderer, pPlanet, &src, &field);
+            SDL_SetTextureAlphaMod(pPlanet, 255);
+            SDL_SetTextureBlendMode(pPlanet, SDL_BLENDMODE_NONE);
+        }
+    }
+
+    if(mapAlpha > 0.0f && hd.map) {
+        SDL_SetTextureAlphaMod(hd.map.get(), static_cast<Uint8>(255.0f * mapAlpha));
+        SDL_RenderTexture(renderer, hd.map.get(), nullptr, &field);
+    }
+
+    if(mapAlpha >= 1.0f) {
+        for(int r = 1; r < 28; r++) {
+            if(hdOwner[r] >= 0) {
+                drawHDRegion(hd, r, hdOwner[r], 1.0f, false);
+            }
+        }
+        // regions taken on this screen fade in one after another
+        const float fadeTime = bFastBlending ? 150.0f : 700.0f;
+        for(const HDFade& fade : hdFades) {
+            drawHDRegion(hd, fade.region, fade.house, static_cast<float>(now - fade.start) / fadeTime, false);
+        }
+    }
+}
+
+void MapChoice::drawArrow(int attackRegionIndex, HDMap* pHD) {
+    const auto& attackRegion = group[lastScenario].attackRegion[attackRegionIndex];
+    const int arrowNum = std::max<int>(0, std::min<int>(8, attackRegion.arrowNum));
+    SDL_Texture* arrow = pGFXManager->getUIGraphic(UI_MapChoiceArrow_None + arrowNum, house);
+    const int arrowFrame = (SDL_GetTicks() / 128) % 4;
+    SDL_Rect src = calcSpriteSourceRect(arrow, arrowFrame, 4);
+
+    if(pHD != nullptr && attackRegion.regionNum > 0 && attackRegion.regionNum < 28) {
+        // HD regions have other shapes: the tip of the arrow points at the region's center from map.ini
+        const SDL_Rect frame = calcSpriteDrawingRect(arrow, 0, 0, 4, 1);
+        const float fw = static_cast<float>(frame.w);
+        const float fh = static_cast<float>(frame.h);
+        // tip of the arrow inside its frame: none, left-up, up, right-up, right, right-down, down, left-down, left
+        static constexpr float TIP_X[9] = { 0.5f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 0.5f, 0.0f, 0.0f };
+        static constexpr float TIP_Y[9] = { 0.5f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 0.5f };
+        const SDL_FPoint tip = pHD->center[attackRegion.regionNum];
+        const SDL_FRect dest = { centerAreaRect.x + tip.x - TIP_X[arrowNum] * fw, centerAreaRect.y + tip.y - TIP_Y[arrowNum] * fh, fw, fh };
+        const SDL_FRect srcF = { static_cast<float>(src.x), static_cast<float>(src.y), static_cast<float>(src.w), static_cast<float>(src.h) };
+        SDL_RenderTexture(renderer, arrow, &srcF, &dest);
+        return;
+    }
+
+    SDL_Rect dest = calcSpriteDrawingRect(arrow, attackRegion.arrowPosition.x + centerAreaRect.x, attackRegion.arrowPosition.y + centerAreaRect.y, 4, 1);
+    sdl3::renderTexture(renderer, arrow, &src, &dest);
 }

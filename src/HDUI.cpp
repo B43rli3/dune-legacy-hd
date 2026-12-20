@@ -541,6 +541,10 @@ void HDUI::drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed) {
     SDL_SetRenderDrawBlendMode(renderer, oldMode);
 }
 
+sdl2::texture_ptr HDUI::loadImageTexture(const std::string& filename) {
+    return loadTexture(filename);
+}
+
 SDL_Texture* HDUI::loadOptional(sdl2::texture_ptr& tex, bool& bLoaded, const std::string& filename) {
     if(!bLoaded) {
         bLoaded = true;

@@ -26,6 +26,8 @@
 #include <misc/SDL2pp.h>
 
 #include <mmath.h>
+#include <array>
+#include <memory>
 #include <vector>
 
 #define MAPCHOICESTATE_FADEINPLANET 0
@@ -112,6 +114,22 @@ private:
     MessageTicker  msgticker;
 
     SDL_Rect centerAreaRect;
+
+    // HD look (F8): painted map with house-colored regions from data/hd/ui/map; the classic state machine keeps running
+    struct HDMap;
+    std::unique_ptr<HDMap> pHDMap;
+    bool bHDMapLoaded = false;
+    HDMap* getHDMap();                                  ///< nullptr in the classic look or if the HD map is missing
+    void drawHDMap(HDMap& hd);                          ///< map, owned regions and fades (instead of the classic map surface)
+    void drawHDRegion(HDMap& hd, int region, int houseID, float alpha, bool bBright);
+    void drawArrow(int attackRegionIndex, HDMap* pHD);  ///< classic arrow; in HD its tip points at the region's center
+    int getRegionAt(int x, int y, HDMap* pHD);           ///< region under a point in 640x400 coordinates, 0 = none
+
+    std::array<int, 28> hdOwner;                        ///< owner of each region after the finished scenarios, -1 = none
+    struct HDFade { int region; int house; Uint64 start; };
+    std::vector<HDFade> hdFades;                        ///< regions changing owner on this screen, faded in one after another
+    int hdLastState = -1;
+    Uint64 hdStateStart = 0;
 };
 
 #endif //MAPCHOICE_H
