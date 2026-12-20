@@ -57,8 +57,14 @@ namespace {
         float storm;
         float waveCount;
         float waves[PostPass::MAX_WAVES][4];
+        float heatCount;
+        float devilCount;
+        float fireHeat;
+        float devilTime;
+        float heatSpots[PostPass::MAX_HEAT][4];
+        float devils[PostPass::MAX_DEVILS][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 112 + 16 * PostPass::MAX_WAVES),
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 128 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS)),
                   "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
@@ -183,6 +189,14 @@ void PostPass::setWaves(const std::vector<Wave>& newWaves) {
     waves.assign(newWaves.begin(), newWaves.begin() + std::min(newWaves.size(), static_cast<size_t>(MAX_WAVES)));
 }
 
+void PostPass::setHeatSpots(const std::vector<Wave>& spots) {
+    heatSpots.assign(spots.begin(), spots.begin() + std::min(spots.size(), static_cast<size_t>(MAX_HEAT)));
+}
+
+void PostPass::setDustDevils(const std::vector<Wave>& newDevils) {
+    devils.assign(newDevils.begin(), newDevils.begin() + std::min(newDevils.size(), static_cast<size_t>(MAX_DEVILS)));
+}
+
 bool PostPass::drawWith(ShaderEffect& effect, SDL_Texture* source, SDL_Texture* target, const void* uniforms, Uint32 size) {
     // changing the target sends everything drawn so far, so the uniforms only count for this picture
     if(!SDL_SetRenderTarget(renderer, target) || !effect.setUniforms(0, uniforms, size) || !effect.begin()) {
@@ -243,14 +257,20 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         look.saturation, look.contrast, look.vignette, 0.0f,
         { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
         look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
-        look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {}
+        look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {},
+        static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {}
     };
-    for(size_t i = 0; i < waves.size(); i++) {
-        gradeUniforms.waves[i][0] = waves[i].x;
-        gradeUniforms.waves[i][1] = waves[i].y;
-        gradeUniforms.waves[i][2] = waves[i].radius;
-        gradeUniforms.waves[i][3] = waves[i].strength;
-    }
+    const auto copy = [](const std::vector<Wave>& from, float (*to)[4]) {
+        for(size_t i = 0; i < from.size(); i++) {
+            to[i][0] = from[i].x;
+            to[i][1] = from[i].y;
+            to[i][2] = from[i].radius;
+            to[i][3] = from[i].strength;
+        }
+    };
+    copy(waves, gradeUniforms.waves);
+    copy(heatSpots, gradeUniforms.heatSpots);
+    copy(devils, gradeUniforms.devils);
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);
