@@ -22,6 +22,8 @@
 #include <misc/SDL2pp.h>
 #include <HDUI.h>
 
+#include <functional>
+
 /// A class for a symbol button
 class SymbolButton : public Button {
 public:
@@ -35,6 +37,11 @@ public:
     /// icon for the HD look (F8); without one the button keeps its classic symbol, drawn on the HD plate
     void setHDIcon(HDIcon icon) {
         hdIcon = icon;
+    }
+
+    /// own HD content instead of an icon (e.g. a terrain swatch or an HD picture); return false to show the classic symbol
+    void setHDContent(std::function<bool(const SDL_FRect&)> content) {
+        hdContent = std::move(content);
     }
 
     /**
@@ -66,7 +73,9 @@ public:
 
         const float inset = std::max(3.0f, std::min(rect.w, rect.h) * 0.12f);
         SDL_FRect iconRect = { rect.x + inset, rect.y + inset + (bDown ? 1.0f : 0.0f), rect.w - 2 * inset, rect.h - 2 * inset };
-        if(hdIcon != HDIcon::NUM) {
+        if(hdContent && hdContent(iconRect)) {
+            // drawn by the owner
+        } else if(hdIcon != HDIcon::NUM) {
             pUI->drawIcon(hdIcon, iconRect, !isEnabled());
         } else if(pSymbolSurface) {
             // classic symbol on the HD plate
@@ -176,6 +185,7 @@ protected:
 
 private:
     HDIcon hdIcon = HDIcon::NUM;            ///< NUM = no HD icon
+    std::function<bool(const SDL_FRect&)> hdContent;   ///< own HD content
     sdl2::texture_ptr pHDSymbolTexture;     ///< classic symbol as texture for the HD plate
     sdl2::surface_unique_or_nonowning_ptr pSymbolSurface;
     sdl2::surface_unique_or_nonowning_ptr pActiveSymbolSurface;

@@ -26,6 +26,7 @@
 #include "Widget.h"
 #include "VBox.h"
 #include "HBox.h"
+#include <HDUI.h>
 #include <misc/SDL2pp.h>
 
 #include <iostream>
@@ -156,7 +157,12 @@ private:
     void init(const std::string& text, const std::string& button1Text, const std::string& button2Text, int defaultFocus) {
         setWindowWidget(&vbox);
         vbox.addWidget(VSpacer::create(6));
-        vbox.addWidget(&textLabel);
+        // the HD panel has no wide frame like the classic box: keep the text off its edges
+        const int textMargin = (HDUI::get() != nullptr) ? 16 : 0;
+        textHBox.addWidget(HSpacer::create(textMargin));
+        textHBox.addWidget(&textLabel);
+        textHBox.addWidget(HSpacer::create(textMargin));
+        vbox.addWidget(&textHBox);
         vbox.addWidget(VSpacer::create(3));
         vbox.addWidget(&hbox);
         vbox.addWidget(VSpacer::create(6));
@@ -197,6 +203,7 @@ private:
 
     VBox vbox;                  ///< vertical box
     HBox hbox;                  ///< horizontal box
+    HBox textHBox;              ///< the text with a margin left and right
     VBox vbox2;                 ///< inner vertical box;
     HBox hbox2;                 ///< inner horizontal box;
     Label textLabel;            ///< label that contains the text

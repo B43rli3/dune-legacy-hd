@@ -28,6 +28,7 @@
 #include <string>
 #include <list>
 #include <algorithm>
+#include <cmath>
 
 /// a class for a text label
 class Label : public Widget {
@@ -162,6 +163,19 @@ public:
             Point minLabelSize = GUIStyle::getInstance().getMinimumLabelSize(hardLine, fontSize);
             p.x = std::max(p.x, minLabelSize.x);
             p.y += minLabelSize.y;
+        }
+
+        if(hdText) {
+            if(HDUI* pUI = HDUI::get()) {
+                // the HD font is a little wider and taller: never smaller than what drawHD needs without extra wrapping
+                const float sizePx = static_cast<float>(fontSize) * 1.05f;
+                int hdWidth = 0;
+                for(const std::string& hardLine : hardLines) {
+                    hdWidth = std::max(hdWidth, static_cast<int>(std::ceil(pUI->getTextWidth(hardLine, HDUI::Body, sizePx))) + 2);
+                }
+                p.x = std::max(p.x, hdWidth);
+                p.y = std::max(p.y, static_cast<int>(std::ceil(sizePx * 1.25f * hardLines.size())));
+            }
         }
         return p;
     }

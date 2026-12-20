@@ -16,6 +16,7 @@
  */
 
 #include <Menu/SinglePlayerSkirmishMenu.h>
+#include <HDUI.h>
 #include <GUI/dune/HDMenuDecor.h>
 
 #include <globals.h>
@@ -151,6 +152,18 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     windowWidget.addWidget(&houseChoiceContainer, dest);
 
     heraldPicture.setTexture(pHouseSelect);
+    heraldPicture.setHDDraw([](const SDL_FRect& rect) {
+        // HD look: a dark panel with the caption instead of the golden frame (the crests stay)
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr) {
+            return false;
+        }
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawPart(HDUI::Panel, rect, glow);
+        pUI->drawTitle(_("Select your House"), 24.0f, SDL_FRect{ rect.x, rect.y + 18.0f, rect.w, 36.0f }, glow);
+        return true;
+    });
     houseChoiceContainer.addWidget( &heraldPicture, Point(0,0), getTextureSize(pHouseSelect));
 
 
@@ -178,6 +191,7 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     SDL_Texture *pArrowLeft = pGFXManager->getUIGraphic(UI_Herald_ArrowLeft);
     SDL_Texture *pArrowLeftHighlight = pGFXManager->getUIGraphic(UI_Herald_ArrowLeftHighlight);
     houseLeftButton.setTextures(pArrowLeft, pArrowLeft, pArrowLeftHighlight);
+    houseLeftButton.setHDArrow(-2);
     houseLeftButton.setOnClick(std::bind(&SinglePlayerSkirmishMenu::onHouseLeft, this));
     houseLeftButton.setVisible(false);
     houseChoiceContainer.addWidget( &houseLeftButton, Point(houseChoiceContainer.getSize().x/2 - getWidth(pArrowLeft) - 85, 160), getTextureSize(pArrowLeft));
@@ -185,6 +199,7 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     SDL_Texture *pArrowRight = pGFXManager->getUIGraphic(UI_Herald_ArrowRight);
     SDL_Texture *pArrowRightHighlight = pGFXManager->getUIGraphic(UI_Herald_ArrowRightHighlight);
     houseRightButton.setTextures(pArrowRight, pArrowRight, pArrowRightHighlight);
+    houseRightButton.setHDArrow(2);
     houseRightButton.setOnClick(std::bind(&SinglePlayerSkirmishMenu::onHouseRight, this));
     houseChoiceContainer.addWidget( &houseRightButton, Point(houseChoiceContainer.getSize().x/2 + 85, 160), getTextureSize(pArrowRight));
 
@@ -205,6 +220,7 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     SDL_Texture* pPlus = pGFXManager->getUIGraphic(UI_Plus);
     SDL_Texture* pPlusPressed = pGFXManager->getUIGraphic(UI_Plus_Pressed);
     missionPlusButton.setTextures(pPlus, pPlusPressed);
+    missionPlusButton.setHDArrow(-1);
     missionPlusButton.setOnClick(std::bind(&SinglePlayerSkirmishMenu::onMissionIncrement, this));
     windowWidget.addWidget( &missionPlusButton,
                             Point(((getRendererWidth()/4)*3 + 160/4) - getWidth(pPlus)/2 + 72,getRendererHeight()/2 + 96),
@@ -214,6 +230,7 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
     SDL_Texture* pMinus = pGFXManager->getUIGraphic(UI_Minus);
     SDL_Texture* pMinusPressed = pGFXManager->getUIGraphic(UI_Minus_Pressed);
     missionMinusButton.setTextures(pMinus, pMinusPressed);
+    missionMinusButton.setHDArrow(1);
     missionMinusButton.setOnClick(std::bind(&SinglePlayerSkirmishMenu::onMissionDecrement, this));
     windowWidget.addWidget( &missionMinusButton,
                             Point(((getRendererWidth()/4)*3 + 160/4) - getWidth(pMinus)/2 + 72,getRendererHeight()/2 + 109),

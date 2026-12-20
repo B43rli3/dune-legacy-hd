@@ -38,6 +38,21 @@ enum class HDIcon {
     Check,          ///< checkbox tick (sand)
     Chevron,        ///< small arrow down (drop down boxes)
     ChevronUp,      ///< small arrow up (scroll bars)
+    Exit,           ///< map editor: leave (arrow out of a door frame)
+    NewMap,         ///< map editor: new map (sheet of paper)
+    Load,           ///< map editor: load (folder)
+    Save,           ///< map editor: save (disk)
+    Undo,           ///< map editor: undo (curved arrow to the left)
+    Redo,           ///< map editor: redo (curved arrow to the right)
+    Players,        ///< map editor: player settings (two persons)
+    Settings,       ///< map editor: map settings (gear)
+    Choam,          ///< map editor: CHOAM / starport (crate)
+    Teams,          ///< map editor: AI teams (flag)
+    MirrorNone,     ///< map editor mirror modes: frame without, with vertical, horizontal, both lines, point mirror
+    MirrorHorizontal,
+    MirrorVertical,
+    MirrorBoth,
+    MirrorPoint,
     NUM
 };
 

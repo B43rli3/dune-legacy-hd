@@ -16,6 +16,9 @@
  */
 
 #include <MapEditor/MapEditorInterface.h>
+#include <HDItemPictures.h>
+#include <HDIcons.h>
+#include <HDUI.h>
 #include <MapEditor/MapEditor.h>
 #include <MapEditor/NewMapWindow.h>
 #include <MapEditor/LoadMapWindow.h>
@@ -728,10 +731,148 @@ MapEditorInterface::MapEditorInterface(MapEditor* pMapEditor)
     onTerrainPenButton(1);
 
     onMirrorModeButton(0);
+
+    setupHDSymbols();
 }
 
 MapEditorInterface::~MapEditorInterface() = default;
 
+
+void MapEditorInterface::setupHDSymbols() {
+    // HD look (F8): drawn icons for the tool bar, HD terrain swatches, HD pictures of structures and units
+    exitButton.setHDIcon(HDIcon::Exit);
+    newButton.setHDIcon(HDIcon::NewMap);
+    loadButton.setHDIcon(HDIcon::Load);
+    saveButton.setHDIcon(HDIcon::Save);
+    undoButton.setHDIcon(HDIcon::Undo);
+    redoButton.setHDIcon(HDIcon::Redo);
+    playersButton.setHDIcon(HDIcon::Players);
+    mapSettingsButton.setHDIcon(HDIcon::Settings);
+    choamButton.setHDIcon(HDIcon::Choam);
+    reinforcementsButton.setHDIcon(HDIcon::CarryallDrop);
+    teamsButton.setHDIcon(HDIcon::Teams);
+    mirrorModeNoneButton.setHDIcon(HDIcon::MirrorNone);
+    mirrorModeHorizontalButton.setHDIcon(HDIcon::MirrorHorizontal);
+    mirrorModeVerticalButton.setHDIcon(HDIcon::MirrorVertical);
+    mirrorModeBothButton.setHDIcon(HDIcon::MirrorBoth);
+    mirrorModePointButton.setHDIcon(HDIcon::MirrorPoint);
+
+    auto terrainSwatch = [](int terrainType) {
+        return [terrainType](const SDL_FRect& rect) {
+            const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+            if(pHDTerrain == nullptr) {
+                return false;
+            }
+            const int side = static_cast<int>(std::min(rect.w, rect.h));
+            return pHDTerrain->draw(renderer, 0, 0, [terrainType](int, int) { return terrainType; },
+                                    static_cast<int>(rect.x + (rect.w - side) / 2.0f), static_cast<int>(rect.y + (rect.h - side) / 2.0f), side);
+        };
+    };
+    editorModeTerrain_Sand.setHDContent(terrainSwatch(Terrain_Sand));
+    editorModeTerrain_Dunes.setHDContent(terrainSwatch(Terrain_Dunes));
+    editorModeTerrain_SpecialBloom.setHDContent(terrainSwatch(Terrain_SpecialBloom));
+    editorModeTerrain_Spice.setHDContent(terrainSwatch(Terrain_Spice));
+    editorModeTerrain_ThickSpice.setHDContent(terrainSwatch(Terrain_ThickSpice));
+    editorModeTerrain_SpiceBloom.setHDContent(terrainSwatch(Terrain_SpiceBloom));
+    editorModeTerrain_Rock.setHDContent(terrainSwatch(Terrain_Rock));
+    editorModeTerrain_Mountain.setHDContent(terrainSwatch(Terrain_Mountain));
+    editorModeClassicTerrain_SpiceBloom.setHDContent(terrainSwatch(Terrain_SpiceBloom));
+    editorModeClassicTerrain_SpecialBloom.setHDContent(terrainSwatch(Terrain_SpecialBloom));
+    editorModeClassicTerrain_SpiceField.setHDContent(terrainSwatch(Terrain_ThickSpice));
+
+    // pen sizes: a 5 x 5 grid of cells, the cells of the pen light up
+    auto penGrid = [](int penSize) {
+        return [penSize](const SDL_FRect& rect) {
+            HDUI* pUI = HDUI::get();
+            if(pUI == nullptr) {
+                return false;
+            }
+            const float side = std::min(rect.w, rect.h) * 0.9f;
+            const float cell = side / 5.0f;
+            const float x0 = rect.x + (rect.w - side) / 2.0f;
+            const float y0 = rect.y + (rect.h - side) / 2.0f;
+            const SDL_Color on = pUI->getGlowColor();
+            const SDL_Color off = pUI->getColor("steel_lo");
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            for(int y = 0; y < 5; y++) {
+                for(int x = 0; x < 5; x++) {
+                    const bool bOn = (std::abs(x - 2) <= penSize / 2) && (std::abs(y - 2) <= penSize / 2);
+                    const SDL_Color& c = bOn ? on : off;
+                    SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, bOn ? 255 : 200);
+                    const SDL_FRect r = { x0 + x * cell + 1.0f, y0 + y * cell + 1.0f, cell - 2.0f, cell - 2.0f };
+                    SDL_RenderFillRect(renderer, &r);
+                }
+            }
+            return true;
+        };
+    };
+    editorModeTerrain_Pen1x1.setHDContent(penGrid(1));
+    editorModeTerrain_Pen3x3.setHDContent(penGrid(3));
+    editorModeTerrain_Pen5x5.setHDContent(penGrid(5));
+
+    // structures and units: the HD build pictures in the color of the chosen house, cut to the button
+    auto itemPicture = [this](int itemID) {
+        return [this, itemID](const SDL_FRect& rect) {
+            SDL_Texture* pTexture = HDItemPictures::get(itemID, house);
+            if(pTexture == nullptr) {
+                return false;
+            }
+            float texW = 0.0f;
+            float texH = 0.0f;
+            SDL_GetTextureSize(pTexture, &texW, &texH);
+            const SDL_FRect dest = { rect.x - 1.0f, rect.y - 1.0f, rect.w + 2.0f, rect.h + 2.0f };
+            const float aspect = dest.w / dest.h;
+            SDL_FRect src = { 0.0f, 0.0f, texW, texH };
+            if(texW / texH > aspect) {
+                src.w = texH * aspect;
+                src.x = (texW - src.w) / 2.0f;
+            } else {
+                src.h = texW / aspect;
+                src.y = (texH - src.h) / 2.0f;
+            }
+            SDL_RenderTexture(renderer, pTexture, &src, &dest);
+            return true;
+        };
+    };
+    editorModeStructs_Slab1.setHDContent(itemPicture(Structure_Slab1));
+    editorModeStructs_Wall.setHDContent(itemPicture(Structure_Wall));
+    editorModeStructs_GunTurret.setHDContent(itemPicture(Structure_GunTurret));
+    editorModeStructs_RocketTurret.setHDContent(itemPicture(Structure_RocketTurret));
+    editorModeStructs_ConstructionYard.setHDContent(itemPicture(Structure_ConstructionYard));
+    editorModeStructs_Windtrap.setHDContent(itemPicture(Structure_WindTrap));
+    editorModeStructs_Radar.setHDContent(itemPicture(Structure_Radar));
+    editorModeStructs_Silo.setHDContent(itemPicture(Structure_Silo));
+    editorModeStructs_IX.setHDContent(itemPicture(Structure_IX));
+    editorModeStructs_Barracks.setHDContent(itemPicture(Structure_Barracks));
+    editorModeStructs_WOR.setHDContent(itemPicture(Structure_WOR));
+    editorModeStructs_LightFactory.setHDContent(itemPicture(Structure_LightFactory));
+    editorModeStructs_Refinery.setHDContent(itemPicture(Structure_Refinery));
+    editorModeStructs_HighTechFactory.setHDContent(itemPicture(Structure_HighTechFactory));
+    editorModeStructs_HeavyFactory.setHDContent(itemPicture(Structure_HeavyFactory));
+    editorModeStructs_RepairYard.setHDContent(itemPicture(Structure_RepairYard));
+    editorModeStructs_Starport.setHDContent(itemPicture(Structure_StarPort));
+    editorModeStructs_Palace.setHDContent(itemPicture(Structure_Palace));
+
+    editorModeUnits_Soldier.setHDContent(itemPicture(Unit_Soldier));
+    editorModeUnits_Trooper.setHDContent(itemPicture(Unit_Trooper));
+    editorModeUnits_Harvester.setHDContent(itemPicture(Unit_Harvester));
+    editorModeUnits_Infantry.setHDContent(itemPicture(Unit_Infantry));
+    editorModeUnits_Troopers.setHDContent(itemPicture(Unit_Troopers));
+    editorModeUnits_MCV.setHDContent(itemPicture(Unit_MCV));
+    editorModeUnits_Trike.setHDContent(itemPicture(Unit_Trike));
+    editorModeUnits_Raider.setHDContent(itemPicture(Unit_RaiderTrike));
+    editorModeUnits_Quad.setHDContent(itemPicture(Unit_Quad));
+    editorModeUnits_Tank.setHDContent(itemPicture(Unit_Tank));
+    editorModeUnits_SiegeTank.setHDContent(itemPicture(Unit_SiegeTank));
+    editorModeUnits_Launcher.setHDContent(itemPicture(Unit_Launcher));
+    editorModeUnits_Devastator.setHDContent(itemPicture(Unit_Devastator));
+    editorModeUnits_SonicTank.setHDContent(itemPicture(Unit_SonicTank));
+    editorModeUnits_Deviator.setHDContent(itemPicture(Unit_Deviator));
+    editorModeUnits_Saboteur.setHDContent(itemPicture(Unit_Saboteur));
+    editorModeUnits_Sandworm.setHDContent(itemPicture(Unit_Sandworm));
+    editorModeUnits_Carryall.setHDContent(itemPicture(Unit_Carryall));
+    editorModeUnits_Ornithopter.setHDContent(itemPicture(Unit_Ornithopter));
+}
 
 void MapEditorInterface::onHouseChanges() {
 

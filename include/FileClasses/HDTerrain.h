@@ -19,6 +19,7 @@
 #define HDTERRAIN_H
 
 #include <FileClasses/HDSprite.h>
+#include <DataTypes.h>
 
 #include <array>
 #include <functional>
@@ -71,6 +72,12 @@ public:
     */
     bool draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const;
 
+    /**
+        The same for any map (e.g. the map editor): typeAt(x, y) gives the terrain type of a tile, -1 outside the map.
+    */
+    bool draw(SDL_Renderer* renderer, int tileX, int tileY, const std::function<int (int, int)>& typeAt,
+              int xPos, int yPos, int tilePixels) const;
+
     /// true if the tile's terrain type is fully covered by HD terrain (slabs are not; blooms are sand with a mound on it)
     static bool coversTerrain(int terrainType);
 
@@ -99,7 +106,7 @@ private:
     bool createTextures(SDL_Renderer* renderer) const;
 
     /// Draws the mound of a spice bloom or a special bloom, which swells a little and sinks again
-    void drawBloom(SDL_Renderer* renderer, const Tile& tile, const SDL_Rect& dest) const;
+    void drawBloom(SDL_Renderer* renderer, int tileType, const Coord& loc, const SDL_Rect& dest) const;
 
     int tileSize = 256;
     int tilesPerTexture = 8;

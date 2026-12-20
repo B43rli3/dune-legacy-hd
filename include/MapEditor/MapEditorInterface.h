@@ -119,6 +119,9 @@ private:
 
     void changeInterfaceColor(HOUSETYPE newHouse);
 
+    /// icons, terrain swatches and HD pictures of the buttons in the HD look (F8)
+    void setupHDSymbols();
+
     void onMirrorModeButton(int mode);
 
 private:

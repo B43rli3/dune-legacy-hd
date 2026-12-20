@@ -59,11 +59,10 @@ namespace {
     }
 
     /// does this tile belong to the layer? (tiles outside the map count as belonging, so the map edge has no seam)
-    bool inLayer(const Tile* pTile, int layer) {
-        if(pTile == nullptr) {
+    bool inLayer(int type, int layer) {
+        if(type < 0) {
             return true;
         }
-        const int type = pTile->getDrawnType();     // fogged tiles: as the player saw them last
         switch(layer) {
             case HDTerrain::Layer_Sand:       return true;
             case HDTerrain::Layer_Dunes:      return type == Terrain_Dunes;
@@ -76,9 +75,9 @@ namespace {
     }
 
     /// highest layer the tile belongs to
-    int topLayer(const Tile* pTile) {
+    int topLayer(int type) {
         for(int l = HDTerrain::NUM_LAYERS - 1; l > 0; l--) {
-            if(pTile != nullptr && inLayer(pTile, l)) {
+            if(type >= 0 && inLayer(type, l)) {
                 return l;
             }
         }
@@ -87,8 +86,8 @@ namespace {
 
     /// for the masks of layer l: a neighbor counts as "same" if it belongs to l or is covered by a higher layer
     /// (the lower layer continues underneath it)
-    bool sameFor(const Tile* pTile, int layer) {
-        return (pTile == nullptr) || inLayer(pTile, layer) || (topLayer(pTile) > layer);
+    bool sameFor(int type, int layer) {
+        return (type < 0) || inLayer(type, layer) || (topLayer(type) > layer);
     }
 
     sdl2::texture_ptr createTexture(SDL_Renderer* renderer, const HDImage& img) {
@@ -184,8 +183,8 @@ namespace {
     }
 }
 
-void HDTerrain::drawBloom(SDL_Renderer* renderer, const Tile& tile, const SDL_Rect& dest) const {
-    const bool special = (tile.getDrawnType() == Terrain_SpecialBloom);
+void HDTerrain::drawBloom(SDL_Renderer* renderer, int tileType, const Coord& loc, const SDL_Rect& dest) const {
+    const bool special = (tileType == Terrain_SpecialBloom);
     sdl2::texture_ptr& texture = bloomTex[special ? 1 : 0];
     if(texture == nullptr) {
         try {
@@ -200,7 +199,6 @@ void HDTerrain::drawBloom(SDL_Renderer* renderer, const Tile& tile, const SDL_Re
 
     // the mound swells; not all blooms at the same time
     const Uint32 cycle = (currentGame != nullptr) ? currentGame->getGameCycleCount() : 0;
-    const Coord& loc = tile.getLocation();
     const float phase = static_cast<float>((cycle + static_cast<Uint32>(loc.x * 37 + loc.y * 71)) % 186) / 186.0f;
     const float size = dest.w * (0.965f + 0.035f * std::sin(phase * 6.2831853f));
     const SDL_FRect target = { dest.x + (dest.w - size) * 0.5f, dest.y + (dest.h - size) * 0.5f, size, size };
@@ -412,7 +410,17 @@ bool HDTerrain::createTextures(SDL_Renderer* renderer) const {
 }
 
 bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPos, int tilePixels) const {
-    if(!loaded || unsupported || !coversTerrain(tile.getDrawnType())) {
+    const Coord& loc = tile.getLocation();
+    // fogged tiles: as the player saw them last
+    return draw(renderer, loc.x, loc.y, [](int x, int y) {
+        return currentGameMap->tileExists(x, y) ? currentGameMap->getTile(x, y)->getDrawnType() : -1;
+    }, xPos, yPos, tilePixels);
+}
+
+bool HDTerrain::draw(SDL_Renderer* renderer, int tileX, int tileY, const std::function<int (int, int)>& typeAt,
+                     int xPos, int yPos, int tilePixels) const {
+    const int tileType = typeAt(tileX, tileY);
+    if(!loaded || unsupported || !coversTerrain(tileType)) {
         return false;
     }
     if(!texturesCreated && !createTextures(renderer)) {
@@ -424,20 +432,19 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
     SDL_GetRenderScale(renderer, &scaleX, &scaleY);
     const float physicalTile = tilePixels * std::max(1.0f, std::max(scaleX, scaleY));
 
-    const Coord& loc = tile.getLocation();
+    const Coord loc(tileX, tileY);
     const int tx = ((loc.x % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
     const int ty = ((loc.y % tilesPerTexture) + tilesPerTexture) % tilesPerTexture;
     const SDL_Rect dest = { xPos, yPos, tilePixels, tilePixels };
 
-    auto neighbor = [&](int dx, int dy) -> const Tile* {
-        const int nx = loc.x + dx;
-        const int ny = loc.y + dy;
-        return currentGameMap->tileExists(nx, ny) ? currentGameMap->getTile(nx, ny) : nullptr;
+    // terrain type of a neighbor, -1 outside the map
+    auto neighbor = [&](int dx, int dy) -> int {
+        return typeAt(loc.x + dx, loc.y + dy);
     };
-    const Tile* nUp = neighbor(0, -1);
-    const Tile* nRight = neighbor(1, 0);
-    const Tile* nDown = neighbor(0, 1);
-    const Tile* nLeft = neighbor(-1, 0);
+    const int nUp = neighbor(0, -1);
+    const int nRight = neighbor(1, 0);
+    const int nDown = neighbor(0, 1);
+    const int nLeft = neighbor(-1, 0);
 
     const LayerData* pAlphaRestore = nullptr;
     int alphaRestoreLod = 0;
@@ -448,12 +455,12 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
             continue;
         }
         // draw the layer on tiles that belong to it, and under the edges of higher layers next to it
-        bool drawLayer = inLayer(&tile, l);
-        if(!drawLayer && topLayer(&tile) > l) {
+        bool drawLayer = inLayer(tileType, l);
+        if(!drawLayer && topLayer(tileType) > l) {
             for(int dy = -1; dy <= 1 && !drawLayer; dy++) {
                 for(int dx = -1; dx <= 1 && !drawLayer; dx++) {
-                    const Tile* pN = neighbor(dx, dy);
-                    drawLayer = (pN != nullptr) && ((dx != 0) || (dy != 0)) && inLayer(pN, l);
+                    const int n = neighbor(dx, dy);
+                    drawLayer = (n >= 0) && ((dx != 0) || (dy != 0)) && inLayer(n, l);
                 }
             }
         }
@@ -540,8 +547,8 @@ bool HDTerrain::draw(SDL_Renderer* renderer, const Tile& tile, int xPos, int yPo
         sdl3::renderTexture(renderer, pAlphaRestore->maskTex[0][alphaRestoreLod].get(), &fullSrc, &dest);
     }
 
-    if((tile.getDrawnType() == Terrain_SpiceBloom) || (tile.getDrawnType() == Terrain_SpecialBloom)) {
-        drawBloom(renderer, tile, dest);
+    if((tileType == Terrain_SpiceBloom) || (tileType == Terrain_SpecialBloom)) {
+        drawBloom(renderer, tileType, loc, dest);
     }
 
     return true;

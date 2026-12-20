@@ -946,6 +946,17 @@ void MapEditor::performTerrainChange(int x, int y, TERRAINTYPE terrainType) {
 }
 
 void MapEditor::drawScreen() {
+    // HD look: draw into the screen texture like the game does; the HD terrain needs a target with an alpha channel
+    // for its soft transitions (the window has none)
+    bool bScreenTexture = false;
+    if(pGFXManager->getHDTerrain() != nullptr) {
+        updateScreenTexture();
+        if(screenTexture != nullptr) {
+            setRenderTarget(screenTexture);
+            bScreenTexture = true;
+        }
+    }
+
     // clear whole screen
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
@@ -958,6 +969,11 @@ void MapEditor::drawScreen() {
 
     // Cursor
     drawCursor();
+
+    if(bScreenTexture) {
+        SDL_SetRenderTarget(renderer, nullptr);
+        sdl3::renderTexture(renderer, screenTexture, nullptr, nullptr);
+    }
 
     SDL_RenderPresent(renderer);
 }
@@ -1366,9 +1382,20 @@ void MapEditor::drawMap(ScreenBorder* pScreenborder, bool bCompleteMap) {
     // Load Terrain Surface
     SDL_Texture* TerrainSprite = pGFXManager->getZoomedObjPic(ObjPic_Terrain, currentZoomlevel);
 
+    // HD look: the same HD terrain as in the game
+    const HDTerrain* pHDTerrain = pGFXManager->getHDTerrain();
+    auto typeAt = [this](int x, int y) {
+        return ((x >= 0) && (x < map.getSizeX()) && (y >= 0) && (y < map.getSizeY())) ? getTerrain(x, y) : -1;
+    };
+
     /* draw ground */
     for(int y = TopLeftTile.y; y <= BottomRightTile.y; y++) {
         for(int x = TopLeftTile.x; x <= BottomRightTile.x; x++) {
+
+            if((pHDTerrain != nullptr) && pHDTerrain->draw(renderer, x, y, typeAt, pScreenborder->world2screenX(x*TILESIZE),
+                                                           pScreenborder->world2screenY(y*TILESIZE), zoomedTilesize)) {
+                continue;
+            }
 
             int tile;
 

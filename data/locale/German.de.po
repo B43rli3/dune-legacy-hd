@@ -2783,3 +2783,253 @@ msgstr "Scroll-Geschwindigkeit"
 #: src/GUI/dune/InGameSettingsMenu.cpp:101
 msgid "Credits SFX"
 msgstr "Credits-Soundeffekte"
+
+msgid "ALREADY\nBUILT"
+msgstr "BEREITS\nGEBAUT"
+
+msgid "UNIT LIMIT\nREACHED"
+msgstr "EINHEITENLIMIT\nERREICHT"
+
+msgid "HARVESTER LIMIT\nREACHED"
+msgstr "ERNTERLIMIT\nERREICHT"
+
+msgid "If checked structures will degrade on power shortage even if built on concrete."
+msgstr "Wenn aktiviert, verfallen Gebäude bei Energiemangel, auch wenn sie auf Betonplatten stehen."
+
+msgid "Immortal Human Player"
+msgstr "Unsterblicher menschlicher Spieler"
+
+msgid "God mode / cheat: Human-controlled units and structures are invulnerable to damage. Single-player only."
+msgstr "Gottmodus / Cheat: Einheiten und Gebäude menschlicher Spieler nehmen keinen Schaden. Nur Einzelspieler."
+
+msgid "If checked the maximum number of units per house can be overridden; otherwise it is map dependent. 0 = unlimited."
+msgstr "Wenn aktiviert, kann die Höchstzahl an Einheiten pro Haus festgelegt werden; sonst hängt sie von der Karte ab. 0 = unbegrenzt."
+
+msgid "Override max. number of harvesters"
+msgstr "Max. Anzahl Ernter festlegen"
+
+msgid "If checked the maximum number of harvesters per house can be overridden; otherwise it is based on map size from ObjectData.ini."
+msgstr "Wenn aktiviert, kann die Höchstzahl an Erntern pro Haus festgelegt werden; sonst richtet sie sich nach der Kartengröße aus ObjectData.ini."
+
+msgid "If checked building on bare rock will result in 50% structure health penalty."
+msgstr "Wenn aktiviert, haben Gebäude auf blankem Fels nur 50 % Lebenspunkte."
+
+msgid "If checked explored terrain will become foggy when no unit or structure is next to it."
+msgstr "Wenn aktiviert, wird erkundetes Gelände neblig, wenn keine Einheit und kein Gebäude in der Nähe ist."
+
+msgid "Invalid file name! File names must not contain \\ or / and must not be empty!"
+msgstr "Ungültiger Dateiname! Dateinamen dürfen weder \\ noch / enthalten und nicht leer sein!"
+
+msgid "These units are available at the starport. The given amount of these units is available at the start of the game and every 30s one unit is added."
+msgstr "Diese Einheiten gibt es im Raumhafen. Die angegebene Anzahl ist zu Spielbeginn verfügbar, alle 30 s kommt eine Einheit hinzu."
+
+msgid "Level 2:  Radar, Barracks/Light Factory/WOR, Silo, Soldier/Trooper, Trike"
+msgstr "Stufe 2:  Radar, Kaserne/Leichte Fabrik/WOR, Silo, Soldat/Trooper, Trike"
+
+msgid "Mod:"
+msgstr "Mod:"
+
+msgid "Mod"
+msgstr "Mod"
+
+msgid "Mod download failed: "
+msgstr "Mod-Download fehlgeschlagen: "
+
+msgid "Cannot join game with mismatched mods."
+msgstr "Beitritt nicht möglich: Die Mods stimmen nicht überein."
+
+msgid "Client '"
+msgstr "Client '"
+
+msgid "' failed to sync mod.\nGame cannot start."
+msgstr "' konnte die Mod nicht abgleichen.\nDas Spiel kann nicht starten."
+
+msgid "' has mismatched checksums.\nGame cannot start."
+msgstr "' hat abweichende Prüfsummen.\nDas Spiel kann nicht starten."
+
+msgid "At least 2 houses must be controlled\nby a human player or an AI player!"
+msgstr "Mindestens 2 Häuser müssen von einem\nmenschlichen Spieler oder einer KI gesteuert werden!"
+
+msgid "MODS"
+msgstr "MODS"
+
+msgid "EDIT MOD"
+msgstr "MOD BEARBEITEN"
+
+msgid "Display Name:"
+msgstr "Anzeigename:"
+
+msgid "Version:"
+msgstr "Version:"
+
+msgid "To customize this mod, edit these files:"
+msgstr "Um diese Mod anzupassen, bearbeite diese Dateien:"
+
+msgid "Mod folder: "
+msgstr "Mod-Ordner: "
+
+msgid "Editable files:"
+msgstr "Bearbeitbare Dateien:"
+
+msgid "  - ObjectData.ini (unit/structure stats)"
+msgstr "  - ObjectData.ini (Werte von Einheiten/Gebäuden)"
+
+msgid "  - QuantBot Config.ini (AI settings)"
+msgstr "  - QuantBot Config.ini (KI-Einstellungen)"
+
+msgid "  - GameOptions.ini (game rules)"
+msgstr "  - GameOptions.ini (Spielregeln)"
+
+msgid "SAVE"
+msgstr "SPEICHERN"
+
+msgid "CANCEL"
+msgstr "ABBRECHEN"
+
+msgid "Mod info saved."
+msgstr "Mod-Infos gespeichert."
+
+msgid "Available Mods:"
+msgstr "Verfügbare Mods:"
+
+msgid "Mod Details:"
+msgstr "Mod-Details:"
+
+msgid "Name: "
+msgstr "Name: "
+
+msgid "Author: "
+msgstr "Autor: "
+
+msgid "Description: "
+msgstr "Beschreibung: "
+
+msgid "Mod Version: "
+msgstr "Mod-Version: "
+
+msgid "Game Version: "
+msgstr "Spielversion: "
+
+msgid "Checksum: "
+msgstr "Prüfsumme: "
+
+msgid "New mod name:"
+msgstr "Name der neuen Mod:"
+
+msgid "CREATE"
+msgstr "ERSTELLEN"
+
+msgid "ACTIVATE"
+msgstr "AKTIVIEREN"
+
+msgid "EDIT"
+msgstr "BEARBEITEN"
+
+msgid "DELETE"
+msgstr "LÖSCHEN"
+
+msgid "(No mods - enter name above)"
+msgstr "(Keine Mods – oben einen Namen eingeben)"
+
+msgid "Mod activated: "
+msgstr "Mod aktiviert: "
+
+msgid "Failed to activate mod."
+msgstr "Mod konnte nicht aktiviert werden."
+
+msgid "Cannot edit vanilla mod.\nCreate a new mod first."
+msgstr "Die Vanilla-Mod kann nicht bearbeitet werden.\nErstelle zuerst eine neue Mod."
+
+msgid "Please enter a mod name."
+msgstr "Bitte einen Mod-Namen eingeben."
+
+msgid "Invalid character in mod name.\nUse only letters, numbers, spaces, - and _"
+msgstr "Ungültiges Zeichen im Mod-Namen.\nNur Buchstaben, Ziffern, Leerzeichen, - und _ verwenden"
+
+msgid "Cannot use 'vanilla' as mod name."
+msgstr "'vanilla' ist als Mod-Name nicht erlaubt."
+
+msgid "A mod with that name already exists."
+msgstr "Eine Mod mit diesem Namen gibt es schon."
+
+msgid "Created new mod: "
+msgstr "Neue Mod erstellt: "
+
+msgid "Edit the files in the mod folder to customize."
+msgstr "Bearbeite die Dateien im Mod-Ordner, um sie anzupassen."
+
+msgid "Failed to create mod."
+msgstr "Mod konnte nicht erstellt werden."
+
+msgid "Cannot delete vanilla mod."
+msgstr "Die Vanilla-Mod kann nicht gelöscht werden."
+
+msgid "Deleted mod: "
+msgstr "Mod gelöscht: "
+
+msgid "Failed to delete mod."
+msgstr "Mod konnte nicht gelöscht werden."
+
+msgid "Multiplayer Game"
+msgstr "Mehrspielerpartie"
+
+msgid "Enable VSync"
+msgstr "VSync aktivieren"
+
+msgid "Play Credits SFX"
+msgstr "Credits-Soundeffekte abspielen"
+
+msgid "Restore Config Defaults"
+msgstr "Standardeinstellungen wiederherstellen"
+
+#, c-format
+msgid "Server Port must be between 1 and 65535!\nDefault Server Port is %d!"
+msgstr "Der Server-Port muss zwischen 1 und 65535 liegen!\nStandard-Port ist %d!"
+
+msgid "Invalid resolution selected. Please choose a valid resolution."
+msgstr "Ungültige Auflösung gewählt. Bitte eine gültige Auflösung wählen."
+
+msgid "AI support: help you fight"
+msgstr "KI-Unterstützung: kämpft an deiner Seite"
+
+msgid "AI Support: None"
+msgstr "KI-Unterstützung: keine"
+
+msgid "AI Support: Easy"
+msgstr "KI-Unterstützung: leicht"
+
+msgid "AI Support: Medium"
+msgstr "KI-Unterstützung: mittel"
+
+msgid "AI Support: Hard"
+msgstr "KI-Unterstützung: schwer"
+
+msgid "AI Support: Brutal"
+msgstr "KI-Unterstützung: brutal"
+
+msgid "Enemy AI"
+msgstr "Gegner-KI"
+
+msgid "Enemy AI: Campaign AI"
+msgstr "Gegner-KI: Kampagnen-KI"
+
+msgid "Enemy AI: QuantBot Easy"
+msgstr "Gegner-KI: QuantBot leicht"
+
+msgid "Enemy AI: QuantBot Medium"
+msgstr "Gegner-KI: QuantBot mittel"
+
+msgid "Enemy AI: QuantBot Hard"
+msgstr "Gegner-KI: QuantBot schwer"
+
+msgid "Enemy AI: QuantBot Brutal"
+msgstr "Gegner-KI: QuantBot brutal"
+
+msgid "(AI Support)"
+msgstr "(KI-Unterstützung)"
+
+msgid "Mission"
+msgstr "Mission"
+
+msgid "Select your House"
+msgstr "Wähle dein Haus"
