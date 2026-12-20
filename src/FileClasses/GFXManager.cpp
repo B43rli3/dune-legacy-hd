@@ -955,6 +955,25 @@ SDL_Texture* GFXManager::getMapChoicePiece(unsigned int num, int house) {
     return mapChoicePiecesTex[num][house].get();
 }
 
+namespace {
+    /// file names of the HD animations (data/hd/ui/briefing/<name>.png); empty = no HD version (mentat face parts)
+    constexpr const char* HD_ANIMATION_NAMES[NUM_ANIMATION] = {
+        "", "", "", "", "", "",
+        "", "", "", "", "", "",
+        "", "", "", "", "", "",
+        "", "", "", "", "", "",
+        "harkonnenplanet", "atreidesplanet", "ordosplanet", "fremenplanet", "sardaukarplanet", "mercenaryplanet",
+        "win1", "win2", "lose1", "lose2", "barracks", "carryall",
+        "constructionyard", "fremen", "deathhand", "devastator", "harvester", "radar",
+        "hightechfactory", "siegetank", "heavyfactory", "trooper", "infantry", "ix",
+        "lightfactory", "tank", "mcv", "deviator", "ornithopter", "raider",
+        "palace", "quad", "refinery", "repairyard", "launcher", "rocketturret",
+        "saboteur", "slab1", "sonictank", "starport", "silo", "trike",
+        "gunturret", "wall", "windtrap", "wor", "sandworm", "sardaukar",
+        "frigate", "slab4",
+    };
+}
+
 Animation* GFXManager::getAnimation(unsigned int id) {
     if(id >= NUM_ANIMATION) {
         THROW(std::invalid_argument, "GFXManager::getAnimation(): Animation with ID %u is not available!", id);
@@ -1055,6 +1074,9 @@ Animation* GFXManager::getAnimation(unsigned int id) {
         }
     }
 
+    if(animation[id] != nullptr && animation[id]->getHDName().empty()) {
+        animation[id]->setHDName(HD_ANIMATION_NAMES[id]);
+    }
     return animation[id].get();
 }
 

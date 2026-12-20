@@ -21,6 +21,7 @@
 #include <FileClasses/Palette.h>
 #include <misc/SDL2pp.h>
 
+#include <string>
 #include <vector>
 #include <iterator>
 
@@ -87,6 +88,10 @@ public:
 
     unsigned int getCurrentFrameOverride() const { return curFrameOverride; };
 
+    /// name of the HD version (data/hd/ui/briefing/<name>.png), empty if there is none
+    const std::string& getHDName() const { return hdName; }
+    void setHDName(const std::string& name) { hdName = name; }
+
 private:
     Uint32 curFrameStartTime;
     Uint32 frameDurationTime;
@@ -95,6 +100,7 @@ private:
     unsigned int curFrameOverride;
     std::vector<sdl2::surface_ptr> frames;
     std::vector<sdl2::texture_ptr> frameTextures;
+    std::string hdName;
 };
 
 #endif // ANIMATION_H

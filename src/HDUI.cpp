@@ -54,7 +54,8 @@ namespace {
     }
 
     sdl2::texture_ptr loadTexture(const std::string& filename) {
-        const HDImage img = HDSpriteUtil::decodePNG(readWholeFile(filename));
+        const bool bJPEG = (filename.size() > 4) && (filename.compare(filename.size() - 4, 4, ".jpg") == 0);
+        const HDImage img = bJPEG ? HDSpriteUtil::decodeJPEG(readWholeFile(filename)) : HDSpriteUtil::decodePNG(readWholeFile(filename));
         if(img.empty()) {
             throw std::runtime_error("cannot decode " + filename);
         }
@@ -365,12 +366,71 @@ void HDUI::drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color) {
     SDL_RenderFillRects(renderer, bars, 8);
 }
 
-void HDUI::drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color) {
+Uint32 HDUI::hoveredObjectID = 0;
+
+HDUI::ObjectState& HDUI::getObjectState(Uint32 objectID) {
+    const Uint64 now = SDL_GetTicks();
+    if(objectStates.size() > 1500) {
+        // forget objects that were not drawn for a while (destroyed, out of view)
+        for(auto it = objectStates.begin(); it != objectStates.end(); ) {
+            it = (now - it->second.lastSeen > 3000) ? objectStates.erase(it) : std::next(it);
+        }
+    }
+    ObjectState& state = objectStates[objectID];
+    if(now - state.lastSeen > 1000) {
+        state.trail = -1.0f;    // not seen for a while: start fresh
+    }
+    state.lastSeen = now;
+    return state;
+}
+
+float HDUI::getHealthTrail(Uint32 objectID, float health) {
+    ObjectState& state = getObjectState(objectID);
+    const Uint64 now = SDL_GetTicks();
+    if(state.trail < 0.0f || health >= state.trail) {
+        state.trail = health;
+        state.lastHealth = health;
+        state.trailHold = now;
+        state.trailUpdate = now;
+        return health;
+    }
+    if(health < state.lastHealth) {
+        state.trailHold = now;      // another hit: hold the trail again
+    }
+    state.lastHealth = health;
+    // hold the trail for 0.4 s after the last hit, then let it run down to the health
+    const float dt = std::clamp(static_cast<float>(now - state.trailUpdate) / 1000.0f, 0.0f, 0.1f);
+    state.trailUpdate = now;
+    if(now - state.trailHold > 400) {
+        state.trail = std::max(health, state.trail - dt * 0.6f);
+    }
+    return state.trail;
+}
+
+float HDUI::getSelectionPop(Uint32 objectID) {
+    ObjectState& state = getObjectState(objectID);
+    const Uint64 now = SDL_GetTicks();
+    if(now - state.selectSeen > 150) {
+        state.selectStart = now;     // newly selected
+    }
+    state.selectSeen = now;
+    const float t = std::clamp(static_cast<float>(now - state.selectStart) / 220.0f, 0.0f, 1.0f);
+    const float ease = 1.0f - (1.0f - t) * (1.0f - t);
+    return 1.25f - 0.25f * ease;
+}
+
+void HDUI::drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color, float trail) {
     fraction = std::clamp(fraction, 0.0f, 1.0f);
     const SDL_Color dark = getColor("outline");
     SDL_SetRenderDrawColor(renderer, dark.r, dark.g, dark.b, 210);
     const SDL_FRect back = { rect.x - 1.0f, rect.y - 1.0f, rect.w + 2.0f, rect.h + 2.0f };
     SDL_RenderFillRect(renderer, &back);
+    if(trail > fraction) {
+        // recent damage: a light part that runs down after a moment
+        SDL_SetRenderDrawColor(renderer, 255, 236, 190, 220);
+        const SDL_FRect lost = { rect.x + rect.w * fraction, rect.y, rect.w * (std::min(trail, 1.0f) - fraction), rect.h };
+        SDL_RenderFillRect(renderer, &lost);
+    }
     SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
     const SDL_FRect fill = { rect.x, rect.y, rect.w * fraction, rect.h };
     SDL_RenderFillRect(renderer, &fill);
@@ -632,5 +692,50 @@ bool HDUI::playSound(UISound sound) {
     if(soundPlayer) {
         soundPlayer->playSound(sounds[index].get());
     }
+    return true;
+}
+
+bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs) {
+    if(name.empty()) {
+        return false;
+    }
+    auto iter = animations.find(name);
+    if(iter == animations.end()) {
+        std::unique_ptr<HDAnimation> anim;
+        const std::string base = "hd/ui/briefing/" + name;
+        try {
+            const std::string file = pFileManager->exists(base + ".png") ? base + ".png" : pFileManager->exists(base + ".jpg") ? base + ".jpg" : std::string();
+            if(!file.empty()) {
+                anim = std::make_unique<HDAnimation>();
+                anim->tex = loadTexture(file);
+                if(pFileManager->exists(base + ".ini")) {
+                    INIFile ini(pFileManager->openFile(base + ".ini").get());
+                    anim->frames = std::max(1, ini.getIntValue("Animation", "Frames", 1));
+                    anim->columns = std::clamp(ini.getIntValue("Animation", "Columns", anim->frames), 1, anim->frames);
+                    anim->fps = std::max(0.1f, static_cast<float>(ini.getDoubleValue("Animation", "FPS", 8.0)));
+                    anim->loop = ini.getBoolValue("Animation", "Loop", true);
+                }
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: HD animation %s could not be loaded: %s", name.c_str(), e.what());
+            anim.reset();
+        }
+        iter = animations.emplace(name, std::move(anim)).first;
+    }
+    const HDAnimation* pAnim = iter->second.get();
+    if(pAnim == nullptr) {
+        return false;
+    }
+
+    int frame = static_cast<int>(static_cast<float>(elapsedMs) * pAnim->fps / 1000.0f);
+    frame = pAnim->loop ? (frame % pAnim->frames) : std::min(frame, pAnim->frames - 1);
+    // frames left to right, row by row (Columns per row)
+    float tw = 0.0f, th = 0.0f;
+    SDL_GetTextureSize(pAnim->tex.get(), &tw, &th);
+    const int rows = (pAnim->frames + pAnim->columns - 1) / pAnim->columns;
+    const float fw = tw / static_cast<float>(pAnim->columns);
+    const float fh = th / static_cast<float>(rows);
+    const SDL_FRect src = { fw * static_cast<float>(frame % pAnim->columns), fh * static_cast<float>(frame / pAnim->columns), fw, fh };
+    SDL_RenderTexture(renderer, pAnim->tex.get(), &src, &rect);
     return true;
 }

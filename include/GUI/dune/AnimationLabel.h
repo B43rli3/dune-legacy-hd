@@ -21,6 +21,7 @@
 #include <misc/SDL3Compat.h>
 #include <GUI/Widget.h>
 #include <FileClasses/Animation.h>
+#include <HDUI.h>
 
 /// A widget for showning an animation
 class AnimationLabel : public Widget
@@ -42,6 +43,7 @@ public:
     */
     void setAnimation(Animation *newAnimation) {
         pAnim = newAnimation;
+        hdStartTicks = 0;
     };
 
     /**
@@ -61,6 +63,19 @@ public:
         }
 
         SDL_Texture* tex = pAnim->getFrameTexture();
+
+        if(isVisible() && !pAnim->getHDName().empty()) {
+            if(HDUI* pUI = HDUI::get()) {
+                // HD look: the painted version of the animation, in the size of the classic one
+                if(hdStartTicks == 0) {
+                    hdStartTicks = SDL_GetTicks();
+                }
+                const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y), static_cast<float>(getWidth(tex)), static_cast<float>(getHeight(tex)) };
+                if(pUI->drawAnimation(pAnim->getHDName(), rect, SDL_GetTicks() - hdStartTicks)) {
+                    return;
+                }
+            }
+        }
 
         if(isVisible()) {
             SDL_Rect dest = calcDrawingRect(tex, position.x, position.y);
@@ -85,6 +100,7 @@ public:
 
 private:
     Animation* pAnim;
+    Uint64 hdStartTicks = 0;    ///< when the HD animation started
 };
 
 #endif //ANIMATIONLABEL_H

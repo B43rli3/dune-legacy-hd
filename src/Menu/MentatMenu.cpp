@@ -20,11 +20,24 @@
 #include <globals.h>
 
 #include <FileClasses/GFXManager.h>
+#include <FileClasses/FileManager.h>
+#include <FileClasses/INIFile.h>
+#include <HDUI.h>
 
 #include <mmath.h>
 
 #include <algorithm>
+#include <cmath>
 #include <regex>
+
+/// the HD mentat of a house; rectangles in the virtual 640x400 screen
+struct MentatMenu::HDMentat {
+    sdl2::texture_ptr background;
+    sdl2::texture_ptr eyes;         ///< 5 frames side by side: normal, left, right, down, closed
+    sdl2::texture_ptr mouth;        ///< 5 frames side by side: closed, open 1-4
+    SDL_FRect eyesRect{};
+    SDL_FRect mouthRect{};
+};
 
 MentatMenu::MentatMenu(int newHouse)
  : MenuBase(), currentMentatTextIndex(-1), nextMentatTextSwitch(0)
@@ -172,6 +185,82 @@ MentatMenu::MentatMenu(int newHouse)
 
 MentatMenu::~MentatMenu() = default;
 
+MentatMenu::HDMentat* MentatMenu::getHDMentat() {
+    if(HDUI::get() == nullptr) {
+        return nullptr;
+    }
+    if(!bHDMentatLoaded) {
+        bHDMentatLoaded = true;
+        static const char* DIRS[] = { "harkonnen", "atreides", "ordos", "fremen", "sardaukar", "mercenary" };
+        const std::string dir = std::string("hd/ui/mentat/") + ((house >= 0 && house < NUM_HOUSES) ? DIRS[house] : "bene") + "/";
+        try {
+            if(pFileManager->exists(dir + "background.png")) {
+                auto hd = std::make_unique<HDMentat>();
+                hd->background = HDUI::loadImageTexture(dir + "background.png");
+                if(pFileManager->exists(dir + "mentat.ini")) {
+                    INIFile ini(pFileManager->openFile(dir + "mentat.ini").get());
+                    const auto readRect = [&ini](const std::string& section) {
+                        return SDL_FRect{ static_cast<float>(ini.getIntValue(section, "X")), static_cast<float>(ini.getIntValue(section, "Y")),
+                                          static_cast<float>(ini.getIntValue(section, "W")), static_cast<float>(ini.getIntValue(section, "H")) };
+                    };
+                    hd->eyesRect = readRect("Eyes");
+                    hd->mouthRect = readRect("Mouth");
+                    if(pFileManager->exists(dir + "eyes.png")) hd->eyes = HDUI::loadImageTexture(dir + "eyes.png");
+                    if(pFileManager->exists(dir + "mouth.png")) hd->mouth = HDUI::loadImageTexture(dir + "mouth.png");
+                }
+                pHDMentat = std::move(hd);
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: the HD mentat in %s could not be loaded: %s", dir.c_str(), e.what());
+            pHDMentat.reset();
+        }
+    }
+    return pHDMentat.get();
+}
+
+void MentatMenu::draw() {
+    const bool bHD = (getHDMentat() != nullptr);
+    if(bHD) {
+        // the dark menu backdrop also fills the bars around the 640x400 screen
+        HDUI::get()->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+    }
+    // in HD the painted eyes and mouth replace the classic animations (ring, book and shoulder are not used)
+    eyesAnim.setVisible(!bHD);
+    mouthAnim.setVisible(!bHD);
+    specialAnim.setVisible(!bHD);
+    MenuBase::draw();
+}
+
+bool MentatMenu::drawHDBackground() {
+    HDMentat* pHD = getHDMentat();
+    if(pHD == nullptr) {
+        return Window::drawHDBackground();
+    }
+
+    const SDL_FRect screen = { static_cast<float>(getPosition().x), static_cast<float>(getPosition().y), static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+    SDL_RenderTexture(renderer, pHD->background.get(), nullptr, &screen);
+
+    // eyes and mouth follow the classic animations frame by frame (blinking, looking at the mouse, talking)
+    const auto drawFrame = [&screen](SDL_Texture* pSheet, const SDL_FRect& rect, unsigned int frame) {
+        if(pSheet == nullptr || rect.w <= 0.0f || rect.h <= 0.0f) {
+            return;
+        }
+        float tw = 0.0f, th = 0.0f;
+        SDL_GetTextureSize(pSheet, &tw, &th);
+        const float fw = tw / 5.0f;
+        const SDL_FRect src = { fw * static_cast<float>(std::min(frame, 4u)), 0.0f, fw, th };
+        const SDL_FRect dest = { screen.x + rect.x, screen.y + rect.y, rect.w, rect.h };
+        SDL_RenderTexture(renderer, pSheet, &src, &dest);
+    };
+    if(eyesAnim.getAnimation() != nullptr) {
+        drawFrame(pHD->eyes.get(), pHD->eyesRect, eyesAnim.getAnimation()->getCurrentFrameNumber());
+    }
+    if(mouthAnim.getAnimation() != nullptr) {
+        drawFrame(pHD->mouth.get(), pHD->mouthRect, mouthAnim.getAnimation()->getCurrentFrameNumber());
+    }
+    return true;
+}
+
 void MentatMenu::setText(const std::string& text) {
     std::regex rgx("[^\\.\\!\\?]*[\\.\\!\\?]\\s?");
     mentatTexts = std::vector<std::string>(std::sregex_token_iterator(text.begin(), text.end(), rgx), std::sregex_token_iterator());
@@ -228,8 +317,9 @@ void MentatMenu::update() {
     const Point mouse(drawnMouseX - getPosition().x, drawnMouseY - getPosition().y);
     bool bPressed = (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_MASK(SDL_BUTTON_LEFT));
 
-    const Point eyesPos = windowWidget.getWidgetPosition(&eyesAnim);
-    const Point& eyesSize = eyesAnim.getSize();
+    const HDMentat* pHD = getHDMentat();
+    const Point eyesPos = (pHD != nullptr) ? Point(lround(pHD->eyesRect.x), lround(pHD->eyesRect.y)) : windowWidget.getWidgetPosition(&eyesAnim);
+    const Point eyesSize = (pHD != nullptr) ? Point(lround(pHD->eyesRect.w), lround(pHD->eyesRect.h)) : eyesAnim.getSize();
     const Point eyesCenter = eyesPos + eyesSize/2;
     const Point mouseEyePos = mouse - eyesCenter;
 
@@ -249,8 +339,8 @@ void MentatMenu::update() {
         eyesAnim.getAnimation()->setFrameOverride(MentatEyesClosed);
     }
 
-    const Point mouthPos = windowWidget.getWidgetPosition(&mouthAnim);
-    const Point& mouthSize = mouthAnim.getSize();
+    const Point mouthPos = (pHD != nullptr) ? Point(lround(pHD->mouthRect.x), lround(pHD->mouthRect.y)) : windowWidget.getWidgetPosition(&mouthAnim);
+    const Point mouthSize = (pHD != nullptr) ? Point(lround(pHD->mouthRect.w), lround(pHD->mouthRect.h)) : mouthAnim.getSize();
     const Point mouthCenter = mouthPos + mouthSize/2;
     const Point mouseMouthPos = mouse - mouthCenter;
 
@@ -290,7 +380,9 @@ void MentatMenu::drawSpecificStuff() {
         } break;
     }
 
-    shoulderAnim.draw(shoulderPos);
+    if(getHDMentat() == nullptr) {
+        shoulderAnim.draw(shoulderPos);
+    }
     textLabel.draw(Point(10,5) + getPosition());
 }
 

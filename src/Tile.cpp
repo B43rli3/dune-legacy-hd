@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <Tile.h>
+#include <HDUI.h>
 
 #include <cmath>
 
@@ -641,6 +642,10 @@ void Tile::blitSelectionRects(int xPos, int yPos) const {
 
             if (pObject->isSelectedByOtherPlayer()) {
                 pObject->drawOtherPlayerSelectionBox();
+            }
+
+            if (!pObject->isSelected() && objectID == HDUI::hoveredObjectID && HDUI::get() != nullptr) {
+                pObject->drawHDHover();
             }
         }
     };

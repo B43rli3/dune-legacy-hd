@@ -291,6 +291,8 @@ public:
     /// HD look: selection ring on the ground, drawn right before the unit itself so it lies under the unit
     void drawHDSelectionRing() const;
 
+    void drawHDHover() override;
+
 protected:
 
     SDL_Rect drawSelectionBoxGraphic(SDL_Texture* selectionBox) const;
