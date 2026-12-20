@@ -494,7 +494,36 @@ SDL_Color HDUI::getGlowColor(int house) const {
     return getColor("sand_hi");
 }
 
+const char* HDUI::getHudIconName(HDIcon icon) {
+    switch(icon) {
+        case HDIcon::Move:          return "icons/move";
+        case HDIcon::Attack:        return "icons/attack";
+        case HDIcon::Capture:       return "icons/capture";
+        case HDIcon::CarryallDrop:  return "icons/carryalldrop";
+        case HDIcon::Return:        return "icons/return";
+        case HDIcon::Deploy:        return "icons/deploy";
+        case HDIcon::Destruct:      return "icons/destruct";
+        case HDIcon::Repair:        return "icons/repair";
+        case HDIcon::Guard:         return "icons/guard";
+        case HDIcon::AreaGuard:     return "icons/areaguard";
+        case HDIcon::Stop:          return "icons/stop";
+        case HDIcon::Ambush:        return "icons/ambush";
+        case HDIcon::Hunt:          return "icons/hunt";
+        case HDIcon::Retreat:       return "icons/retreat";
+        default:                    return nullptr;
+    }
+}
+
 void HDUI::drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed) {
+    if(const char* hudName = getHudIconName(icon)) {
+        // HUD variant A: engraved brass command symbols (Grafik), square and centered
+        if(const HudArt* pArt = getHudArt(hudName)) {
+            const float side = std::min(rect.w, rect.h);
+            const SDL_FRect dest = { rect.x + (rect.w - side) / 2.0f, rect.y + (rect.h - side) / 2.0f, side, side };
+            drawHud(hudName, dest, dimmed ? SDL_Color{ 120, 120, 120, 150 } : SDL_Color{ 255, 255, 255, 255 });
+            return;
+        }
+    }
     const float side = std::min(rect.w, rect.h);
     const int pixelSize = std::max(8, static_cast<int>(std::lround(side * physicalScale())));
     const int key = static_cast<int>(icon) * 10000 + pixelSize;
@@ -749,4 +778,100 @@ bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 
     const SDL_FRect src = { fw * static_cast<float>(frame % pAnim->columns), fh * static_cast<float>(frame / pAnim->columns), fw, fh };
     SDL_RenderTexture(renderer, pAnim->tex.get(), &src, &rect);
     return true;
+}
+
+const HDUI::HudArt* HDUI::getHudArt(const std::string& name) {
+    auto iter = hudArt.find(name);
+    if(iter == hudArt.end()) {
+        std::unique_ptr<HudArt> art;
+        const std::string base = "hd/ui/hud/" + name;
+        try {
+            if(pFileManager->exists(base + ".png")) {
+                art = std::make_unique<HudArt>();
+                art->tex = loadTexture(base + ".png");
+                if(pFileManager->exists(base + ".ini")) {
+                    INIFile ini(pFileManager->openFile(base + ".ini").get());
+                    const std::string section = ini.hasSection("NineSlice") ? "NineSlice" : "Animation";
+                    art->scale = std::max(0.25f, static_cast<float>(ini.getDoubleValue(section, "Scale", 4.0)));
+                    art->border = std::max(0.0f, static_cast<float>(ini.getDoubleValue("NineSlice", "Border", 0.0)));
+                    art->content = std::max(0.0f, static_cast<float>(ini.getDoubleValue("NineSlice", "Content", 0.0)));
+                    art->tile = ini.getBoolValue("NineSlice", "Tile", false);
+                    art->frames = std::max(1, ini.getIntValue("Animation", "Frames", 1));
+                    art->columns = std::clamp(ini.getIntValue("Animation", "Columns", art->frames), 1, art->frames);
+                    art->fps = std::max(0.1f, static_cast<float>(ini.getDoubleValue("Animation", "FPS", 8.0)));
+                    art->loop = ini.getBoolValue("Animation", "Loop", true);
+                }
+                float tw = 0.0f, th = 0.0f;
+                SDL_GetTextureSize(art->tex.get(), &tw, &th);
+                art->w = tw / art->scale;
+                art->h = th / art->scale;
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: HUD art %s could not be loaded: %s", name.c_str(), e.what());
+            art.reset();
+        }
+        iter = hudArt.emplace(name, std::move(art)).first;
+    }
+    return iter->second.get();
+}
+
+bool HDUI::drawHud(const std::string& name, const SDL_FRect& rect, SDL_Color color, float borderScale) {
+    const HudArt* pArt = getHudArt(name);
+    if(pArt == nullptr) {
+        return false;
+    }
+    SDL_Texture* pTex = pArt->tex.get();
+    SDL_SetTextureColorMod(pTex, color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(pTex, color.a);
+    if(pArt->border > 0.0f) {
+        // the border in texture pixels; the drawn border is border * borderScale logical pixels, never more than half the rect
+        const float srcBorder = pArt->border * pArt->scale;
+        const float drawScale = std::min({ borderScale / pArt->scale, rect.w / (2.0f * srcBorder), rect.h / (2.0f * srcBorder) });
+        if(pArt->tile) {
+            SDL_RenderTexture9GridTiled(renderer, pTex, nullptr, srcBorder, srcBorder, srcBorder, srcBorder, drawScale, &rect, drawScale);
+        } else {
+            SDL_RenderTexture9Grid(renderer, pTex, nullptr, srcBorder, srcBorder, srcBorder, srcBorder, drawScale, &rect);
+        }
+    } else {
+        SDL_RenderTexture(renderer, pTex, nullptr, &rect);
+    }
+    SDL_SetTextureColorMod(pTex, 255, 255, 255);
+    SDL_SetTextureAlphaMod(pTex, 255);
+    return true;
+}
+
+bool HDUI::drawHudAnimation(const std::string& name, const SDL_FRect& rect, SDL_Color color) {
+    const HudArt* pArt = getHudArt(name);
+    if(pArt == nullptr) {
+        return false;
+    }
+    int frame = static_cast<int>(static_cast<float>(SDL_GetTicks()) * pArt->fps / 1000.0f);
+    frame = pArt->loop ? (frame % pArt->frames) : std::min(frame, pArt->frames - 1);
+    float tw = 0.0f, th = 0.0f;
+    SDL_GetTextureSize(pArt->tex.get(), &tw, &th);
+    const int rows = (pArt->frames + pArt->columns - 1) / pArt->columns;
+    const float fw = tw / static_cast<float>(pArt->columns);
+    const float fh = th / static_cast<float>(rows);
+    const SDL_FRect src = { fw * static_cast<float>(frame % pArt->columns), fh * static_cast<float>(frame / pArt->columns), fw, fh };
+    SDL_SetTextureColorMod(pArt->tex.get(), color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(pArt->tex.get(), color.a);
+    SDL_RenderTexture(renderer, pArt->tex.get(), &src, &rect);
+    SDL_SetTextureColorMod(pArt->tex.get(), 255, 255, 255);
+    SDL_SetTextureAlphaMod(pArt->tex.get(), 255);
+    return true;
+}
+
+std::string HDUI::getHudHouseName(int house) {
+    if(house < 0) {
+        house = (pLocalHouse != nullptr) ? pLocalHouse->getHouseID() : HOUSE_HARKONNEN;
+    }
+    switch(house) {
+        case HOUSE_ATREIDES:    return "atreides";
+        case HOUSE_ORDOS:       return "ordos";
+        case HOUSE_FREMEN:      return "fremen";
+        case HOUSE_SARDAUKAR:   return "sardaukar";
+        case HOUSE_MERCENARY:   return "mercenary";
+        case HOUSE_HARKONNEN:
+        default:                return "harkonnen";
+    }
 }

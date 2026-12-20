@@ -51,7 +51,7 @@ public:
 
         /// height of the part below the picture (80 pixels); the HD interface starts lower, below the credits and power rows
         static int getMainHeight() {
-            return getRendererHeight() - 80 - ((HDUI::get() != nullptr) ? 162 : 148);
+            return getRendererHeight() - 80 - ((HDUI::get() != nullptr) ? 178 : 148);
         }
 };
 

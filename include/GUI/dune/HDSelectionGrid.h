@@ -66,12 +66,18 @@ public:
         const int shown = bOverflow ? capacity - 1 : static_cast<int>(units.size());
         const int hovered = getCellAt(lastMouse.x, lastMouse.y);
 
+        // HUD variant A: the cards lie on a leather card in a brass frame (Grafik)
+        pUI->drawHud("card_frame", SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
+                                              static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f }, SDL_Color{ 255, 255, 255, 255 }, 0.4f);
+
         for(int i = 0; i < shown; i++) {
             ObjectBase* pObject = units[i];
             const SDL_FRect cell = getCellRect(position, i);
             SDL_Color glow = pUI->getGlowColor();
             glow.a = (i == hovered) ? 255 : 90;
-            pUI->drawPart((i == hovered) ? HDUI::SlotHover : HDUI::SlotNormal, cell, glow);
+            if(!pUI->drawHud((i == hovered) ? "slot_frame_hover" : "slot_frame_normal", cell, SDL_Color{ 255, 255, 255, 255 }, 0.35f)) {
+                pUI->drawPart((i == hovered) ? HDUI::SlotHover : HDUI::SlotNormal, cell, glow);
+            }
 
             const SDL_FRect pic = { cell.x + 2.0f, cell.y + 2.0f, cell.w - 4.0f, cell.h - 7.0f };
             if(SDL_Texture* pTexture = HDItemPictures::get(pObject->getItemID(), pObject->getOwner()->getHouseID())) {
@@ -87,7 +93,9 @@ public:
 
         if(bOverflow) {
             const SDL_FRect cell = getCellRect(position, capacity - 1);
-            pUI->drawPart(HDUI::SlotNormal, cell, SDL_Color{ 0, 0, 0, 0 });
+            if(!pUI->drawHud("slot_frame_normal", cell, SDL_Color{ 255, 255, 255, 255 }, 0.35f)) {
+                pUI->drawPart(HDUI::SlotNormal, cell, SDL_Color{ 0, 0, 0, 0 });
+            }
             const std::string more = "+" + std::to_string(units.size() - shown);
             pUI->drawText(more, HDUI::Title, 10.0f, pUI->getColor("text"), cell, HDUI::Align::Center);
         }

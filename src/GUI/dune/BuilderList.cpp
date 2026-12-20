@@ -326,7 +326,15 @@ void BuilderList::drawHD(Point position) {
                 if(bUnavailable) glow.a = 0;
                 else if(bReady) glow.a = static_cast<Uint8>(150.0f + 105.0f * readyPulse);  // ready: the edge breathes
                 else glow.a = static_cast<Uint8>(110.0f + 145.0f * fade);
-                pUI->drawPart(part, slot, glow);
+                // HUD variant A: brass slot frames (Grafik); the ready frame carries the house color
+                std::string frameArt = "slot_frame_normal";
+                if(bUnavailable) frameArt = "slot_frame_disabled";
+                else if(bReady) frameArt = "slot_frame_active_" + HDUI::getHudHouseName();
+                else if(bHovered && mouseLeftButton == i) frameArt = "slot_frame_pressed";
+                else if(bHovered) frameArt = "slot_frame_hover";
+                if(!pUI->drawHud(frameArt, slot, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) {
+                    pUI->drawPart(part, slot, glow);
+                }
 
                 // the picture inside the slot, a little smaller so the metal edge stays visible
                 SDL_Texture* pHDPicture = HDItemPictures::get(buildItem.itemID, pBuilder->getOwner()->getHouseID());
@@ -403,7 +411,7 @@ void BuilderList::drawHD(Point position) {
                 // hotkey plate at the left end of the price strip (Q W E / A S D / Z X C)
                 if(const std::string hotkey = getHotkeyName(i - currentListPos); !hotkey.empty()) {
                     const SDL_FRect keyPlate = { strip.x + 1.0f, strip.y + 1.5f, 9.0f, 9.0f };
-                    pUI->drawPart(HDUI::PlateSand, keyPlate);
+                    if(!pUI->drawHud("hotkey_plate", keyPlate, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) pUI->drawPart(HDUI::PlateSand, keyPlate);
                     pUI->drawText(hotkey, HDUI::Title, 7.0f, pUI->getColor("text_sand"), keyPlate, HDUI::Align::Center);
                 }
 
@@ -454,7 +462,7 @@ void BuilderList::drawHD(Point position) {
                 if(buildItem.num > 0) {
                     // queue count in a small sand plate at the top right
                     const SDL_FRect plate = { slot.x + slot.w - 16.0f, slot.y + 3.0f, 13.0f, 12.0f };
-                    pUI->drawPart(HDUI::PlateSand, plate);
+                    if(!pUI->drawHud("hotkey_plate", plate, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) pUI->drawPart(HDUI::PlateSand, plate);
                     pUI->drawText(std::to_string(buildItem.num), HDUI::Title, 11.0f, pUI->getColor("text_sand"), plate, HDUI::Align::Center);
                 }
             }

@@ -39,7 +39,11 @@
 namespace {
     // HD side bar layout (logical pixels): margin to the side bar edges, top of the object interface
     constexpr int HD_SIDE_MARGIN = 4;
-    constexpr int HD_CONTAINER_Y = 160;
+    constexpr int HD_CONTAINER_Y = 176;
+    constexpr int HD_FOOTER = 34;           ///< at the foot of the side bar (below the build list): the house crest on a sandstone plate (HUD art)
+    constexpr int HD_RADAR_Y = 5;           ///< the radar sits a little lower and centered, so its brass bezel fits in the side bar
+    constexpr float HD_CREDITS_Y = 144.0f;
+    constexpr float HD_POWER_Y = 163.0f;
 
     /// "OPTIONEN" -> "Optionen" (the translations only have the classic upper case words)
     std::string titleCase(std::string s) {
@@ -67,12 +71,14 @@ GameInterface::GameInterface() : Window(0,0,0,0) {
     topBar.setTexture(pTopBarTex);
     windowWidget.addWidget(&topBar,Point(0,0),Point(getWidth(pTopBarTex),getHeight(pTopBarTex) - 12));
     topBar.setHDExtraHeight(12);    // the map starts below the classic decorative edge: no black gap in the HD look
+    topBar.setHDHudArt("sidebar_frame", 0.5f);  // HUD variant A: tooled leather in a sandstone and brass frame
 
     // side bar
     SDL_Texture* pSideBarTex = pGFXManager->getUIGraphic(UI_SideBar, pLocalHouse->getHouseID());
     sideBar.setTexture(pSideBarTex);
     SDL_Rect dest = calcAlignedDrawingRect(pSideBarTex, HAlign::Right, VAlign::Top);
     windowWidget.addWidget(&sideBar, dest);
+    sideBar.setHDHudArt("sidebar_frame", 0.5f);
 
     // add buttons
     windowWidget.addWidget(&topBarHBox,Point(5,5),
@@ -249,7 +255,7 @@ void GameInterface::drawHDIndicators() {
     const float rowW = static_cast<float>(sideBar.getSize().x - 2 * HD_SIDE_MARGIN);
 
     // power row: label on the left, bar with a mark at "exactly enough" (half) on the right
-    const SDL_FRect powerRow = { rowX, 148.0f, rowW, 9.0f };
+    const SDL_FRect powerRow = { rowX, HD_POWER_Y, rowW, 9.0f };
     pUI->drawText(_("Power"), HDUI::Body, 8.0f, pUI->getColor("text_dim"), SDL_FRect{ powerRow.x + 5.0f, powerRow.y - 1.0f, 40.0f, powerRow.h + 2.0f }, HDUI::Align::Left);
     const SDL_FRect powerTrack = { powerRow.x + 42.0f, powerRow.y + 2.0f, powerRow.w - 47.0f, 5.0f };
     drawBar(powerTrack, power, powerColor);
@@ -289,10 +295,12 @@ void GameInterface::drawHDIndicators() {
     }
 
     // dark field, "Credits" label and Rajdhani digits in fixed cells (0.55 em), so the counter does not wobble
-    const SDL_FRect field = { rowX, 129.0f, rowW, 16.0f };
+    const SDL_FRect field = { rowX, HD_CREDITS_Y, rowW, 16.0f };
     SDL_Color glow = pUI->getGlowColor();
     glow.a = static_cast<Uint8>(70.0f + 150.0f * std::abs(hdCreditsFlash));
-    pUI->drawPart(HDUI::Field, field, glow);
+    if(!pUI->drawHud("field_frame", field, SDL_Color{ 255, 255, 255, 255 }, 0.5f)) {
+        pUI->drawPart(HDUI::Field, field, glow);
+    }
     pUI->drawText(_("Credits"), HDUI::Body, 9.0f, pUI->getColor("text_dim"), SDL_FRect{ field.x + 5.0f, field.y, field.w, field.h }, HDUI::Align::Left);
 
     SDL_Color digitColor = pUI->getColor("text");
@@ -313,6 +321,13 @@ void GameInterface::drawHDIndicators() {
 
     // spice storage: a thin bar along the lower edge of the credits field
     drawBar(SDL_FRect{ field.x + 3.0f, field.y + field.h - 4.0f, field.w - 6.0f, 3.0f }, spice, spiceColor);
+
+    // footer: sandstone plate with the crest of the house in the middle, like a seal at the foot of the war table
+    const float footerY = static_cast<float>(sideBar.getLastPosition().y + sideBar.getSize().y - HD_FOOTER - 1);
+    const SDL_FRect header = { rowX + 4.0f, footerY + 6.0f, rowW - 8.0f, static_cast<float>(HD_FOOTER) - 10.0f };
+    pUI->drawHud("header", header);
+    constexpr float CREST = 31.0f;
+    pUI->drawHud("crest_" + HDUI::getHudHouseName(), SDL_FRect{ header.x + (header.w - CREST) / 2.0f, footerY + 1.5f, CREST, CREST });
 }
 
 SDL_Rect GameInterface::getObjectContainerRect() const {
@@ -330,6 +345,11 @@ void GameInterface::applyLayout() {
     const int buttonHeight = std::max(ornithopterSelectButton.getMinimumSize().y, (layoutHD == 1) ? 24 : 36);
     const Point buttonSize((layoutHD == 1) ? rect.w : sideBar.getSize().x - 25, buttonHeight);
     windowWidget.setWidgetGeometry(&ornithopterSelectButton, Point(rect.x, (layoutHD == 1) ? rect.y : 146), buttonSize);
+
+    const int sideX = getRendererWidth() - sideBar.getSize().x;
+    const Point radarSize = radarView.getMinimumSize();
+    const Point radarPos = (layoutHD == 1) ? Point(sideX + (sideBar.getSize().x - radarSize.x) / 2, HD_RADAR_Y) : Point(sideX + SIDEBAR_COLUMN_WIDTH, 0);
+    windowWidget.setWidgetGeometry(&radarView, radarPos, radarSize);
 
     // the object interface is built for one layout: make it again at the new place
     removeOldContainer();

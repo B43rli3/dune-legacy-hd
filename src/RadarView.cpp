@@ -96,14 +96,23 @@ int RadarView::getMapSizeY() const {
 
 void RadarView::draw(Point position)
 {
-    if(HDUI* pUI = HDUI::get()) {
+    HDUI* pUI = HDUI::get();
+    const SDL_FRect hdFrame = { static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
+                                static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f };
+    const bool bBezel = (pUI != nullptr) && (pUI->getHudArt("radar_bezel") != nullptr);
+    if(bBezel) {
+        // HUD variant A: dark backing, the brass bezel goes on top after the map
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(renderer, 12, 9, 6, 255);
+        SDL_RenderFillRect(renderer, &hdFrame);
+    } else if(pUI != nullptr) {
         // HD look: the radar sits in a dark field with a faint house glow
         SDL_Color glow = pUI->getGlowColor();
         glow.a = 110;
-        pUI->drawPart(HDUI::Field, SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
-                                              static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f }, glow);
+        pUI->drawPart(HDUI::Field, hdFrame, glow);
     }
     SDL_Rect radarPosition = { position.x + RADARVIEW_BORDERTHICKNESS, position.y + RADARVIEW_BORDERTHICKNESS, RADARWIDTH, RADARHEIGHT};
+    const SDL_FRect radarFRect = { static_cast<float>(radarPosition.x), static_cast<float>(radarPosition.y), static_cast<float>(radarPosition.w), static_cast<float>(radarPosition.h) };
 
     switch(currentRadarMode) {
         case RadarMode::RadarOff:
@@ -113,8 +122,12 @@ void RadarView::draw(Point position)
 
             RadarScaleInfo scaleInfo = calculateScaleAndOffsets(mapSizeX, mapSizeY);
 
-            if(HDUI::get() != nullptr) {
+            if(pUI != nullptr) {
                 drawHD(radarPosition, scaleInfo, mapSizeX, mapSizeY);
+                if(currentRadarMode == RadarMode::RadarOff) {
+                    // no radar station: a faint static over the dark map, like a screen without signal
+                    pUI->drawHudAnimation("radar_noise", radarFRect, SDL_Color{ 255, 255, 255, 70 });
+                }
                 break;
             }
 
@@ -168,6 +181,9 @@ void RadarView::draw(Point position)
 
         case RadarMode::AnimationRadarOff:
         case RadarMode::AnimationRadarOn: {
+            if(pUI != nullptr && pUI->drawHudAnimation("radar_noise", radarFRect)) {
+                break;  // HD static while the radar switches on or off
+            }
             SDL_Rect source = calcSpriteSourceRect( radarStaticAnimation,
                                                     animFrame % NUM_STATIC_ANIMATIONS_PER_ROW,
                                                     NUM_STATIC_ANIMATIONS_PER_ROW,
@@ -180,6 +196,10 @@ void RadarView::draw(Point position)
                                                     (NUM_STATIC_FRAMES + NUM_STATIC_ANIMATIONS_PER_ROW - 1) / NUM_STATIC_ANIMATIONS_PER_ROW);
             sdl3::renderTexture(renderer, radarStaticAnimation, &source, &dest);
         } break;
+    }
+
+    if(bBezel) {
+        pUI->drawHud("radar_bezel", SDL_FRect{ radarFRect.x - 4.0f, radarFRect.y - 4.0f, radarFRect.w + 8.0f, radarFRect.h + 8.0f }, SDL_Color{ 255, 255, 255, 255 }, 0.55f);
     }
 }
 

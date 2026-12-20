@@ -20,6 +20,7 @@
 #include <globals.h>
 #include <misc/MemoryLog.h>
 #include <Colors.h>
+#include <HDUI.h>
 
 #include <algorithm>
 #include <cmath>
@@ -246,6 +247,7 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     const Uint64 now = SDL_GetTicks();
     pings.erase(std::remove_if(pings.begin(), pings.end(), [now](const Ping& ping) { return now - ping.start > PING_TIME; }), pings.end());
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    HDUI* pUI = HDUI::get();
     for(const Ping& ping : pings) {
         const float t = static_cast<float>(now - ping.start) / 1000.0f;
         const float cx = originX + (ping.x + 0.5f) * s;
@@ -258,6 +260,9 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
             const float local = std::fmod(rt, 1.0f);
             const float radius = 2.0f + local * 9.0f;
             const Uint8 alpha = static_cast<Uint8>(230.0f * (1.0f - local) * std::clamp(3.0f - t, 0.0f, 1.0f));
+            if(pUI != nullptr && pUI->drawHud("ping", SDL_FRect{ cx - radius, cy - radius, 2.0f * radius, 2.0f * radius }, SDL_Color{ ping.color.r, ping.color.g, ping.color.b, alpha })) {
+                continue;   // HUD variant A: the painted ring (Grafik), tinted
+            }
             constexpr int SEGMENTS = 24;
             SDL_FPoint points[SEGMENTS + 1];
             SDL_SetRenderDrawColor(renderer, ping.color.r, ping.color.g, ping.color.b, alpha);
