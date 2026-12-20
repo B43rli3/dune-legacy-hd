@@ -159,7 +159,7 @@ def windows_release_build(msys):
     shell = msys / "usr/bin/bash.exe"
     env = dict(os.environ, MSYSTEM="UCRT64", CHERE_INVOKING="1")
     for command in (f"cmake -S . -B build-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_TESTS=OFF "
-                    f"-DDUNELEGACY_BUILD_HD_TOOLS=OFF",
+                    f"-DDUNELEGACY_BUILD_HD_TOOLS=OFF -DCMAKE_EXE_LINKER_FLAGS=-Wl,-s,--no-insert-timestamp",   # stripped, without build time
                     "cmake --build build-package"):
         print(command)
         result = subprocess.run([str(shell), "-lc", command], cwd=ROOT, env=env, capture_output=True, text=True,
@@ -207,7 +207,8 @@ def windows(args):
     copy_data(stage)
     copy_texts(stage, "windows")
     shutil.copyfile(build / "bin/dunelegacy.exe", stage / "dunelegacy.exe")
-    run(msys / "ucrt64/bin/strip.exe", stage / "dunelegacy.exe")
+    if not args.release:
+        run(msys / "ucrt64/bin/strip.exe", stage / "dunelegacy.exe")   # strip writes the time into the exe
     dlls = windows_dlls(stage / "dunelegacy.exe", msys / "ucrt64")
     for dll in dlls:
         shutil.copyfile(dll, stage / dll.name)
