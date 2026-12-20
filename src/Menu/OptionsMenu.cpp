@@ -210,6 +210,7 @@ OptionsMenu::OptionsMenu() : MenuBase()
     playSFXCheckbox.setChecked(settings.audio.playSFX);
     playSFXCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
     audioHBox.addWidget(&playSFXCheckbox, 240);
+    audioHBox.addWidget(HSpacer::create(40));
     playMusicCheckbox.setText(_("Play Music"));
     playMusicCheckbox.setChecked(settings.audio.playMusic);
     playMusicCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
@@ -223,6 +224,7 @@ OptionsMenu::OptionsMenu() : MenuBase()
     playCreditsSFXCheckbox.setChecked(settings.audio.playCreditsSFX);
     playCreditsSFXCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
     audioHBox2.addWidget(&playCreditsSFXCheckbox, 240);
+    audioHBox2.addWidget(HSpacer::create(40));
     screenShakeCheckbox.setText(_("Screen shake"));
     screenShakeCheckbox.setChecked(settings.video.screenShake);
     screenShakeCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
