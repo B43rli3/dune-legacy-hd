@@ -33,6 +33,8 @@
 #include <string>
 #include <unordered_map>
 
+class House;
+
 /**
     HD user interface kit (UI concept package U2): dark metal, sandstone plates and a glowing edge in the house color.
 
@@ -153,6 +155,9 @@ public:
 
     /// a color of the style ("text", "text_dim", "sand_hi", "ok", "warn", "bad", ...); white if unknown
     SDL_Color getColor(const std::string& name) const;
+
+    /// selection/hover color for an object owned by owner: own = ok (green), allied team = ally (yellow), enemy = bad (red)
+    SDL_Color getRelationColor(const House* owner) const;
 
     /// glow color of a house (HOUSETYPE); house < 0 = the local player's house in a game, a neutral sand glow elsewhere
     SDL_Color getGlowColor(int house = -1) const;
