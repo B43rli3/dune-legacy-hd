@@ -63,8 +63,13 @@ namespace {
         float devilTime;
         float heatSpots[PostPass::MAX_HEAT][4];
         float devils[PostPass::MAX_DEVILS][4];
+        float emberCount;
+        float emberGlow;
+        float bloomGlow;
+        float unused2;
+        float embers[PostPass::MAX_EMBERS][4];
     };
-    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 128 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS)),
+    static_assert((sizeof(BrightUniforms) == 16) && (sizeof(BlurUniforms) == 16) && (sizeof(GradeUniforms) == 144 + 16 * (PostPass::MAX_WAVES + PostPass::MAX_HEAT + PostPass::MAX_DEVILS + PostPass::MAX_EMBERS)),
                   "must match the shaders");
 
     constexpr int GLOW_ROWS = 360;
@@ -110,6 +115,53 @@ namespace {
         }
         return texture;
     }
+}
+
+PostPass::Look PostPass::lookFor(Mood mood) {
+    Look look;
+    switch(mood) {
+        case Mood::Morning: {       // cool and fresh, soft shadows
+            look.tint[0] = 0.97f; look.tint[1] = 1.0f; look.tint[2] = 1.04f;
+            look.saturation = 0.98f;
+            look.contrast = 0.2f;
+            look.vignette = 0.20f;
+        } break;
+        case Mood::Evening: {       // low golden sun, deeper colors
+            look.tint[0] = 1.09f; look.tint[1] = 0.97f; look.tint[2] = 0.87f;
+            look.saturation = 1.10f;
+            look.contrast = 0.27f;
+            look.vignette = 0.30f;
+        } break;
+        case Mood::Haze: {          // dust in the air, flat light, more veils
+            look.tint[0] = 1.04f; look.tint[1] = 0.99f; look.tint[2] = 0.92f;
+            look.saturation = 0.88f;
+            look.contrast = 0.08f;
+            look.vignette = 0.18f;
+            look.veil = 0.32f;
+        } break;
+        case Mood::Auto:
+        case Mood::Noon:
+        default: break;
+    }
+    return look;
+}
+
+PostPass::Mood PostPass::moodFromName(const std::string& name) {
+    if(name == "noon") return Mood::Noon;
+    if(name == "morning") return Mood::Morning;
+    if(name == "evening") return Mood::Evening;
+    if(name == "haze") return Mood::Haze;
+    return Mood::Auto;
+}
+
+PostPass::Mood PostPass::moodForMap(const std::string& key) {
+    Uint32 hash = 2166136261u;      // FNV-1a
+    for(const char c : key) {
+        hash = (hash ^ static_cast<Uint8>(c)) * 16777619u;
+    }
+    // noon is the most common, it is the look the units were made for
+    constexpr Mood moods[] = { Mood::Noon, Mood::Noon, Mood::Morning, Mood::Evening, Mood::Haze };
+    return moods[(hash >> 8) % (sizeof(moods) / sizeof(moods[0]))];
 }
 
 void PostPass::destroy() {
@@ -178,7 +230,7 @@ void PostPass::setGround(int mapWidth, int mapHeight, const std::vector<SDL_Colo
         destroy();      // the shader is bound to the texture with the old size
         groundWidth = mapWidth;
         groundHeight = mapHeight;
-    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g) && (a.b == b.b); })) {
+    } else if(std::equal(newGround.begin(), newGround.end(), ground.begin(), [](const SDL_Color& a, const SDL_Color& b) { return (a.r == b.r) && (a.g == b.g) && (a.b == b.b) && (a.a == b.a); })) {
         return;
     }
     ground = newGround;
@@ -191,6 +243,10 @@ void PostPass::setWaves(const std::vector<Wave>& newWaves) {
 
 void PostPass::setHeatSpots(const std::vector<Wave>& spots) {
     heatSpots.assign(spots.begin(), spots.begin() + std::min(spots.size(), static_cast<size_t>(MAX_HEAT)));
+}
+
+void PostPass::setEmbers(const std::vector<Wave>& newEmbers) {
+    embers.assign(newEmbers.begin(), newEmbers.begin() + std::min(newEmbers.size(), static_cast<size_t>(MAX_EMBERS)));
 }
 
 void PostPass::setDustDevils(const std::vector<Wave>& newDevils) {
@@ -258,7 +314,8 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
         { map.left, map.top }, { width / map.tilePixels, height / map.tilePixels }, { 1.0f / groundWidth, 1.0f / groundHeight },
         look.veil, look.heat, { static_cast<float>(drift[0]), static_cast<float>(drift[1]), static_cast<float>(drift[2]), static_cast<float>(drift[3]) },
         look.glitter, static_cast<float>(std::fmod(map.seconds, 1024.0)), storm * look.storm, static_cast<float>(waves.size()), {},
-        static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {}
+        static_cast<float>(heatSpots.size()), static_cast<float>(devils.size()), look.fireHeat, static_cast<float>(std::fmod(map.seconds, 1024.0)), {}, {},
+        static_cast<float>(embers.size()), look.emberGlow, look.bloomGlow, 0.0f, {}
     };
     const auto copy = [](const std::vector<Wave>& from, float (*to)[4]) {
         for(size_t i = 0; i < from.size(); i++) {
@@ -271,6 +328,7 @@ bool PostPass::render(SDL_Renderer* newRenderer, SDL_Texture*& scene, const SDL_
     copy(waves, gradeUniforms.waves);
     copy(heatSpots, gradeUniforms.heatSpots);
     copy(devils, gradeUniforms.devils);
+    copy(embers, gradeUniforms.embers);
     ok = ok && drawWith(grade, scene, spareScene, &gradeUniforms, sizeof(gradeUniforms));
 
     SDL_SetTextureBlendMode(scene, blendMode);

@@ -1574,6 +1574,37 @@ void Game::drawWorldZooming() {
     SDL_RenderTexture(renderer, zoomTexture, &source, &dest);
 }
 
+float Game::getEffectStrength() const {
+    return std::clamp(settings.video.effectStrength, 0, 150) / 100.0f;
+}
+
+void Game::applyLightMood() {
+    PostPass::Mood mood = PostPass::moodFromName(settings.video.lightMood);
+    if(mood == PostPass::Mood::Auto) {
+        const bool campaign = (gameInitSettings.getGameType() == GameType::Campaign);
+        const std::string key = campaign ? "campaign " + std::to_string(static_cast<int>(gameInitSettings.getHouseID())) + " " + std::to_string(gameInitSettings.getMission())
+                                         : gameInitSettings.getFilename();
+        mood = PostPass::moodForMap(key);
+    }
+    const PostPass::Look moodLook = PostPass::lookFor(mood);
+    for(int i = 0; i < 3; i++) {
+        postPass.look.tint[i] = moodLook.tint[i];
+    }
+    postPass.look.saturation = moodLook.saturation;
+    postPass.look.contrast = moodLook.contrast;
+    postPass.look.vignette = moodLook.vignette;
+    // the effects of the map get stronger or weaker together; the colors stay
+    const float strength = getEffectStrength();
+    postPass.look.veil = moodLook.veil * strength;
+    postPass.look.heat = moodLook.heat * strength;
+    postPass.look.glitter = moodLook.glitter * strength;
+    postPass.look.storm = std::min(1.0f, moodLook.storm * strength);
+    postPass.look.fireHeat = moodLook.fireHeat * strength;
+    postPass.look.emberGlow = moodLook.emberGlow * strength;
+    postPass.look.bloomGlow = moodLook.bloomGlow * strength;
+    SDL_Log("Light mood: %d, effect strength %d %%", static_cast<int>(mood), settings.video.effectStrength);
+}
+
 float Game::getSandStorm() const {
     if(!settings.video.sandStorms) {
         return 0.0f;
@@ -1676,7 +1707,11 @@ void Game::updatePostGround() {
             const bool hot = pTile->isRock() && !hidden && !pTile->hasAStructure();
             const int drawnType = pTile->getDrawnType();
             const Uint8 spice = hidden ? 0 : (drawnType == Terrain_ThickSpice) ? 255 : (drawnType == Terrain_Spice) ? 150 : 0;
-            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), static_cast<Uint8>(pTile->isRock() ? 110 : 255), spice, 255 });
+            const Uint8 bloom = (hidden || ((drawnType != Terrain_SpiceBloom) && (drawnType != Terrain_SpecialBloom))) ? 0 : 255;
+            // no flying sand under the fog either: the fog would show whether sand or rock lies below
+            const Uint8 flying = hidden ? 0 : pTile->isRock() ? 110 : 255;
+            ground.push_back({ static_cast<Uint8>(hot ? 255 : 0), flying, spice,
+                               static_cast<Uint8>(255 - bloom) });
         }
     }
     postPass.setGround(width, height, ground);
@@ -1807,6 +1842,9 @@ void Game::drawWorld()
     // the world is complete, what follows is fog and user interface
     if((particleSystem.getLightQuality() == LightQuality::High) && (SDL_GetRenderTarget(renderer) == screenTexture)) {
         constexpr Uint32 GROUND_INTERVAL = 16;      // game cycles
+        if(postGroundCycle == INVALID_GAMECYCLE) {
+            applyLightMood();
+        }
         if((postGroundCycle == INVALID_GAMECYCLE) || (gameCycleCount - postGroundCycle >= GROUND_INTERVAL)) {
             postGroundCycle = gameCycleCount;
             updatePostGround();
@@ -1819,7 +1857,7 @@ void Game::drawWorld()
         map.seconds = gameCycleCount / 62.0;        // stands still while the game is paused
         std::vector<PostPass::Wave> waves;
         for(const ParticleSystem::ShockWave& wave : particleSystem.getShockWaves(gameCycleCount)) {
-            waves.push_back({ wave.x, wave.y, wave.radius, wave.strength });
+            waves.push_back({ wave.x, wave.y, wave.radius, wave.strength * std::min(1.0f, getEffectStrength()) });
         }
         postPass.setWaves(waves);
         std::vector<PostPass::Wave> heatSpots;
@@ -1827,9 +1865,14 @@ void Game::drawWorld()
             heatSpots.push_back({ spot.x, spot.y, spot.radius, spot.strength });
         }
         postPass.setHeatSpots(heatSpots);
+        std::vector<PostPass::Wave> embers;
+        for(const ParticleSystem::HeatSpot& ember : particleSystem.getEmbers(gameCycleCount)) {
+            embers.push_back({ ember.x, ember.y, ember.radius, ember.strength });
+        }
+        postPass.setEmbers(embers);
         const float storm = getSandStorm();
         postPass.setStorm(storm);
-        postPass.setDustDevils(getDustDevils(1.0f - storm));
+        postPass.setDustDevils(getDustDevils(std::min(1.0f, getEffectStrength()) * (1.0f - storm)));
         postPass.render(renderer, screenTexture, SDL_FRect{ static_cast<float>(board.x), static_cast<float>(board.y),
                                                             static_cast<float>(board.w), static_cast<float>(board.h) }, map);
     }

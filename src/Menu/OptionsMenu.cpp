@@ -235,6 +235,42 @@ OptionsMenu::OptionsMenu() : MenuBase()
 
     mainVBox.addWidget(Spacer::create(), 0.2);
 
+    // HD look with light quality High: how strong sand, hot air, storms and embers are, and the colors of the daylight
+    effectsHBox.addWidget(Spacer::create(), 0.5);
+    effectsHBox.addWidget(Label::create(_("Effects")), 110);
+    effectStrengthDropDownBox.addEntry(_("Off"), 0);
+    effectStrengthDropDownBox.addEntry(_("Low"), 50);
+    effectStrengthDropDownBox.addEntry(_("Normal"), 100);
+    effectStrengthDropDownBox.addEntry(_("Strong"), 150);
+    {
+        const int strength = settings.video.effectStrength;
+        effectStrengthDropDownBox.setSelectedItem((strength <= 0) ? 0 : (strength <= 75) ? 1 : (strength <= 125) ? 2 : 3);
+    }
+    effectStrengthDropDownBox.setOnSelectionChange(std::bind(&OptionsMenu::onChangeOption, this, std::placeholders::_1));
+    effectsHBox.addWidget(&effectStrengthDropDownBox, 120);
+    effectsHBox.addWidget(HSpacer::create(20));
+    effectsHBox.addWidget(Label::create(_("Daylight")), 110);
+    {
+        const char* moods[] = { "auto", "noon", "morning", "evening", "haze" };
+        lightMoodDropDownBox.addEntry(_("Each map"), 0);
+        lightMoodDropDownBox.addEntry(_("Noon"), 1);
+        lightMoodDropDownBox.addEntry(_("Morning"), 2);
+        lightMoodDropDownBox.addEntry(_("Evening"), 3);
+        lightMoodDropDownBox.addEntry(_("Haze"), 4);
+        lightMoodDropDownBox.setSelectedItem(0);
+        for(int i = 0; i < 5; i++) {
+            if(settings.video.lightMood == moods[i]) {
+                lightMoodDropDownBox.setSelectedItem(i);
+            }
+        }
+    }
+    lightMoodDropDownBox.setOnSelectionChange(std::bind(&OptionsMenu::onChangeOption, this, std::placeholders::_1));
+    effectsHBox.addWidget(&lightMoodDropDownBox, 120);
+    effectsHBox.addWidget(Spacer::create(), 0.5);
+    mainVBox.addWidget(&effectsHBox, 0.01);
+
+    mainVBox.addWidget(Spacer::create(), 0.2);
+
     networkPortHBox.addWidget(Spacer::create(), 0.5);
     networkPortHBox.addWidget(Label::create(_("Port")), 190);
     portTextBox.setMaximumTextLength(5);
@@ -306,6 +342,8 @@ void OptionsMenu::onChangeOption(bool bInteractive) {
     bChanged |= (settings.general.playIntro != introCheckbox.isChecked());
     bChanged |= (settings.general.showTutorialHints != showTutorialHintsCheckbox.isChecked());
     bChanged |= (settings.video.screenShake != screenShakeCheckbox.isChecked());
+    bChanged |= (settings.video.effectStrength != effectStrengthDropDownBox.getSelectedEntryIntData());
+    bChanged |= (settings.video.lightMood != getSelectedLightMood());
 
     int selectedResolution = resolutionDropDownBox.getSelectedEntryIntData();
     if(selectedResolution >= 0) {
@@ -354,6 +392,10 @@ void OptionsMenu::onOptionsOK() {
     settings.general.playIntro = introCheckbox.isChecked();
     settings.general.showTutorialHints = showTutorialHintsCheckbox.isChecked();
     settings.video.screenShake = screenShakeCheckbox.isChecked();
+    if(effectStrengthDropDownBox.getSelectedEntryIntData() >= 0) {
+        settings.video.effectStrength = effectStrengthDropDownBox.getSelectedEntryIntData();
+    }
+    settings.video.lightMood = getSelectedLightMood();
 
     const PlayerFactory::PlayerData* pPlayerData = PlayerFactory::getByIndex(aiDropDownBox.getSelectedEntryIntData());
     settings.ai.campaignAI = ((pPlayerData != nullptr) ? pPlayerData->getPlayerClass() : DEFAULTAIPLAYERCLASS);
@@ -434,12 +476,20 @@ void OptionsMenu::onRestoreDefaults() {
     }
 }
 
+std::string OptionsMenu::getSelectedLightMood() const {
+    const char* moods[] = { "auto", "noon", "morning", "evening", "haze" };
+    const int index = lightMoodDropDownBox.getSelectedEntryIntData();
+    return ((index >= 0) && (index < 5)) ? moods[index] : "auto";
+}
+
 void OptionsMenu::saveConfiguration2File() {
     INIFile myINIFile(getConfigFilepath());
 
     myINIFile.setBoolValue("General","Play Intro",settings.general.playIntro);
     myINIFile.setBoolValue("General","Show Tutorial Hints",settings.general.showTutorialHints);
     myINIFile.setBoolValue("Video","Screen Shake",settings.video.screenShake);
+    myINIFile.setIntValue("Video","Effect Strength",settings.video.effectStrength);
+    myINIFile.setStringValue("Video","Light Mood",settings.video.lightMood);
 
     myINIFile.setIntValue("Video","Physical Width",settings.video.physicalWidth);
     myINIFile.setIntValue("Video","Physical Height",settings.video.physicalHeight);

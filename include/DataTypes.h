@@ -188,6 +188,8 @@ public:
         bool        hdEffects = true;   ///< particles, light and smoke on explosions and rockets
         int         lightQuality = -1;  ///< light of explosions and shots, see LightQuality in LightPass.h; -1 = automatic
         bool        screenShake = true; ///< the view shakes when something big explodes
+        std::string lightMood = "auto"; ///< auto, noon, morning, evening or haze (light quality High)
+        int         effectStrength = 100;   ///< percent, 0..150: sand, hot air, glitter, storms, shock waves, embers (light quality High)
         bool        sandStorms = true;  ///< now and then a sand storm darkens the sky (only a picture, light quality High)
     } video;
 

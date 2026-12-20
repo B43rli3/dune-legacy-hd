@@ -292,6 +292,12 @@ public:
     /// tells postPass where rock and sand are
     void updatePostGround();
 
+    /// colors of the daylight for this map, see PostPass::Mood and "Light Mood" in the settings; also the effect strength
+    void applyLightMood();
+
+    /// "Effect Strength" of the settings: 0 = no weather and no effects in the post pass, 1 = normal, up to 1.5
+    float getEffectStrength() const;
+
     /// strength of the sand storm now, 0 = none, 1 = strongest; only a picture
     float getSandStorm() const;
 

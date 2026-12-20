@@ -101,6 +101,9 @@ public:
     /// fires and explosions of the last draw(), strongest first
     const std::vector<HeatSpot>& getHeatSpots() const { return heatSpots; }
 
+    /// glowing embers where something was destroyed, visible on the screen at this game cycle, strongest first
+    std::vector<HeatSpot> getEmbers(Uint32 cycle) const;
+
     /// HD animation that replaces the classic graphic of this explosion, or nullptr
     static const HDSprite* getAnimation(Uint32 explosionID);
 
@@ -230,6 +233,15 @@ private:
     };
     std::vector<WaveStart>  waveStarts;     ///< oldest first
     std::vector<HeatSpot>   heatSpots;      ///< of the last draw()
+    struct Ember {
+        float  x, y;            ///< center in world pixels
+        float  radius;          ///< tiles
+        Uint32 birth;
+        Uint32 life;            ///< game cycles
+        int    parts;           ///< explosions in this spot, e.g. the tiles of a structure
+    };
+    std::vector<Ember>      embers;         ///< oldest first
+    void addEmbers(float x, float y, float radius, Uint32 cycle, Uint32 life);
     void addShockWave(float x, float y, float radius, float strength, Uint32 cycle);
 
     sdl2::texture_ptr       texture;
