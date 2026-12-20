@@ -26,6 +26,7 @@
 #include <GUI/VBox.h>
 #include <GUI/TextBox.h>
 #include <GUI/Spacer.h>
+#include <GUI/dune/HDPictureButton.h>
 
 #include <misc/string_util.h>
 #include <misc/draw_util.h>
@@ -50,9 +51,11 @@ public:
         buttonVBox.addWidget(Spacer::create());
 
         plusButton.setOnClick(std::bind(&DigitsTextBox::onIncrement, this));
+        plusButton.setHDArrow(-1);
         buttonVBox.addWidget(&plusButton, 0.0);
 
         minusButton.setOnClick(std::bind(&DigitsTextBox::onDecrement, this));
+        minusButton.setHDArrow(1);
         buttonVBox.addWidget(&minusButton, 0.0);
 
         buttonVBox.addWidget(Spacer::create());
@@ -231,8 +234,8 @@ private:
 
     TextBox         textBox;
     VBox            buttonVBox;
-    PictureButton   plusButton;
-    PictureButton   minusButton;
+    HDPictureButton plusButton;
+    HDPictureButton minusButton;
 
     std::function<void (bool)> pOnValueChange;
 

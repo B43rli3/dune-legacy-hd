@@ -21,10 +21,13 @@
 #include <misc/SDL3Compat.h>
 #include "Button.h"
 #include "GUIStyle.h"
+#include <HDUI.h>
 
 #include "RadioButtonManager.h"
 
 #include <string>
+#include <cmath>
+#include <algorithm>
 
 /// A class for a radio button implemented as a toggle button
 class RadioButton : public Button {
@@ -142,6 +145,11 @@ public:
             return;
         }
 
+        if(HDUI* pUI = HDUI::get()) {
+            drawHD(*pUI, position);
+            return;
+        }
+
         updateTextures();
 
         SDL_Texture* tex;
@@ -230,6 +238,48 @@ protected:
     }
 
 private:
+    /// HD look: round dark field with a sand dot, house-color ring on hover, Exo 2 text
+    void drawHD(HDUI& ui, Point position) {
+        const float h = static_cast<float>(getSize().y);
+        const float side = std::min(h, 18.0f);
+        const float cx = static_cast<float>(position.x) + 1.0f + side / 2.0f;
+        const float cy = static_cast<float>(position.y) + h / 2.0f;
+        const SDL_Color field = ui.getColor("field");
+        const SDL_Color steel = ui.getColor("steel");
+        SDL_Color ring = (isActive() || bHover) ? ui.getGlowColor() : steel;
+        drawDisc(cx, cy, side / 2.0f, ring);
+        drawDisc(cx, cy, side / 2.0f - 1.5f, field);
+        if(isChecked()) {
+            drawDisc(cx, cy, side * 0.25f, ui.getColor(isEnabled() ? "sand_hi" : "text_dim"));
+        }
+        const SDL_FRect textRect = { static_cast<float>(position.x) + side + 7.0f, static_cast<float>(position.y),
+                                     static_cast<float>(getSize().x) - side - 8.0f, h };
+        float sizePx = std::clamp(h * 0.62f, 11.0f, 15.0f);
+        const float width = ui.getTextWidth(text, HDUI::Body, sizePx);
+        if(width > textRect.w && width > 0.0f) {
+            sizePx = std::max(9.0f, sizePx * textRect.w / width);
+        }
+        ui.drawText(text, HDUI::Body, sizePx, ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+    }
+
+    static void drawDisc(float cx, float cy, float r, SDL_Color color) {
+        constexpr int SEGMENTS = 24;
+        SDL_Vertex v[SEGMENTS + 1];
+        int idx[SEGMENTS * 3];
+        const SDL_FColor c = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f };
+        const SDL_FColor edge = { c.r, c.g, c.b, 0.0f };
+        v[0] = { { cx, cy }, c, { 0, 0 } };
+        for(int i = 0; i < SEGMENTS; i++) {
+            const float a = 6.2831853f * i / SEGMENTS;
+            v[i + 1] = { { cx + std::cos(a) * (r + 0.6f), cy + std::sin(a) * (r + 0.6f) }, (r > 2.0f) ? c : edge, { 0, 0 } };
+            idx[i * 3] = 0;
+            idx[i * 3 + 1] = 1 + i;
+            idx[i * 3 + 2] = 1 + (i + 1) % SEGMENTS;
+        }
+        SDL_RenderGeometry(renderer, nullptr, v, SEGMENTS + 1, idx, SEGMENTS * 3);
+    }
+
+
     Uint32 textcolor;                           ///< Text color
     Uint32 textshadowcolor;                     ///< Text shadow color
     std::string text;                           ///< Text of this radio button
