@@ -51,6 +51,9 @@ public:
     /// the only place that decides whether HD effects are shown
     static bool isEnabled();
 
+    /// loads the explosion pictures once; otherwise it happens at the first explosion
+    void loadAnimations();
+
     /**
         Adds the particles of an explosion.
         \param explosionID  type of the explosion (Explosion_...)
@@ -149,7 +152,6 @@ private:
         Uint32 life;                    ///< game cycles
     };
 
-    void loadAnimations();
     void drawAnimations(Uint32 cycle);
 
     void add(const Particle& particle);

@@ -221,6 +221,9 @@ public:
     /// loads several effects at once; the pictures are decoded on all processor cores
     void preloadEffects(const std::vector<unsigned int>& objPicIDs);
 
+    /// loads all unit and structure packs once, otherwise the game would stutter when a unit appears for the first time
+    void preloadUnits();
+
 private:
     struct PackFiles;
     /// reads the files of a pack; nullptr if there is none. Not thread-safe
@@ -230,9 +233,11 @@ private:
     /// \param name   folder below data/hd/
     std::unique_ptr<HDSprite> load(const std::string& name);
     const HDSprite* getNamed(const std::string& name);
+    void preload(const std::vector<std::string>& names);
     std::map<std::string, std::unique_ptr<HDSprite>> namedSprites;
-    std::vector<std::unique_ptr<HDSprite>> sprites;
+    std::vector<const HDSprite*> sprites;               ///< by ObjPic, owned by namedSprites
     std::vector<bool> tried;
+    bool unitsPreloaded = false;
 };
 
 #endif // HDSPRITE_H
