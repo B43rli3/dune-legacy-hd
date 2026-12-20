@@ -18,7 +18,8 @@ How to start the game:
 Windows may warn about an unknown app at the first start, because the program is not signed.
 If a file is missing, the game says which one it is and where it belongs.
 
-Requirements: Windows 10 or 11, 64 bit.
+Requirements: Windows 10 or 11, 64 bit. The full light and shadow effects need a graphics card with DirectX 12
+or Vulkan, otherwise the game chooses simpler effects.
 Saved games and settings are in %APPDATA%\dunelegacy.
 
 Dune Legacy is free software under the GNU GPL (COPYING.txt).

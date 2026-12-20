@@ -18,7 +18,8 @@ So startest du das Spiel:
 Windows warnt beim ersten Start vielleicht vor einer unbekannten App, weil das Programm nicht signiert ist.
 Fehlt eine Datei, zeigt das Spiel beim Start, welche es ist und wohin sie gehört.
 
-Voraussetzung: Windows 10 oder 11 mit 64 Bit.
+Voraussetzung: Windows 10 oder 11 mit 64 Bit. Die vollen Licht- und Schatteneffekte brauchen eine Grafikkarte
+mit DirectX 12 oder Vulkan, sonst stellt das Spiel einfachere Effekte ein.
 Spielstände und Einstellungen liegen in %APPDATA%\dunelegacy.
 
 Dune Legacy ist freie Software unter der GNU GPL (COPYING.txt).

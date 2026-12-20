@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Builds a package that runs on a computer without any developer tools.
 
+    python tools/package/package.py windows --release --msys C:/msys64
     python tools/package/package.py windows --build build-win --msys C:/msys64
     python3 tools/package/package.py mac --build build
 
+--release makes the Windows release build itself, in a new folder build-package, from a clean checkout: the same commit
+and the same MSYS2 packages give the same game, and the zip is the same byte for byte (fixed order and dates).
 The result is a zip file in dist/. The data comes only from the files that git tracks, so the original files of
 Dune II never get into a package, even if they lie in data/ or next to the game. check() makes sure of it.
 """
@@ -33,6 +36,25 @@ def run(*command):
 
 def version():
     return run("git", "-C", ROOT, "rev-parse", "--short=7", "HEAD").strip()
+
+
+def commit_time():
+    return int(run("git", "-C", ROOT, "log", "-1", "--format=%ct", "HEAD").strip())
+
+
+def write_zip(stage, target):
+    """same files, same zip: sorted, with the date of the commit and without the rights of the local files"""
+    import time
+    date = time.gmtime(commit_time())[:6]
+    target.parent.mkdir(exist_ok=True)
+    target.unlink(missing_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for file in sorted(stage.rglob("*"), key=lambda f: f.relative_to(stage.parent).as_posix()):
+            if file.is_file():
+                info = zipfile.ZipInfo(file.relative_to(stage.parent).as_posix(), date)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, file.read_bytes(), compresslevel=9)
 
 
 def copy_data(target):
@@ -128,9 +150,57 @@ def windows_licenses(dlls, msys, target):
     write_text(target / "libraries.txt", text + "\n".join(sorted(rows)), "utf-8", "\r\n")
 
 
+def windows_release_build(msys):
+    """configures and builds in a new folder, so nothing of an older build or of other settings gets in"""
+    changed = run("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no").strip()
+    if changed:
+        sys.exit(f"the checkout has changes, a release package needs a clean one:\n{changed}")
+    build = new_folder(ROOT / "build-package")
+    shell = msys / "usr/bin/bash.exe"
+    env = dict(os.environ, MSYSTEM="UCRT64", CHERE_INVOKING="1")
+    for command in (f"cmake -S . -B build-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_TESTS=OFF "
+                    f"-DDUNELEGACY_BUILD_HD_TOOLS=OFF",
+                    "cmake --build build-package"):
+        print(command)
+        result = subprocess.run([str(shell), "-lc", command], cwd=ROOT, env=env, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+        (build / "package-build.log").open("a", encoding="utf-8").write(result.stdout + result.stderr)
+        if result.returncode != 0:
+            sys.exit(f"failed: {command}, see {build / 'package-build.log'}\n{result.stdout[-3000:]}{result.stderr[-3000:]}")
+    return build
+
+
+def windows_build_info(stage, dlls, msys):
+    """what the package was made of, to make the same one again"""
+    gcc = run(msys / "ucrt64/bin/gcc.exe", "--version").splitlines()[0]
+    cmake = run(msys / "ucrt64/bin/cmake.exe", "--version").splitlines()[0]
+    exe = hashlib.sha256((stage / "dunelegacy.exe").read_bytes()).hexdigest()
+    text = (f"Dune Legacy HD {version()}\n"
+            f"commit {run('git', '-C', ROOT, 'rev-parse', 'HEAD').strip()} from {SOURCE}\n"
+            f"built with MSYS2 UCRT64: {gcc}, {cmake}\n"
+            f"dunelegacy.exe SHA-256 {exe}\n"
+            f"{len(dlls)} DLLs, their packages and versions: licenses/libraries.txt\n"
+            f"The shaders are compiled into dunelegacy.exe (src/shaders), for Direct3D 12, Vulkan and Metal.\n")
+    write_text(stage / "BUILDINFO.txt", text, "utf-8", "\r\n")
+
+
+def copy_asset_licenses(stage):
+    """the fonts of the HD user interface come with their own license (SIL Open Font License)"""
+    target = stage / "licenses" / "fonts"
+    target.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for text in sorted((stage / "hd/ui/fonts").glob("OFL-*.txt")):
+        shutil.copyfile(text, target / text.name)
+        fonts = sorted(f.name for f in text.parent.glob(text.stem[4:] + "*.ttf"))
+        rows.append(f"{', '.join(fonts)}: SIL Open Font License 1.1, {text.name}")
+    if not rows:
+        sys.exit("no font licenses found in hd/ui/fonts")
+    write_text(target / "fonts.txt", "Fonts in hd/ui/fonts\n\n" + "\n".join(rows) + "\n", "utf-8", "\r\n")
+
+
 def windows(args):
-    build = Path(args.build).resolve()
     msys = Path(args.msys)
+    build = windows_release_build(msys) if args.release else Path(args.build).resolve()
     name = f"Dune-Legacy-HD-{version()}-Windows"
     stage = new_folder(build / "package") / name
     stage.mkdir()
@@ -143,14 +213,12 @@ def windows(args):
         shutil.copyfile(dll, stage / dll.name)
     print(f"{len(dlls)} DLLs")
     windows_licenses(dlls, msys, stage / "licenses")
+    copy_asset_licenses(stage)
+    windows_build_info(stage, dlls, msys)
     check(stage)
 
     target = ROOT / "dist" / f"{name}.zip"
-    target.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for file in sorted(stage.rglob("*")):
-            if file.is_file():
-                archive.write(file, file.relative_to(stage.parent))
+    write_zip(stage, target)
     return target
 
 
@@ -316,11 +384,15 @@ def mac(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("system", choices=["windows", "mac"])
-    parser.add_argument("--build", required=True, help="folder of a finished release build")
+    parser.add_argument("--build", help="folder of a finished release build")
+    parser.add_argument("--release", action="store_true", help="Windows: make the release build first, in build-package")
     parser.add_argument("--msys", default="C:/msys64", help="folder of MSYS2 (Windows)")
     args = parser.parse_args()
+    if not args.build and not (args.release and args.system == "windows"):
+        parser.error("--build is needed (or --release for Windows)")
     target = windows(args) if args.system == "windows" else mac(args)
-    print(f"{target} ({target.stat().st_size / 1e6:.0f} MB)")
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    print(f"{target} ({target.stat().st_size / 1e6:.0f} MB, SHA-256 {digest})")
 
 
 if __name__ == "__main__":
