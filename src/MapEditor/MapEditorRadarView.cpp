@@ -28,6 +28,7 @@
 #include <Tile.h>
 
 #include <misc/draw_util.h>
+#include <HDUI.h>
 
 
 MapEditorRadarView::MapEditorRadarView(MapEditor* pMapEditor)
@@ -57,6 +58,32 @@ void MapEditorRadarView::draw(Point position)
     const MapData& map = pMapEditor->getMap();
 
     RadarScaleInfo scaleInfo = calculateScaleAndOffsets(map.getSizeX(), map.getSizeY());
+
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: the radar sits in a dark field; smooth terrain with crisp units and structures
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 110;
+        pUI->drawPart(HDUI::Field, SDL_FRect{ static_cast<float>(position.x) - 3.0f, static_cast<float>(position.y) - 3.0f,
+                                              static_cast<float>(getSize().x) + 6.0f, static_cast<float>(getSize().y) + 6.0f }, glow);
+
+        hdMarks.clear();
+        for(const MapEditor::Structure& structure : pMapEditor->getStructureList()) {
+            const Coord size = getStructureSize(structure.itemID);
+            hdMarks.push_back(HDRadar::Mark{ static_cast<float>(structure.position.x), static_cast<float>(structure.position.y),
+                                             static_cast<float>(size.x), static_cast<float>(size.y),
+                                             SDL2RGB(getHouseRampColor(houseToPaletteIndex[structure.house])), false });
+        }
+        for(const MapEditor::Unit& unit : pMapEditor->getUnitList()) {
+            hdMarks.push_back(HDRadar::Mark{ static_cast<float>(unit.position.x), static_cast<float>(unit.position.y), 1.0f, 1.0f,
+                                             SDL2RGB(getHouseRampColor(houseToPaletteIndex[unit.house])), true });
+        }
+        const SDL_FRect viewTiles = { screenborder->getLeft() / static_cast<float>(TILESIZE), screenborder->getTop() / static_cast<float>(TILESIZE),
+                                      (screenborder->getRight() - screenborder->getLeft()) / static_cast<float>(TILESIZE),
+                                      (screenborder->getBottom() - screenborder->getTop()) / static_cast<float>(TILESIZE) };
+        hdRadar.draw(radarPosition, scaleInfo, map.getSizeX(), map.getSizeY(),
+                     [&](int x, int y) { return getTerrainColor(map, x, y); }, hdMarks, viewTiles);
+        return;
+    }
 
     updateRadarSurface(map, scaleInfo);
 
@@ -106,6 +133,43 @@ void MapEditorRadarView::draw(Point position)
 
 }
 
+Uint32 MapEditorRadarView::getTerrainColor(const MapData& map, int tileX, int tileY) {
+    Uint32 color = getColorByTerrainType(map(tileX, tileY));
+
+    if(map(tileX, tileY) == Terrain_Sand) {
+        std::vector<Coord>& spiceFields = pMapEditor->getSpiceFields();
+
+        for(size_t i = 0; i < spiceFields.size(); i++) {
+            if(spiceFields[i].x == tileX && spiceFields[i].y == tileY) {
+                color = COLOR_THICKSPICE;
+                break;
+            } else if(distanceFrom(spiceFields[i], Coord(tileX,tileY)) <= 5) {
+                color = COLOR_SPICE;
+                break;
+            }
+        }
+    }
+
+    // check for classic map items (spice blooms, special blooms)
+    std::vector<Coord>& spiceBlooms = pMapEditor->getSpiceBlooms();
+    for(size_t i = 0; i < spiceBlooms.size(); i++) {
+        if(spiceBlooms[i].x == tileX && spiceBlooms[i].y == tileY) {
+            color = COLOR_BLOOM;
+            break;
+        }
+    }
+
+    std::vector<Coord>& specialBlooms = pMapEditor->getSpecialBlooms();
+    for(size_t i = 0; i < specialBlooms.size(); i++) {
+        if(specialBlooms[i].x == tileX && specialBlooms[i].y == tileY) {
+            color = COLOR_BLOOM;
+            break;
+        }
+    }
+
+    return color;
+}
+
 void MapEditorRadarView::updateRadarSurface(const MapData& map, const RadarScaleInfo& scaleInfo) {
 
     SDL_FillSurfaceRect(radarSurface.get(), nullptr, COLOR_BLACK);
@@ -116,40 +180,7 @@ void MapEditorRadarView::updateRadarSurface(const MapData& map, const RadarScale
     const int maxTileY = map.getSizeY() - 1;
 
     auto getTileColor = [&](int tileX, int tileY) {
-        Uint32 color = getColorByTerrainType(map(tileX, tileY));
-
-        if(map(tileX, tileY) == Terrain_Sand) {
-            std::vector<Coord>& spiceFields = pMapEditor->getSpiceFields();
-
-            for(size_t i = 0; i < spiceFields.size(); i++) {
-                if(spiceFields[i].x == tileX && spiceFields[i].y == tileY) {
-                    color = COLOR_THICKSPICE;
-                    break;
-                } else if(distanceFrom(spiceFields[i], Coord(tileX,tileY)) <= 5) {
-                    color = COLOR_SPICE;
-                    break;
-                }
-            }
-        }
-
-        // check for classic map items (spice blooms, special blooms)
-        std::vector<Coord>& spiceBlooms = pMapEditor->getSpiceBlooms();
-        for(size_t i = 0; i < spiceBlooms.size(); i++) {
-            if(spiceBlooms[i].x == tileX && spiceBlooms[i].y == tileY) {
-                color = COLOR_BLOOM;
-                break;
-            }
-        }
-
-        std::vector<Coord>& specialBlooms = pMapEditor->getSpecialBlooms();
-        for(size_t i = 0; i < specialBlooms.size(); i++) {
-            if(specialBlooms[i].x == tileX && specialBlooms[i].y == tileY) {
-                color = COLOR_BLOOM;
-                break;
-            }
-        }
-
-        return MapRGBA(radarSurface, color);
+        return MapRGBA(radarSurface, getTerrainColor(map, tileX, tileY));
     };
 
     for(int pixelY = 0; pixelY < scaleInfo.scaledHeight; pixelY++) {

@@ -19,6 +19,7 @@
 #define MAPEDITORRADARVIEW_H
 
 #include <RadarViewBase.h>
+#include <HDRadar.h>
 
 #include <DataTypes.h>
 
@@ -62,10 +63,15 @@ public:
 private:
     void updateRadarSurface(const MapData& map, const RadarScaleInfo& scaleInfo);
 
+    /// color of a tile without units and structures (terrain, spice fields, blooms)
+    Uint32 getTerrainColor(const MapData& map, int tileX, int tileY);
+
     MapEditor* pMapEditor;
 
     sdl2::surface_ptr radarSurface;
     sdl2::texture_ptr radarTexture;
+    HDRadar hdRadar;                        ///< the radar in the HD look (F8)
+    std::vector<HDRadar::Mark> hdMarks;     ///< units and structures for the HD radar
 };
 
 #endif // RADARVIEW_H

@@ -28,6 +28,7 @@
 #include <GUI/TextButton.h>
 #include <GUI/SymbolButton.h>
 #include <GUI/PictureLabel.h>
+#include <GUI/dune/HDPictureButton.h>
 #include <GUI/DropDownBox.h>
 #include <GUI/Label.h>
 
@@ -148,9 +149,9 @@ private:
     SymbolButton        mirrorModeVerticalButton;
     SymbolButton        mirrorModeBothButton;
     SymbolButton        mirrorModePointButton;
-    PictureLabel        topBar;
+    HDPanelLabel        topBar;
 
-    PictureLabel        sideBar;
+    HDPanelLabel        sideBar;
 
     HBox                editorModeChooserHBox;
     TextButton          terrainButton;
@@ -258,7 +259,7 @@ private:
     SymbolButton        editorModeUnits_Carryall;
     SymbolButton        editorModeUnits_Ornithopter;
 
-    PictureLabel        bottomBar;
+    HDPanelLabel        bottomBar;
 
     HBox                structureDetailsHBox;
     Label               structureDetailsHealthLabel;

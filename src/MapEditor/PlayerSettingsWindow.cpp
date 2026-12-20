@@ -79,7 +79,9 @@ PlayerSettingsWindow::PlayerSettingsWindow(MapEditor* pMapEditor, HOUSETYPE curr
         if(pMapEditor->getMapVersion() >= 2) {
             playerWidgets[i].anyHouseRadioButton.setText(_("any"));
             playerWidgets[i].anyHouseRadioButton.setTextColor(currentColor);
+            playerWidgets[i].playerHBox.addWidget(HSpacer::create(8));      // room between a text and the next radio button
             playerWidgets[i].playerHBox.addWidget(&playerWidgets[i].anyHouseRadioButton);
+            playerWidgets[i].playerHBox.addWidget(HSpacer::create(12));
 
             playerWidgets[i].houseRadioButton.setText( getHouseNameByNumber(playerInfo.house));
             playerWidgets[i].houseRadioButton.setTextColor(currentColor);
