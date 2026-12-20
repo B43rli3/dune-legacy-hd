@@ -186,14 +186,18 @@ bool BuilderList::activateHotkeySlot(int column, int row) {
 }
 
 std::string BuilderList::getHotkeyName(int slot) const {
-    // the build grid uses the left hand block of the keyboard: Q W E / A S D / Z X C, one row of keys per row of slots
-    static const char* const keys[3][3] = { { "Q", "W", "E" }, { "A", "S", "D" }, { "Z", "X", "C" } };
+    // the build grid uses the left hand block of the keyboard by key position (Q W E / A S D / Z X C on a US keyboard);
+    // the plate shows the letter printed on that key of the player's keyboard (QWERTZ: Y instead of Z, AZERTY: A Z E / Q S D / W X C)
+    static constexpr SDL_Scancode keys[3][3] = { { SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E },
+                                                 { SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D },
+                                                 { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C } };
     const int column = slot % getColumns();
     const int row = slot / getColumns();
     if(row >= 3 || column >= 3) {
         return std::string();
     }
-    return keys[row][column];
+    const char* name = SDL_GetKeyName(SDL_GetKeyFromScancode(keys[row][column], SDL_KMOD_NONE, false));
+    return (name != nullptr) ? std::string(name) : std::string();
 }
 
 bool BuilderList::handleMouseRight(Sint32 x, Sint32 y, bool pressed) {

@@ -420,7 +420,8 @@ void GameInterface::removeOldContainer() {
 }
 
 bool GameInterface::handleBuildHotkey(SDL_Scancode scancode) {
-    if(pObjectContainer == nullptr) {
+    // only in the HD look (the keys are shown on the build slots there); the classic controls stay as they were
+    if(pObjectContainer == nullptr || HDUI::get() == nullptr) {
         return false;
     }
 
