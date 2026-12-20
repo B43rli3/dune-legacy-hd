@@ -467,6 +467,10 @@ void ParticleSystem::addExplosion(Uint32 explosionID, const Coord& position, int
                                  || (explosionID == Explosion_Large1) || (explosionID == Explosion_Large2);
         addAnimation(explosionID, position, house, cycle, (destruction && (getLightQuality() != LightQuality::Off)) ? 1.25f : 1.0f);
     }
+    // smoke, dust and broken pieces are drawn where they are: those of a hidden explosion would come out of the fog
+    if(Tile::isWorldPosHiddenInHD(static_cast<float>(position.x), static_cast<float>(position.y))) {
+        return;
+    }
     addDestruction(explosionID, position, house, cycle);
 
     const float x = static_cast<float>(position.x);
