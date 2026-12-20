@@ -16,6 +16,7 @@
  */
 
 #include <Menu/AboutMenu.h>
+#include <GUI/dune/HDMenuDecor.h>
 
 #include <globals.h>
 
@@ -33,18 +34,21 @@ AboutMenu::AboutMenu() : MenuBase()
     // set up pictures in the background
     SDL_Texture* pPlanetBackground = pGFXManager->getUIGraphic(UI_PlanetBackground);
     planetPicture.setTexture(pPlanetBackground);
+    HDMenuDecor::framedPicture(planetPicture, pPlanetBackground);
     SDL_Rect dest1 = calcAlignedDrawingRect(pPlanetBackground);
     dest1.y = dest1.y - getHeight(pPlanetBackground)/2 + 10;
     windowWidget.addWidget(&planetPicture, dest1);
 
     SDL_Texture* pDuneLegacy = pGFXManager->getUIGraphic(UI_DuneLegacy);
     duneLegacy.setTexture(pDuneLegacy);
+    HDMenuDecor::title(duneLegacy);
     SDL_Rect dest2 = calcAlignedDrawingRect(pDuneLegacy);
     dest2.y = dest2.y + getHeight(pDuneLegacy)/2 + 28;
     windowWidget.addWidget(&duneLegacy, dest2);
 
     SDL_Texture* pMenuButtonBorder = pGFXManager->getUIGraphic(UI_MenuButtonBorder);
     buttonBorder.setTexture(pMenuButtonBorder);
+    HDMenuDecor::panel(buttonBorder);
     SDL_Rect dest3 = calcAlignedDrawingRect(pMenuButtonBorder);
     dest3.y = dest3.y + getHeight(pMenuButtonBorder)/2 + 59;
     windowWidget.addWidget(&buttonBorder, dest3);

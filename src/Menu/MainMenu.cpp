@@ -30,6 +30,7 @@
 #include <Menu/OptionsMenu.h>
 #include <Menu/ModMenu.h>
 #include <Menu/AboutMenu.h>
+#include <GUI/dune/HDMenuDecor.h>
 
 MainMenu::MainMenu()
 {
@@ -47,18 +48,21 @@ MainMenu::MainMenu()
     SDL_Rect dest1 = calcAlignedDrawingRect(pPlanetBackground);
     dest1.y = dest1.y - getHeight(pPlanetBackground)/2 + 10;
     windowWidget.addWidget(&planetPicture, dest1);
+    HDMenuDecor::framedPicture(planetPicture, pPlanetBackground);
 
     SDL_Texture* pDuneLegacy = pGFXManager->getUIGraphic(UI_DuneLegacy);
     duneLegacy.setTexture(pDuneLegacy);
     SDL_Rect dest2 = calcAlignedDrawingRect(pDuneLegacy);
     dest2.y = dest2.y + getHeight(pDuneLegacy)/2 + 28;
     windowWidget.addWidget(&duneLegacy, dest2);
+    HDMenuDecor::title(duneLegacy);
 
     SDL_Texture* pMenuButtonBorder = pGFXManager->getUIGraphic(UI_MenuButtonBorder);
     buttonBorder.setTexture(pMenuButtonBorder);
     SDL_Rect dest3 = calcAlignedDrawingRect(pMenuButtonBorder);
     dest3.y = dest3.y + getHeight(pMenuButtonBorder)/2 + 59;
     windowWidget.addWidget(&buttonBorder, dest3);
+    HDMenuDecor::panel(buttonBorder);
 
     // set up menu buttons
     windowWidget.addWidget(&MenuButtons,Point((getRendererWidth() - 160)/2,getRendererHeight()/2 + 64),Point(160,111));

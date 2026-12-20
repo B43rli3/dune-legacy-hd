@@ -95,6 +95,15 @@ public:
     /// size of the screen in the coordinates the GUI draws with (also while drawing into the game's screen texture)
     static SDL_FPoint getLogicalScreenSize();
 
+    /**
+        Backdrop of the full screen menus: dark metal with a warm glow of the desert horizon at the bottom,
+        a vignette and a thin frame line. Replaces the golden classic menu background.
+    */
+    void drawMenuBackdrop(const SDL_FRect& rect);
+
+    /// big title text with a soft glow (menus); returns its width
+    float drawTitle(const std::string& text, float sizePx, const SDL_FRect& rect, SDL_Color glow);
+
     /// draws an HD icon centered in rect, as large as fits; dimmed = disabled look
     void drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed = false);
 

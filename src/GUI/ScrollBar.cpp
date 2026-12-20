@@ -17,6 +17,9 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/ScrollBar.h>
+#include <HDUI.h>
+
+#include <tuple>
 
 ScrollBar::ScrollBar() : Widget() {
     color = COLOR_DEFAULT;
@@ -103,6 +106,28 @@ bool ScrollBar::handleKeyPress(SDL_KeyboardEvent& key) {
 
 void ScrollBar::draw(Point position) {
     if(isVisible() == false) {
+        return;
+    }
+
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: dark track, metal arrow buttons with chevrons, metal slider (the classic buttons still take the clicks)
+        const SDL_FRect track = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                  static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        pUI->drawPart(HDUI::Field, track);
+        const float bw = static_cast<float>(arrow1.getSize().x);
+        const float bh = static_cast<float>(arrow1.getSize().y);
+        const SDL_FRect up = { track.x, track.y, bw, bh };
+        const SDL_FRect down = { track.x, track.y + track.h - static_cast<float>(arrow2.getSize().y), bw, static_cast<float>(arrow2.getSize().y) };
+        for(const auto& [r, pButton, icon] : { std::tuple{ up, &arrow1, HDIcon::ChevronUp }, { down, &arrow2, HDIcon::Chevron } }) {
+            pUI->drawPart(pButton->getToggleState() ? HDUI::ButtonPressed : HDUI::ButtonNormal, r);
+            const float side = std::min(r.w, r.h) - 4.0f;
+            pUI->drawIcon(icon, SDL_FRect{ r.x + (r.w - side) / 2.0f, r.y + (r.h - side) / 2.0f, side, side });
+        }
+        const SDL_FRect slider = { track.x + sliderPosition.x, track.y + sliderPosition.y,
+                                   static_cast<float>(sliderButton.getSize().x), static_cast<float>(sliderButton.getSize().y) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 120;
+        pUI->drawPart(HDUI::ButtonHover, slider, glow);
         return;
     }
 

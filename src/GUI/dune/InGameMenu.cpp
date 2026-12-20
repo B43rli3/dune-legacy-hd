@@ -41,6 +41,7 @@ InGameMenu::InGameMenu(bool bMultiplayer, int color)
     setCurrentPosition(calcAlignedDrawingRect(pBackground, HAlign::Center, VAlign::Center));
 
     setWindowWidget(&mainHBox);
+    setHDTitle("Dune Legacy");      // the classic picture has the logo as its caption
 
     mainHBox.addWidget(HSpacer::create(22));
     mainHBox.addWidget(&mainVBox);

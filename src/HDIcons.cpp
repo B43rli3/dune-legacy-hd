@@ -165,6 +165,16 @@ float repairShape(V2 p) {
     return std::max(d, -disc(p, V2{ 7.0f, 25.0f }, 1.1f));
 }
 
+/// tick of a checkbox
+float checkShape(V2 p) {
+    return std::min(capsule(p, V2{ 6.0f, 17.0f }, V2{ 13.0f, 24.0f }, 2.6f), capsule(p, V2{ 13.0f, 24.0f }, V2{ 26.0f, 8.0f }, 2.6f));
+}
+
+/// arrow head down
+float chevronShape(V2 p) {
+    return std::min(capsule(p, V2{ 8.0f, 12.0f }, V2{ 16.0f, 20.5f }, 2.8f), capsule(p, V2{ 16.0f, 20.5f }, V2{ 24.0f, 12.0f }, 2.8f));
+}
+
 struct Style {
     std::function<float(V2)> shape;
     SDL_Color color;        ///< middle tone of the fill; lighter at the top, darker at the bottom
@@ -187,6 +197,9 @@ Style getStyle(HDIcon icon) {
         case HDIcon::Deploy:        return { deployShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
         case HDIcon::Destruct:      return { destructShape, uiColor("bad", SDL_Color{ 229, 72, 58, 255 }), 1.3f };
         case HDIcon::Repair:        return { repairShape, uiColor("ok", SDL_Color{ 79, 195, 106, 255 }), 1.3f };
+        case HDIcon::Chevron:       return { chevronShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::ChevronUp:     return { [](V2 p) { return chevronShape(V2{ p.x, 32.0f - p.y }); }, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
+        case HDIcon::Check:         return { checkShape, uiColor("sand_hi", SDL_Color{ 217, 189, 140, 255 }), 1.3f };
         default:                    return { arrowShape, SDL_Color{ 255, 255, 255, 255 }, 1.3f };
     }
 }

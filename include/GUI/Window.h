@@ -22,6 +22,9 @@
 #include <misc/SDL2pp.h>
 
 #include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
 #include <queue>
 
 /// A class representing a window
@@ -248,7 +251,20 @@ public:
     */
     virtual void setTransparentBackground(bool bTransparent);
 
+    /// draws the background of the HD look (F8) if there is one for this window; false = draw the classic one
+    bool drawHDBackground();
+
+    /// title in the caption band of an HD dialog (the classic dialog pictures have their title baked in)
+    void setHDTitle(const std::string& title) { hdTitle = title; }
+
+    /// extra text on the HD dialog where the classic picture has it baked in; rect relative to the window
+    void addHDCaption(const std::string& text, const SDL_FRect& rect) { hdCaptions.emplace_back(text, rect); }
+
 protected:
+    std::string hdTitle;                                            ///< title of the HD dialog
+    std::vector<std::pair<std::string, SDL_FRect>> hdCaptions;      ///< extra texts of the HD dialog
+
+
 
     bool processChildWindowOpenCloses();
 

@@ -449,3 +449,89 @@ void HDUI::drawIcon(HDIcon icon, const SDL_FRect& rect, bool dimmed) {
         SDL_SetTextureAlphaModFloat(iter->second.get(), 1.0f);
     }
 }
+
+namespace {
+    /// vertical gradient quad (top color to bottom color)
+    void fillGradient(const SDL_FRect& r, SDL_FColor top, SDL_FColor bottom) {
+        const SDL_Vertex v[4] = { { { r.x, r.y }, top, { 0, 0 } }, { { r.x + r.w, r.y }, top, { 0, 0 } },
+                                  { { r.x + r.w, r.y + r.h }, bottom, { 0, 0 } }, { { r.x, r.y + r.h }, bottom, { 0, 0 } } };
+        const int idx[6] = { 0, 1, 2, 0, 2, 3 };
+        SDL_RenderGeometry(renderer, nullptr, v, 4, idx, 6);
+    }
+
+    /// radial glow: center color fading to transparent at the ellipse edge
+    void fillEllipseGlow(float cx, float cy, float rx, float ry, SDL_FColor center) {
+        constexpr int SEGMENTS = 64;
+        std::vector<SDL_Vertex> v;
+        std::vector<int> idx;
+        v.push_back({ { cx, cy }, center, { 0, 0 } });
+        const SDL_FColor edge = { center.r, center.g, center.b, 0.0f };
+        for(int i = 0; i < SEGMENTS; i++) {
+            const float a = 6.2831853f * i / SEGMENTS;
+            v.push_back({ { cx + std::cos(a) * rx, cy + std::sin(a) * ry }, edge, { 0, 0 } });
+            idx.insert(idx.end(), { 0, 1 + i, 1 + (i + 1) % SEGMENTS });
+        }
+        SDL_RenderGeometry(renderer, nullptr, v.data(), static_cast<int>(v.size()), idx.data(), static_cast<int>(idx.size()));
+    }
+
+    SDL_FColor toF(SDL_Color c, float a = 1.0f) {
+        return SDL_FColor{ c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, a };
+    }
+}
+
+void HDUI::drawMenuBackdrop(const SDL_FRect& rect) {
+    SDL_BlendMode oldMode = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(renderer, &oldMode);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
+    // dark metal, a little lighter in the middle of the screen
+    fillGradient(rect, toF(getColor("panel")), toF(getColor("field")));
+    const int level = pickLevel();
+    if(grainMetal[level]) {
+        SDL_RenderTextureTiled(renderer, grainMetal[level].get(), nullptr, 1.0f / LEVEL_FACTOR[level], &rect);
+    }
+
+    // warm desert horizon at the bottom and a cool sky glow at the top
+    const SDL_Color sand = getColor("sand");
+    fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y + rect.h * 1.02f, rect.w * 0.75f, rect.h * 0.45f, toF(sand, 0.30f));
+    fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y - rect.h * 0.05f, rect.w * 0.6f, rect.h * 0.35f, SDL_FColor{ 0.35f, 0.45f, 0.6f, 0.10f });
+
+    // vignette: dark edges left and right
+    const float edge = rect.w * 0.18f;
+    const SDL_FColor dark = { 0.0f, 0.0f, 0.0f, 0.55f };
+    const SDL_FColor clear = { 0.0f, 0.0f, 0.0f, 0.0f };
+    const SDL_Vertex vl[4] = { { { rect.x, rect.y }, dark, { 0, 0 } }, { { rect.x + edge, rect.y }, clear, { 0, 0 } },
+                               { { rect.x + edge, rect.y + rect.h }, clear, { 0, 0 } }, { { rect.x, rect.y + rect.h }, dark, { 0, 0 } } };
+    const SDL_Vertex vr[4] = { { { rect.x + rect.w - edge, rect.y }, clear, { 0, 0 } }, { { rect.x + rect.w, rect.y }, dark, { 0, 0 } },
+                               { { rect.x + rect.w, rect.y + rect.h }, dark, { 0, 0 } }, { { rect.x + rect.w - edge, rect.y + rect.h }, clear, { 0, 0 } } };
+    const int idx[6] = { 0, 1, 2, 0, 2, 3 };
+    SDL_RenderGeometry(renderer, nullptr, vl, 4, idx, 6);
+    SDL_RenderGeometry(renderer, nullptr, vr, 4, idx, 6);
+
+    // thin steel frame line with a dark groove inside
+    const float inset = 6.0f;
+    const SDL_FRect outer = { rect.x + inset, rect.y + inset, rect.w - 2 * inset, rect.h - 2 * inset };
+    const SDL_Color steel = getColor("steel");
+    SDL_SetRenderDrawColor(renderer, steel.r, steel.g, steel.b, 160);
+    SDL_RenderRect(renderer, &outer);
+    const SDL_FRect inner = { outer.x + 1, outer.y + 1, outer.w - 2, outer.h - 2 };
+    const SDL_Color groove = getColor("groove");
+    SDL_SetRenderDrawColor(renderer, groove.r, groove.g, groove.b, 200);
+    SDL_RenderRect(renderer, &inner);
+
+    SDL_SetRenderDrawBlendMode(renderer, oldMode);
+}
+
+float HDUI::drawTitle(const std::string& text, float sizePx, const SDL_FRect& rect, SDL_Color glow) {
+    // glow: the text drawn a few times slightly offset in the glow color with low alpha, then the text itself
+    SDL_Color g = glow;
+    g.a = 46;
+    for(const auto& [dx, dy] : { std::pair{ -2.0f, 0.0f }, { 2.0f, 0.0f }, { 0.0f, -2.0f }, { 0.0f, 2.0f },
+                                 { -1.5f, -1.5f }, { 1.5f, 1.5f }, { -1.5f, 1.5f }, { 1.5f, -1.5f } }) {
+        const SDL_FRect r = { rect.x + dx, rect.y + dy, rect.w, rect.h };
+        drawText(text, Title, sizePx, g, r, Align::Center);
+    }
+    const SDL_FRect shadow = { rect.x + 1.0f, rect.y + 2.0f, rect.w, rect.h };
+    drawText(text, Title, sizePx, SDL_Color{ 0, 0, 0, 180 }, shadow, Align::Center);
+    return drawText(text, Title, sizePx, getColor("sand_hi"), rect, Align::Center);
+}

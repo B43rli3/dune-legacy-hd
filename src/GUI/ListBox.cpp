@@ -17,6 +17,7 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/ListBox.h>
+#include <HDUI.h>
 
 ListBox::ListBox() {
     enableResizing(true,true);
@@ -111,6 +112,55 @@ bool ListBox::handleKeyPress(SDL_KeyboardEvent& key) {
 
 void ListBox::draw(Point position) {
     if(isVisible() == false) {
+        return;
+    }
+
+    if(HDUI* pUI = HDUI::get()) {
+        // HD look: dark field, Exo 2 entries, the selected entry on a band in the house color
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = isActive() ? 200 : 70;
+        // opaque: drop down lists lie over other widgets
+        const SDL_Color field = pUI->getColor("field");
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(renderer, field.r, field.g, field.b, 255);
+        const SDL_FRect inner = { rect.x + 1.0f, rect.y + 1.0f, rect.w - 2.0f, rect.h - 2.0f };
+        SDL_RenderFillRect(renderer, &inner);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        pUI->drawPart(HDUI::Field, rect, glow);
+
+        const float rowH = static_cast<float>(GUIStyle::getInstance().getListBoxEntryHeight());
+        const float scrollW = isScrollbarVisible() ? static_cast<float>(scrollbar.getSize().x) : 0.0f;
+        const float sizePx = std::clamp(rowH * 0.78f, 10.0f, 16.0f);
+        const SDL_Rect clip = { position.x + 1, position.y + 1, getSize().x - 2 - static_cast<int>(scrollW), getSize().y - 2 };
+        SDL_Rect oldClip;
+        const bool bHadClip = SDL_RenderClipEnabled(renderer);
+        SDL_GetRenderClipRect(renderer, &oldClip);
+        SDL_Rect newClip = clip;
+        if(bHadClip) {
+            SDL_GetRectIntersection(&oldClip, &clip, &newClip);
+        }
+        SDL_SetRenderClipRect(renderer, &newClip);
+
+        float y = rect.y + 1.0f;
+        for(int i = firstVisibleElement; i < getNumEntries() && y < rect.y + rect.h; i++, y += rowH) {
+            const SDL_FRect row = { rect.x + 2.0f, y, rect.w - 4.0f - scrollW, rowH };
+            if(bHighlightSelectedElement && i == selectedElement) {
+                SDL_Color band = pUI->getGlowColor();
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderDrawColor(renderer, band.r, band.g, band.b, 70);
+                SDL_RenderFillRect(renderer, &row);
+            }
+            const SDL_FRect textRect = { row.x + 4.0f, row.y, row.w - 6.0f, row.h };
+            pUI->drawText(getEntry(i), HDUI::Body, sizePx, pUI->getColor(i == selectedElement ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+        }
+
+        SDL_SetRenderClipRect(renderer, bHadClip ? &oldClip : nullptr);
+
+        if(isScrollbarVisible()) {
+            scrollbar.draw(Point(position.x + getSize().x - scrollbar.getSize().x, position.y));
+        }
         return;
     }
 

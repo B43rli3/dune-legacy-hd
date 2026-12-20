@@ -22,6 +22,8 @@
 #include <misc/draw_util.h>
 #include <misc/SDL2pp.h>
 
+#include <functional>
+
 /// A class for showning a static picture
 class PictureLabel : public Widget {
 public:
@@ -80,6 +82,14 @@ public:
             return;
         }
 
+        if(hdDraw) {
+            const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                     static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+            if(hdDraw(rect)) {
+                return;
+            }
+        }
+
         if(!pTexture) {
             return;
         }
@@ -89,7 +99,16 @@ public:
     }
 
 
+    /**
+        Replaces the picture in the HD look (F8): the function gets the rectangle of the label and returns true if it
+        has drawn something instead of the picture (false = draw the classic picture).
+    */
+    void setHDDraw(std::function<bool(const SDL_FRect&)> hdDraw) {
+        this->hdDraw = std::move(hdDraw);
+    }
+
 private:
+    std::function<bool(const SDL_FRect&)> hdDraw;
     sdl2::texture_unique_or_nonowning_ptr pTexture;  ///< The texture that is shown
 };
 

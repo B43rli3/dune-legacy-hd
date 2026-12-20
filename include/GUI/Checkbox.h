@@ -21,6 +21,7 @@
 #include <misc/SDL3Compat.h>
 #include "Button.h"
 #include "GUIStyle.h"
+#include <HDUI.h>
 
 #include <string>
 
@@ -92,6 +93,11 @@ public:
     void draw(Point position) override
     {
         if(isVisible() == false) {
+            return;
+        }
+
+        if(HDUI* pUI = HDUI::get()) {
+            drawHD(*pUI, position);
             return;
         }
 
@@ -184,6 +190,29 @@ protected:
     }
 
 private:
+    /// HD look: dark field with a sand tick, house-color glow on hover, Exo 2 text
+    void drawHD(HDUI& ui, Point position) {
+        const float h = static_cast<float>(getSize().y);
+        const float side = std::min(h, 20.0f);
+        const SDL_FRect box = { static_cast<float>(position.x) + 1.0f, static_cast<float>(position.y) + (h - side) / 2.0f, side, side };
+        SDL_Color glow = ui.getGlowColor();
+        glow.a = (isActive() || bHover) ? 255 : 90;
+        ui.drawPart(HDUI::Field, box, glow);
+        if(isChecked()) {
+            const SDL_FRect tick = { box.x + 2.0f, box.y + 2.0f, box.w - 4.0f, box.h - 4.0f };
+            ui.drawIcon(HDIcon::Check, tick, !isEnabled());
+        }
+        const SDL_FRect textRect = { box.x + side + 7.0f, static_cast<float>(position.y), static_cast<float>(getSize().x) - side - 8.0f, h };
+        // the HD font is wider than the classic one: shrink long texts to the width of the checkbox
+        float sizePx = std::clamp(h * 0.62f, 11.0f, 15.0f);
+        const float width = ui.getTextWidth(text, HDUI::Body, sizePx);
+        if(width > textRect.w && width > 0.0f) {
+            sizePx = std::max(9.0f, sizePx * textRect.w / width);
+        }
+        ui.drawText(text, HDUI::Body, sizePx, ui.getColor(isEnabled() ? "text" : "text_dim"), textRect, HDUI::Align::Left);
+    }
+
+
     Uint32 textcolor;                           ///< Text color
     Uint32 textshadowcolor;                     ///< Text shadow color
     std::string text;                           ///< Text of this checkbox

@@ -45,6 +45,21 @@ InGameSettingsMenu::InGameSettingsMenu() : Window(0,0,0,0) {
 
     setWindowWidget(&windowWidget);
 
+    // HD look: the classic picture has the title and the captions baked in
+    setHDTitle(_("Game settings"));
+    addHDCaption(_("Game speed"), SDL_FRect{ 9.0f, 33.0f, 170.0f, 18.0f });
+    addHDCaption(_("Sound volume"), SDL_FRect{ 9.0f, 64.0f, 170.0f, 18.0f });
+    addHDCaption(_("Scroll speed"), SDL_FRect{ 9.0f, 95.0f, 170.0f, 18.0f });
+    for(HDPictureButton* pButton : { &gameSpeedMinus, &volumeMinus, &scrollSpeedMinus }) {
+        pButton->setHDLabel("-");
+    }
+    for(HDPictureButton* pButton : { &gameSpeedPlus, &volumePlus, &scrollSpeedPlus }) {
+        pButton->setHDLabel("+");
+    }
+    for(ProgressBar* pBar : { &gameSpeedBar, &volumeBar, &scrollSpeedBar }) {
+        pBar->setHDBar(true);
+    }
+
     // Game speed
     gameSpeedMinus.setTextures(pGFXManager->getUIGraphic(UI_Minus, houseID), pGFXManager->getUIGraphic(UI_Minus_Pressed, houseID));
     gameSpeedMinus.setOnClick(std::bind(&InGameSettingsMenu::onGameSpeedMinus, this));

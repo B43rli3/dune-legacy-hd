@@ -19,6 +19,7 @@
 #define PROGRESSBAR_H
 
 #include "Widget.h"
+#include <HDUI.h>
 #include <misc/draw_util.h>
 #include <misc/SDL2pp.h>
 
@@ -82,6 +83,11 @@ public:
         Sets the color of the progress bar overlay
         \param  color   the new color (COLOR_DEFAULT = default)
     */
+    /// HD look (F8): draw as a groove with a fill in the house color (opt-in)
+    void setHDBar(bool bHD) {
+        bHDBar = bHD;
+    }
+
     void setColor(Uint32 color = COLOR_DEFAULT) {
         this->color = color;
         invalidateTextures();
@@ -128,6 +134,24 @@ public:
             return;
         }
 
+        if(bHDBar) {
+            if(HDUI* pUI = HDUI::get()) {
+                // HD look: dark groove with a fill in the house color
+                const SDL_FRect track = { position.x - 1.0f, position.y - 2.0f, getSize().x + 2.0f, getSize().y + 4.0f };
+                pUI->drawPart(HDUI::Field, track);
+                const SDL_Color c = pUI->getGlowColor();
+                const SDL_FRect fill = { static_cast<float>(position.x) + 1.0f, static_cast<float>(position.y),
+                                         std::max(0.0f, static_cast<float>(percent / 100.0 * (getSize().x - 2))), static_cast<float>(getSize().y) };
+                SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 220);
+                SDL_RenderFillRect(renderer, &fill);
+                const SDL_FRect shine = { fill.x, fill.y, fill.w, std::max(1.0f, fill.h * 0.35f) };
+                SDL_SetRenderDrawColor(renderer, 255, 255, 255, 50);
+                SDL_RenderFillRect(renderer, &shine);
+                return;
+            }
+        }
+
         updateTextures();
 
         if(pBackground) {
@@ -170,6 +194,7 @@ protected:
     sdl2::texture_unique_or_nonowning_ptr   pBackground;
     sdl2::texture_ptr                       pForeground;
 
+    bool bHDBar = false;        ///< HD look as a groove
     double percent;             ///< Percent from 0.0 to 100.0
     Uint32 color;               ///< The color of the progress overlay
     bool bDrawShadow;           ///< Draw shadow under the foreground surface

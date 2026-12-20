@@ -35,6 +35,9 @@ enum class HDIcon {
     Deploy,         ///< MCV: build a construction yard (sand)
     Destruct,       ///< devastator self-destruct (red)
     Repair,         ///< send to repair (green wrench)
+    Check,          ///< checkbox tick (sand)
+    Chevron,        ///< small arrow down (drop down boxes)
+    ChevronUp,      ///< small arrow up (scroll bars)
     NUM
 };
 

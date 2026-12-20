@@ -17,6 +17,9 @@
 
 #include <misc/SDL3Compat.h>
 #include <GUI/Window.h>
+#include <HDUI.h>
+#include <FileClasses/GFXManager.h>
+#include <House.h>
 #include <GUI/GUIStyle.h>
 #include <misc/draw_util.h>
 #include <globals.h>
@@ -237,7 +240,9 @@ bool Window::handleTextInput(SDL_TextInputEvent& textInput) {
 
 void Window::draw(Point position) {
     if(isVisible()) {
-        if(bTransparentBackground == false) {
+        if(bTransparentBackground == false && drawHDBackground()) {
+            // HD look drawn
+        } else if(bTransparentBackground == false) {
 
             if(bSelfGeneratedBackground && !pBackground) {
                 pBackground = convertSurfaceToTexture(GUIStyle::getInstance().createBackground(getSize().x,getSize().y));
@@ -258,6 +263,57 @@ void Window::draw(Point position) {
     if(pChildWindow != nullptr) {
         pChildWindow->draw();
     }
+}
+
+bool Window::drawHDBackground() {
+    HDUI* pUI = HDUI::get();
+    if(pUI == nullptr) {
+        return false;
+    }
+    const SDL_FRect rect = { static_cast<float>(getPosition().x), static_cast<float>(getPosition().y),
+                             static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+    // the golden menu background of the full screen menus: dark HD backdrop
+    if(pGFXManager != nullptr && pBackground && pBackground.get() == pGFXManager->getUIGraphic(UI_MenuBackground)) {
+        pUI->drawMenuBackdrop(rect);
+        return true;
+    }
+    // dialog pictures (in-game menu, settings, load/save, map editor dialogs): HD panel with a caption band
+    if(pGFXManager != nullptr && pBackground) {
+        int house = HOUSE_HARKONNEN;
+        if(pLocalHouse != nullptr) {
+            house = pLocalHouse->getHouseID();
+        }
+        SDL_Texture* pTex = pBackground.get();
+        bool bDialog = false;
+        for(unsigned int id : { UI_GameMenu, UI_OptionsMenu, UI_LoadSaveWindow, UI_NewMapWindow }) {
+            bDialog = bDialog || (pTex == pGFXManager->getUIGraphic(id)) || (pTex == pGFXManager->getUIGraphic(id, house));
+        }
+        if(bDialog) {
+            SDL_Color glow = pUI->getGlowColor();
+            glow.a = 170;
+            pUI->drawPart(HDUI::Panel, rect, glow);
+            constexpr float CAPTION_HEIGHT = 27.0f;     // as in the classic pictures (PictureFactory::createMenu)
+            const float inset = pUI->getContentInset(HDUI::Panel);
+            const SDL_FRect band = { rect.x + inset, rect.y + inset * 0.6f, rect.w - 2.0f * inset, CAPTION_HEIGHT - inset * 0.6f };
+            pUI->drawPart(HDUI::Field, band);
+            if(!hdTitle.empty()) {
+                pUI->drawText(hdTitle, HDUI::Title, 17.0f, pUI->getColor("sand_hi"), band, HDUI::Align::Center);
+            }
+            for(const auto& [text, r] : hdCaptions) {
+                const SDL_FRect captionRect = { rect.x + r.x, rect.y + r.y, r.w, r.h };
+                pUI->drawText(text, HDUI::Body, 14.0f, pUI->getColor("text"), captionRect, HDUI::Align::Left);
+            }
+            return true;
+        }
+    }
+    // plain generated backgrounds (dialogs, message boxes): HD panel with a glow in the house color
+    if(bSelfGeneratedBackground) {
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 140;
+        pUI->drawPart(HDUI::Panel, rect, glow);
+        return true;
+    }
+    return false;
 }
 
 void Window::drawOverlay(Point position) {
