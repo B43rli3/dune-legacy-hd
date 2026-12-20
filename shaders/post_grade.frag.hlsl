@@ -96,9 +96,9 @@ float4 main(PSInput input) : SV_Target0 {
     float cloud = 0.6 * noiseTexture.Sample(noiseSampler, wind * float2(0.040, 0.110) - float2(drift.x, 0.0)).r
                 + 0.4 * noiseTexture.Sample(noiseSampler, wind * float2(0.090, 0.270) - float2(drift.y, 0.3)).g;
     float grains = noiseTexture.Sample(noiseSampler, wind * float2(0.120, 0.900) - float2(drift.z, 0.0)).b;
-    float flying = lerp(ground.g, 1.0, storm) * onMap;
+    float flying = lerp(ground.g, max(ground.g, 0.6), storm) * onMap;      // thinner over rock: infantry stays visible
     float sand = saturate((veil + 0.28 * storm) * flying * smoothstep(0.45 - 0.15 * storm, 0.75, cloud) * (0.5 + 0.9 * grains));
-    sand = min(sand, 1.0 - 0.38 * storm);      // in a storm the thickest veils let a third of the picture through: house colors stay visible
+    sand = min(sand, lerp(1.0, 0.62 * flying, storm));      // in a storm the thickest veils let a third of the picture through, over rock two thirds: house colors and infantry stay visible
     scene.rgb = lerp(scene.rgb, float3(0.96, 0.84, 0.65), sand);
     // dust in the air darkens the sun and turns everything ochre, in moving patches, but units stay easy to see
     float dust = storm * (0.55 + 0.45 * cloud) * onMap;
