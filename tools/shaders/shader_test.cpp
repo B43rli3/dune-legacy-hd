@@ -448,9 +448,9 @@ namespace {
         pPixels = run(120, 120, 120, nullptr);
         if(pPixels != nullptr) {
             Uint8 r = 0, g = 0, b = 0, a = 0;
-            SDL_ReadSurfacePixel(pPixels, 52, 48, &r, &g, &b, &a);
+            SDL_ReadSurfacePixel(pPixels, 56, 53, &r, &g, &b, &a);
             wormSunny = r;
-            SDL_ReadSurfacePixel(pPixels, 76, 80, &r, &g, &b, &a);
+            SDL_ReadSurfacePixel(pPixels, 72, 75, &r, &g, &b, &a);      // steepest part of the ridge, away from the sun
             wormShade = r;
             SDL_ReadSurfacePixel(pPixels, 2, 2, &r, &g, &b, &a);
             wormFar = r;
@@ -476,9 +476,10 @@ namespace {
         ok = ok && waveOk;
 
         const auto range = std::minmax_element(std::begin(glow), std::end(glow));
-        ok = ok && (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);
+        const bool gradeOk = (maxError <= 1) && (*range.first >= 15) && (*range.second - *range.first <= 3) && (far == 0);     // its own result, not that of the tests above
+        ok = ok && gradeOk;
         SDL_Log("%s: glow and color grading %s, largest error %d, glow next to a bright square %d %d %d %d, far away %d", driver,
-                ok ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
+                gradeOk ? "ok" : "FAILED", maxError, glow[0], glow[1], glow[2], glow[3], far);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(pScene);
         return ok;

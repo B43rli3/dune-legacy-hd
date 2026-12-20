@@ -137,7 +137,8 @@ float4 main(PSInput input) : SV_Target0 {
         // the sun is in the north-west: that side of the ridge is bright, the other side in shadow
         float light = clamp(dot(slope, float2(-0.6, -0.8)), -0.5, 0.5);
         float clumps = noiseTexture.Sample(noiseSampler, tile * 3.5).b;      // the moved sand lies in small clumps
-        scene.rgb *= (1.0 + 1.1 * light) * (1.0 - 0.10 * rough) * (1.0 + 0.45 * rough * (clumps - 0.55));
+        scene.rgb *= (1.0 + ((light > 0.0) ? 1.1 : 1.5) * light) *      // the shadow is deeper than the light is bright
+                     (1.0 - 0.10 * rough) * (1.0 + 0.45 * rough * (clumps - 0.55));
     }
 
     float pixelSize = fwidth(tile.y);       // in tiles
