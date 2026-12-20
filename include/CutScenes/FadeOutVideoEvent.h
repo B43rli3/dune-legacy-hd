@@ -21,6 +21,8 @@
 #include <CutScenes/VideoEvent.h>
 #include <misc/SDL2pp.h>
 
+class Wsafile;
+
 /**
     This VideoEvent is used for fading out a picture
 */
@@ -35,6 +37,9 @@ public:
         \param  bFadeWhite          true = fade to white, false = fade to black (default is false)
     */
     FadeOutVideoEvent(SDL_Surface* pSurface, int numFrames2FadeOut, bool bCenterVertical = true, bool bFadeWhite = false);
+
+    /// fades frame number frame of a WSA animation (with its HD picture, if there is one)
+    FadeOutVideoEvent(const Wsafile* pWsafile, int frame, int numFrames2FadeOut, bool bCenterVertical = true, bool bFadeWhite = false);
 
     /// destructor
     virtual ~FadeOutVideoEvent();

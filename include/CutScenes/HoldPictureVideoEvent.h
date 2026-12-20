@@ -21,6 +21,8 @@
 #include <CutScenes/VideoEvent.h>
 #include <misc/SDL2pp.h>
 
+class Wsafile;
+
 /**
     This VideoEvent statical shows a picture for a number of frames.
 */
@@ -34,6 +36,9 @@ public:
         \param  bCenterVertical     true = center the surface vertically on the screen, false = blit the surface at the top of the screen (default is true)
     */
     HoldPictureVideoEvent(SDL_Surface* pSurface, int numFrames2Hold, bool bCenterVertical = true);
+
+    /// shows frame number frame of a WSA animation (with its HD picture, if there is one)
+    HoldPictureVideoEvent(const Wsafile* pWsafile, int frame, int numFrames2Hold, bool bCenterVertical = true);
 
     /// destructor
     virtual ~HoldPictureVideoEvent();
@@ -55,6 +60,8 @@ private:
     int numFrames2Hold;     ///< the number of frames the picture should be shown
     sdl2::texture_ptr pTexture;  ///< the picture to show
     bool bCenterVertical;   ///< true = center the surface vertically on the screen, false = blit the surface at the top of the screen
+    int classicW = 640;     ///< size of the classic picture (for the black screen, too)
+    int classicH = 400;
 };
 
 #endif // HOLDPICTUREVIDEOEVENT_H

@@ -62,6 +62,8 @@
 #include <mmath.h>
 
 #include <CutScenes/Intro.h>
+#include <CutScenes/Meanwhile.h>
+#include <CutScenes/Finale.h>
 #include <CursorManager.h>
 #include <Game.h>
 #include <HDUI.h>
@@ -128,7 +130,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -694,6 +696,7 @@ static bool testSelectAllUnits = false;   ///< --test-select: select all own uni
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
 static bool testSandStorm = false;   ///< --test-storm
 static bool testDustDevil = false;   ///< --test-devil
+static std::string testCutscene;          ///< --test-cutscene=intro | meanwhile,HOUSE,1|2 | finale,HOUSE: play that cut scene (then quit)
 static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
 static std::string testMapChoice;         ///< --test-mapchoice=HOUSE,MISSION: show the campaign map choice after that mission (then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
@@ -799,7 +802,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1014,6 +1017,8 @@ int main(int argc, char *argv[]) {
                     testScreenshotFile = parameter.substr(18);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
+                } else if(parameter.compare(0, 16, "--test-cutscene=") == 0) {
+                    testCutscene = parameter.substr(16);
                 } else if(parameter.compare(0, 16, "--test-briefing=") == 0) {
                     testBriefing = parameter.substr(16);
                 } else if(parameter.compare(0, 17, "--test-mapchoice=") == 0) {
@@ -1251,7 +1256,19 @@ int main(int argc, char *argv[]) {
                 // Re-enable cursor for main menu (fixes Windows cursor visibility issue)
                 SDL_ShowCursor();
 
-                if(!testBriefing.empty()) {
+                if(!testCutscene.empty()) {
+                    // cut scene, e.g. --test-cutscene=intro, --test-cutscene=meanwhile,1,2 (Atreides after mission 8), --test-cutscene=finale,2 (Ordos)
+                    const std::vector<std::string> args = splitStringToStringVector(testCutscene, ",");
+                    const int testHouse = (args.size() > 1) ? std::clamp(atoi(args[1].c_str()), 0, 2) : 0;
+                    if(args[0] == "meanwhile") {
+                        Meanwhile(testHouse, (args.size() < 3) || (atoi(args[2].c_str()) != 2)).run();
+                    } else if(args[0] == "finale") {
+                        Finale(testHouse).run();
+                    } else {
+                        Intro().run();
+                    }
+                    bExitGame = true;
+                } else if(!testBriefing.empty()) {
                     // mentat briefing, e.g. --test-briefing=1,2 (Atreides, mission 2); house 6 = no house (Bene Gesserit)
                     const int testHouse = std::clamp(atoi(testBriefing.c_str()), 0, static_cast<int>(NUM_HOUSES));
                     const size_t comma = testBriefing.find(',');

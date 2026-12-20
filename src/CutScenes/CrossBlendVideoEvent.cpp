@@ -18,7 +18,12 @@
 #include <CutScenes/CrossBlendVideoEvent.h>
 #include <misc/SDL2pp.h>
 #include <misc/Scaler.h>
+#include <FileClasses/Wsafile.h>
+#include <misc/SDL3Compat.h>
+#include <misc/draw_util.h>
 #include <globals.h>
+
+#include <algorithm>
 
 CrossBlendVideoEvent::CrossBlendVideoEvent(SDL_Surface* pStartSurface, SDL_Surface* pEndSurface, bool bCenterVertical)
 {
@@ -30,7 +35,13 @@ CrossBlendVideoEvent::CrossBlendVideoEvent(SDL_Surface* pStartSurface, SDL_Surfa
 
     const SDL_Rect dest = { 0,0, getWidth(pBlendBlitterTargetSurface.get()), getHeight(pBlendBlitterTargetSurface.get()) };
     auto pBlendBlitterSourceSurface = convertSurfaceToDisplayFormat(Scaler::defaultDoubleTiledSurface(pEndSurface, 1, 1).get());
-    pBlendBlitter = std::make_unique<BlendBlitter>(std::move(pBlendBlitterSourceSurface), pBlendBlitterTargetSurface.get(), dest, 30);
+    pBlendBlitter = std::make_unique<BlendBlitter>(std::move(pBlendBlitterSourceSurface), pBlendBlitterTargetSurface.get(), dest, NUM_BLEND_STEPS);
+}
+
+CrossBlendVideoEvent::CrossBlendVideoEvent(const Wsafile* pStartWsafile, int startFrame, const Wsafile* pEndWsafile, int endFrame, bool bCenterVertical)
+ : CrossBlendVideoEvent(pStartWsafile->getPicture(startFrame).get(), pEndWsafile->getPicture(endFrame).get(), bCenterVertical)
+{
+    setHD(HDCutscene::ref(pStartWsafile, startFrame), HDCutscene::ref(pEndWsafile, endFrame));
 }
 
 CrossBlendVideoEvent::~CrossBlendVideoEvent() = default;
@@ -39,6 +50,16 @@ int CrossBlendVideoEvent::draw()
 {
     if(pBlendBlitter->nextStep() == 0) {
         pBlendBlitter.reset();
+    }
+
+    if(HDCutscene::has(hdPicture) && HDCutscene::has(hdEndPicture)) {
+        // HD: soft cross fade over the same number of steps as the classic pixel blend
+        const SDL_Rect dest = calcAlignedDrawingRect(pStreamingTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);
+        const int alpha = (pBlendBlitter == nullptr) ? 255 : std::min(255, (255 * (currentFrame + 1)) / NUM_BLEND_STEPS);
+        HDCutscene::draw(hdPicture, dest);
+        HDCutscene::draw(hdEndPicture, dest, static_cast<Uint8>(alpha));
+        currentFrame++;
+        return 100;
     }
 
     SDL_UpdateTexture(pStreamingTexture.get(), nullptr, pBlendBlitterTargetSurface->pixels, pBlendBlitterTargetSurface->pitch);

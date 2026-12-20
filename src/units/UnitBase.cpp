@@ -578,8 +578,8 @@ void UnitBase::drawHDSelectionRing() const {
     }
     const SDL_Rect box = getSelectionRect(pGFXManager->getUIGraphic(UI_SelectionBox_Zoomlevel0 + std::min(currentZoomlevel, 2)));
     if(!isSelected() && !isSelectedByOtherPlayer()) {
-        // under the mouse: a faint ring in the owner's relation color (own green, others red)
-        SDL_Color hover = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+        // under the mouse: a faint ring in the owner's relation color (own green, allies yellow, enemies red)
+        SDL_Color hover = pUI->getRelationColor(getOwner());
         hover.a = 110;
         const float rx = box.w * 0.62f;
         HDUI::drawSelectionRing(box.x + box.w / 2.0f, box.y + box.h / 2.0f + rx * 0.66f * 0.15f, rx, rx * 0.66f, hover);
@@ -594,7 +594,7 @@ void UnitBase::drawHDSelectionRing() const {
     const float cy = box.y + box.h / 2.0f + ry * 0.15f;
     SDL_Color ringColor = SDL_Color{ 120, 190, 255, 255 };     // selected by another player
     if(isSelected()) {
-        ringColor = pUI->getColor((getOwner() == pLocalHouse) ? "ok" : "bad");
+        ringColor = pUI->getRelationColor(getOwner());
     }
     ringColor.a = 255;
     HDUI::drawSelectionRing(cx, cy, rx, ry, ringColor);
