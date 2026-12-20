@@ -174,16 +174,19 @@ picture is drawn. The frames are spread over 90 game cycles, the length of the c
 after the first 10 cycles, so the mouth should close there for the first time, and the last frame should be almost empty.
 While the worm moves, the classic shimmer stays and a little sand is thrown up. Test map: `tests/maps/hd_worm_test.ini`.
 
-## Ruins, craters, tracks, shells and rockets
+## Ground: concrete, ruins, craters, tracks, wrecks; shells and rockets
 
-All packs are optional and lie in `data/hd/units`; without a pack the classic picture is drawn. No house color is needed.
+All packs are optional and lie in `data/hd/units`; without a pack the classic picture is drawn. House colors only where it says `mask.png`.
 
 | Pack | Directions | Frames | Size |
 | --- | --- | --- | --- |
 | `DestroyedStructure` | 1 | 21: 0 wall, 1 1x1, 2-5 2x2, 6-11 3x2, 12-20 3x3, row by row | exactly one tile (`WorldScale` 1), transparent, HD ground below |
 | `RockDamage` | 1 | 6: first half small (small rocket), second half large craters | 2 tiles, crater in the middle |
 | `SandDamage` | 1 | 4: first half small, second half large craters | 2 tiles |
-| `Terrain_Tracks` | 1 | 8: driving up, up-right, right, down-right, down, down-left, left, up-left | exactly one tile |
+| `Terrain_Tracks` | 1 | 8: driving up, up-right, right, down-right, down, down-left, left, up-left | one tile, or 240 px with `WorldScale` 1.5: only the diagonal tracks may reach over the edge |
+| `Concrete` | 1 | 4 variants, chosen by the place: 60%, 20%, 10%, 10% | exactly one tile, opaque, every variant fits to every other; without the pack concrete looks like rock |
+| `DeadInfantry` | 1 | 4: 0 shot, 1 shot on sand after half of the time, 2-3 run over | like the infantry packs, with `mask.png` |
+| `DeadAirUnit` | 1 | 6: ornithopter on rock, on sand, on sand later, carryall on rock, on sand, on sand later | like the aircraft packs, with shadow and `mask.png` |
 | `Bullet_SmallRocket`, `Bullet_MediumRocket`, `Bullet_LargeRocket` | 16 | 1 | pivot in the middle, no smoke, no shadow |
 | `Bullet_Small`, `Bullet_Medium`, `Bullet_Large` | 1 | 1 | pivot in the middle |
 
