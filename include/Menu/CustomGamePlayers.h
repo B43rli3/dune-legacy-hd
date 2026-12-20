@@ -58,7 +58,12 @@ public:
 
     void update() override;
 
+    static bool testAutoStart;      ///< see MultiPlayerMenu::testHostMap
+
 private:
+    Uint32 testSecondPlayerTime = 0;
+    bool bTestStartDone = false;
+
     ChangeEventList getChangeEventList();
 
     void onReceiveChatMessage(const std::string& name, const std::string& message);

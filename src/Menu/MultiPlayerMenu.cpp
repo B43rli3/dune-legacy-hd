@@ -14,6 +14,7 @@
 #include <globals.h>
 
 #include <misc/string_util.h>
+#include <misc/FileSystem.h>
 
 MultiPlayerMenu::MultiPlayerMenu() : MenuBase() {
     // set up window
@@ -141,6 +142,39 @@ MultiPlayerMenu::~MultiPlayerMenu() {
 void MultiPlayerMenu::onChildWindowClose(Window* pChildWindow) {
     // Connection canceled
     // TODO
+}
+
+std::string MultiPlayerMenu::testHostMap;
+std::string MultiPlayerMenu::testJoinAddress;
+
+void MultiPlayerMenu::update() {
+    if(bTestStarted || (testHostMap.empty() && testJoinAddress.empty()) || !pNetworkManager) {
+        return;
+    }
+    bTestStarted = true;
+
+    int ret = MENU_QUIT_DEFAULT;
+    if(!testHostMap.empty()) {
+        SDL_Log("Test: hosting a LAN game on '%s'", testHostMap.c_str());
+        const GameInitSettings gameInitSettings(getBasename(testHostMap, true), readCompleteFile(testHostMap),
+                                                settings.general.playerName + "'s Game", false, settings.gameOptions);
+        CustomGamePlayers::testAutoStart = true;
+        ret = CustomGamePlayers(gameInitSettings, true, true).showMenu();
+    } else {
+        const size_t colon = testJoinAddress.rfind(':');
+        const std::string hostname = testJoinAddress.substr(0, colon);
+        const int port = (colon != std::string::npos) ? atoi(testJoinAddress.c_str() + colon + 1) : settings.network.serverPort;
+        SDL_Log("Test: joining %s:%d", hostname.c_str(), port);
+        pNetworkManager->setOnReceiveGameInfo([this](const GameInitSettings& gameInitSettings, const ChangeEventList& changeEventList) {
+            auto pCustomGamePlayers = std::make_unique<CustomGamePlayers>(gameInitSettings, false);
+            pCustomGamePlayers->onReceiveChangeEventList(changeEventList);
+            pCustomGamePlayers->showMenu();
+            quit();
+        });
+        pNetworkManager->connect(hostname, port, settings.general.playerName);
+        return;     // the game info arrives later
+    }
+    quit(ret);
 }
 
 void MultiPlayerMenu::onCreateLANGame() {

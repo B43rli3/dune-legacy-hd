@@ -480,7 +480,27 @@ CustomGamePlayers::~CustomGamePlayers()
     }
 }
 
+bool CustomGamePlayers::testAutoStart = false;
+
 void CustomGamePlayers::update() {
+    if(testAutoStart && bServer && !bTestStartDone) {
+        // automated network test: start as soon as a second human player has been in the game for 2 seconds
+        int numHumans = 0;
+        for(int i = 0; i < NUM_HOUSES; i++) {
+            numHumans += (houseInfo[i].player1DropDown.getSelectedEntryIntData() == PLAYER_HUMAN) ? 1 : 0;
+            numHumans += (houseInfo[i].player2DropDown.getSelectedEntryIntData() == PLAYER_HUMAN) ? 1 : 0;
+        }
+        if(numHumans < 2) {
+            testSecondPlayerTime = 0;
+        } else if(testSecondPlayerTime == 0) {
+            testSecondPlayerTime = SDL_GetTicks();
+        } else if(SDL_GetTicks() - testSecondPlayerTime > 2000) {
+            bTestStartDone = true;
+            SDL_Log("Test: starting the network game");
+            onNext();
+        }
+    }
+
     if(startGameTime > 0) {
         // Check if config mismatch was detected - abort game start
         if(bConfigMismatchDetected) {
