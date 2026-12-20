@@ -78,7 +78,8 @@ SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
 
     SDL_Texture* pMenuButtonBorder = pGFXManager->getUIGraphic(UI_MenuButtonBorder);
     buttonBorder.setTexture(pMenuButtonBorder);
-    HDMenuDecor::panel(buttonBorder);
+    // the buttons reach down to 64 + 166 below the middle of the screen, the classic border ends at 59 + its height
+    HDMenuDecor::panel(buttonBorder, std::max(0.0f, (64.0f + 166.0f + 8.0f) - (59.0f + getHeight(pMenuButtonBorder))));
     SDL_Rect dest2 = calcAlignedDrawingRect(pMenuButtonBorder);
     dest2.y = dest2.y + getHeight(pMenuButtonBorder)/2 + 59;
     windowWidget.addWidget(&buttonBorder, dest2);

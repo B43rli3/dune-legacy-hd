@@ -2720,3 +2720,15 @@ msgstr "Graphismes HD (F8 : classique)"
 
 msgid "Classic graphics (F8: HD)"
 msgstr "Graphismes classiques (F8 : HD)"
+
+#: src/GUI/dune/InGameSettingsMenu.cpp
+msgid "Game settings"
+msgstr "Paramètres du jeu"
+
+#: src/GUI/dune/InGameSettingsMenu.cpp
+msgid "Sound volume"
+msgstr "Volume sonore"
+
+#: src/GUI/dune/InGameSettingsMenu.cpp
+msgid "Scroll speed"
+msgstr "Vitesse de défilement"

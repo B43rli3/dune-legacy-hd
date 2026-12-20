@@ -80,13 +80,13 @@ public:
         const bool bBlocked = std::any_of(nameBlockers.begin(), nameBlockers.end(), [](const Widget* pWidget) { return pWidget->isVisible(); });
         if(!name.empty() && !bBlocked) {
             // long names ("Windtrap Power Center") get a smaller font to fit the width of the panel
-            const float maxWidth = frame.w + 16.0f;
+            const float maxWidth = frame.w;
             float sizePx = 16.0f;
             const float width = pUI->getTextWidth(name, HDUI::Title, sizePx);
             if(width > maxWidth) {
                 sizePx = std::max(10.0f, sizePx * maxWidth / width);
             }
-            const SDL_FRect nameRect = { frame.x - 8.0f, frame.y - 21.0f, maxWidth, 19.0f };
+            const SDL_FRect nameRect = { frame.x, frame.y - 21.0f, maxWidth, 19.0f };
             pUI->drawText(name, HDUI::Title, sizePx, pUI->getColor("text"), nameRect, HDUI::Align::Center);
         }
 
