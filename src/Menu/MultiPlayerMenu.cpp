@@ -27,6 +27,7 @@ MultiPlayerMenu::MultiPlayerMenu() : MenuBase() {
 
     captionLabel.setText(_("Multiplayer Game"));
     captionLabel.setAlignment(Alignment_HCenter);
+    captionLabel.setHDTitle(true);
     mainVBox.addWidget(&captionLabel, 24);
     mainVBox.addWidget(VSpacer::create(24));
 
