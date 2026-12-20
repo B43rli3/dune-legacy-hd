@@ -67,6 +67,7 @@ public:
 
     virtual void drawSelectionBox() { ; };
     virtual void drawOtherPlayerSelectionBox() { ; };
+    virtual void drawHDHover() { ; };       ///< HD look: highlight of the object under the mouse (not selected)
 
     virtual void destroy() = 0;
 

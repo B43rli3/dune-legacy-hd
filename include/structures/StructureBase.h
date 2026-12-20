@@ -70,6 +70,7 @@ public:
 
     void destroy() override;
     void drawSelectionBox() override;
+    void drawHDHover() override;
     void drawOtherPlayerSelectionBox() override;
     virtual void drawGatheringPointLine();
 

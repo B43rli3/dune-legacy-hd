@@ -90,7 +90,19 @@ public:
     static void drawSelectionBrackets(const SDL_FRect& rect, SDL_Color color);
 
     /// segmented status bar (health, spice) with a dark backing; fraction 0..1
-    void drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color);
+    void drawStatusBar(const SDL_FRect& rect, float fraction, SDL_Color color, float trail = -1.0f);
+
+    /**
+        Health of an object as the HD bars show it: a light "damage trail" follows recent damage and shrinks
+        after a short moment (StarCraft-like). Returns the trail fraction (>= health) for drawStatusBar.
+    */
+    float getHealthTrail(Uint32 objectID, float health);
+
+    /// scale of the selection ring of an object: starts a little larger when it gets selected and settles at 1
+    float getSelectionPop(Uint32 objectID);
+
+    /// object under the mouse in a game (HD hover highlight), 0 = none; set by the game every frame
+    static Uint32 hoveredObjectID;
 
     /// health color of the style: ok, warn, bad
     SDL_Color getHealthColor(float fraction) const;
@@ -195,6 +207,10 @@ private:
     TTF_Font* getFont(Font font, int pixelSize);
 
     std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
+
+    struct ObjectState { float trail = -1.0f; Uint64 trailHold = 0; Uint64 trailUpdate = 0; float lastHealth = 1.0f; Uint64 lastSeen = 0; Uint64 selectStart = 0; Uint64 selectSeen = 0; };
+    std::unordered_map<Uint32, ObjectState> objectStates;
+    ObjectState& getObjectState(Uint32 objectID);
 
     struct HDAnimation { sdl2::texture_ptr tex; int frames = 1; float fps = 8.0f; bool loop = true; };
     std::unordered_map<std::string, std::unique_ptr<HDAnimation>> animations;  ///< nullptr = no HD version
