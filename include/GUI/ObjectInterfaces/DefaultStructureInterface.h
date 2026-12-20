@@ -19,6 +19,7 @@
 #define DEFAULTSTRUCTUREINTERFACE_H
 
 #include "DefaultObjectInterface.h"
+#include <GUI/dune/HDPictureButton.h>
 
 #include <globals.h>
 
@@ -42,6 +43,7 @@ protected:
 
         repairButton.setTextures(pUIRepair, pUIRepairPressed);
         repairButton.setToggleButton(true);
+        repairButton.setHDIcon(HDIcon::Repair);
         repairButton.setVisible(false);
         repairButton.setTooltipText(_("Repair this structure (Hotkey: R)"));
         repairButton.setOnClick(std::bind(&DefaultStructureInterface::OnRepair, this));
@@ -83,7 +85,7 @@ protected:
         return true;
     }
 
-    PictureButton   repairButton;
+    HDPictureButton repairButton;
 };
 
 #endif // DEFAULTSTRUCTUREINTERFACE_H

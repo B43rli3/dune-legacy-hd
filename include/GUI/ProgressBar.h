@@ -28,6 +28,7 @@
 #include <GUI/GUIStyle.h>
 
 #include <cmath>
+#include <algorithm>
 
 
 /// A class for a progress bar widget
@@ -176,6 +177,16 @@ public:
             sdl3::renderTexture(renderer, pBackground.get(), nullptr, &dest);
         }
 
+        if(pHDPicture != nullptr && HDUI::get() != nullptr) {
+            // HD look: the part still loading is darkened over the whole picture (the classic overlay has an inset)
+            const float done = static_cast<float>(std::clamp(percent, 0.0, 100.0) / 100.0) * getSize().x;
+            const SDL_FRect rest = { position.x + done, static_cast<float>(position.y), getSize().x - done, static_cast<float>(getSize().y) };
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+            SDL_RenderFillRect(renderer, &rest);
+            return;
+        }
+
         if(pForeground) {
             auto dest = calcDrawingRect(pForeground.get(), position.x, position.y);
             if(bDrawShadow) {
@@ -245,6 +256,28 @@ public:
         \return the text of this button
     */
     const std::string& getText() const noexcept { return text; };
+
+    /// HD look (F8): a metal plate with a fill in the house color and the text; classic: the classic button picture
+    void draw(Point position) override {
+        HDUI* pUI = HDUI::get();
+        if(pUI == nullptr || !isVisible()) {
+            ProgressBar::draw(position);
+            return;
+        }
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawPart(HDUI::ButtonPressed, rect, glow);
+        const float inset = 3.0f;
+        const float fillWidth = static_cast<float>(std::clamp(percent, 0.0, 100.0) / 100.0) * (rect.w - 2 * inset);
+        const SDL_FRect fill = { rect.x + inset, rect.y + inset, fillWidth, rect.h - 2 * inset };
+        const SDL_Color c = (color == COLOR_DEFAULT) ? pUI->getGlowColor() : RGBA2SDL(color);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, 120);
+        SDL_RenderFillRect(renderer, &fill);
+        pUI->drawText(text, HDUI::Title, std::clamp(rect.h * 0.6f, 11.0f, 20.0f), pUI->getColor("text"), rect);
+    }
 
     /**
         Sets the text color for this progress bar.
