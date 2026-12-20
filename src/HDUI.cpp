@@ -479,22 +479,39 @@ namespace {
     }
 }
 
-void HDUI::drawMenuBackdrop(const SDL_FRect& rect) {
+void HDUI::drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed) {
     SDL_BlendMode oldMode = SDL_BLENDMODE_NONE;
     SDL_GetRenderDrawBlendMode(renderer, &oldMode);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
-    // dark metal, a little lighter in the middle of the screen
-    fillGradient(rect, toF(getColor("panel")), toF(getColor("field")));
-    const int level = pickLevel();
-    if(grainMetal[level]) {
-        SDL_RenderTextureTiled(renderer, grainMetal[level].get(), nullptr, 1.0f / LEVEL_FACTOR[level], &rect);
-    }
+    if(SDL_Texture* pBackground = getMenuBackground()) {
+        // painted background (Grafik): scaled to cover the screen, the overflow is cut off evenly on both sides
+        float texW = 0.0f;
+        float texH = 0.0f;
+        SDL_GetTextureSize(pBackground, &texW, &texH);
+        const float scale = std::max(rect.w / texW, rect.h / texH);
+        const float srcW = rect.w / scale;
+        const float srcH = rect.h / scale;
+        const SDL_FRect src = { (texW - srcW) / 2.0f, (texH - srcH) / 2.0f, srcW, srcH };
+        SDL_RenderTexture(renderer, pBackground, &src, &rect);
+        if(bDimmed) {
+            // menus full of texts and lists: the bright sandstone pillars would make light text hard to read
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+            SDL_RenderFillRect(renderer, &rect);
+        }
+    } else {
+        // dark metal, a little lighter in the middle of the screen
+        fillGradient(rect, toF(getColor("panel")), toF(getColor("field")));
+        const int level = pickLevel();
+        if(grainMetal[level]) {
+            SDL_RenderTextureTiled(renderer, grainMetal[level].get(), nullptr, 1.0f / LEVEL_FACTOR[level], &rect);
+        }
 
-    // warm desert horizon at the bottom and a cool sky glow at the top
-    const SDL_Color sand = getColor("sand");
-    fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y + rect.h * 1.02f, rect.w * 0.75f, rect.h * 0.45f, toF(sand, 0.30f));
-    fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y - rect.h * 0.05f, rect.w * 0.6f, rect.h * 0.35f, SDL_FColor{ 0.35f, 0.45f, 0.6f, 0.10f });
+        // warm desert horizon at the bottom and a cool sky glow at the top
+        const SDL_Color sand = getColor("sand");
+        fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y + rect.h * 1.02f, rect.w * 0.75f, rect.h * 0.45f, toF(sand, 0.30f));
+        fillEllipseGlow(rect.x + rect.w * 0.5f, rect.y - rect.h * 0.05f, rect.w * 0.6f, rect.h * 0.35f, SDL_FColor{ 0.35f, 0.45f, 0.6f, 0.10f });
+    }
 
     // vignette: dark edges left and right
     const float edge = rect.w * 0.18f;
@@ -520,6 +537,30 @@ void HDUI::drawMenuBackdrop(const SDL_FRect& rect) {
     SDL_RenderRect(renderer, &inner);
 
     SDL_SetRenderDrawBlendMode(renderer, oldMode);
+}
+
+SDL_Texture* HDUI::loadOptional(sdl2::texture_ptr& tex, bool& bLoaded, const std::string& filename) {
+    if(!bLoaded) {
+        bLoaded = true;
+        try {
+            if(pFileManager->exists(filename)) {
+                tex = loadTexture(filename);
+                SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_NONE);
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: %s could not be loaded: %s", filename.c_str(), e.what());
+            tex.reset();
+        }
+    }
+    return tex.get();
+}
+
+SDL_Texture* HDUI::getMenuPlanet() {
+    return loadOptional(menuPlanet, bMenuPlanetLoaded, "hd/ui/menu/planet.png");
+}
+
+SDL_Texture* HDUI::getMenuBackground() {
+    return loadOptional(menuBackground, bMenuBackgroundLoaded, "hd/ui/menu/background.png");
 }
 
 float HDUI::drawTitle(const std::string& text, float sizePx, const SDL_FRect& rect, SDL_Color glow) {

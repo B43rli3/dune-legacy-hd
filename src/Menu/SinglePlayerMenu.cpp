@@ -50,6 +50,7 @@ SinglePlayerMenu::SinglePlayerMenu() : MenuBase() {
     SDL_Texture* pPlanetBackground = pGFXManager->getUIGraphic(UI_PlanetBackground);
     planetPicture.setTexture(pPlanetBackground);
     HDMenuDecor::framedPicture(planetPicture, pPlanetBackground);
+    setHDBackdropDimmed(false);     // few widgets: the painted background stays bright
     SDL_Rect dest1 = calcAlignedDrawingRect(pPlanetBackground);
     dest1.y = dest1.y - getHeight(pPlanetBackground)/2 + 10;
     windowWidget.addWidget(&planetPicture, dest1);

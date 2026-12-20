@@ -275,7 +275,7 @@ bool Window::drawHDBackground() {
     // the golden menu background of the full screen menus: dark HD backdrop
     if(pGFXManager != nullptr && pBackground && ((pBackground.get() == pGFXManager->getUIGraphic(UI_MenuBackground))
                                                  || (pBackground.get() == pGFXManager->getUIGraphic(UI_GameStatsBackground)))) {
-        pUI->drawMenuBackdrop(rect);
+        pUI->drawMenuBackdrop(rect, bHDBackdropDimmed);
         SDL_Color glow = pUI->getGlowColor();
         glow.a = 120;
         for(const SDL_FRect& r : hdFields) {

@@ -29,12 +29,25 @@
 */
 namespace HDMenuDecor {
 
-/// planet (or any picture with a golden frame of frameWidth logical pixels)
+/// planet picture with a golden frame of frameWidth logical pixels; uses the painted HD planet if there is one
 inline void framedPicture(PictureLabel& label, SDL_Texture* pTexture, float frameWidth = 6.0f) {
     label.setHDDraw([pTexture, frameWidth](const SDL_FRect& rect) {
         HDUI* pUI = HDUI::get();
         if(pUI == nullptr || pTexture == nullptr) {
             return false;
+        }
+        const SDL_FRect dest = { rect.x + frameWidth, rect.y + frameWidth, rect.w - 2.0f * frameWidth, rect.h - 2.0f * frameWidth };
+        SDL_Color glow = pUI->getGlowColor();
+        glow.a = 150;
+        pUI->drawPart(HDUI::Field, rect, glow);
+        if(SDL_Texture* pHDPlanet = pUI->getMenuPlanet()) {
+            // painted HD planet (Grafik), without a frame of its own: about 2% of each edge is under the field frame
+            float texW = 0.0f;
+            float texH = 0.0f;
+            SDL_GetTextureSize(pHDPlanet, &texW, &texH);
+            const SDL_FRect src = { texW * 0.02f, texH * 0.02f, texW * 0.96f, texH * 0.96f };
+            SDL_RenderTexture(renderer, pHDPlanet, &src, &dest);
+            return true;
         }
         float texW = 0.0f;
         float texH = 0.0f;
@@ -42,10 +55,6 @@ inline void framedPicture(PictureLabel& label, SDL_Texture* pTexture, float fram
         const float fx = frameWidth * texW / rect.w;
         const float fy = frameWidth * texH / rect.h;
         const SDL_FRect src = { fx, fy, texW - 2.0f * fx, texH - 2.0f * fy };
-        const SDL_FRect dest = { rect.x + frameWidth, rect.y + frameWidth, rect.w - 2.0f * frameWidth, rect.h - 2.0f * frameWidth };
-        SDL_Color glow = pUI->getGlowColor();
-        glow.a = 150;
-        pUI->drawPart(HDUI::Field, rect, glow);
         SDL_RenderTexture(renderer, pTexture, &src, &dest);
         return true;
     });
