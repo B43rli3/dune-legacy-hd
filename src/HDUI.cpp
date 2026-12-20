@@ -634,3 +634,43 @@ bool HDUI::playSound(UISound sound) {
     }
     return true;
 }
+
+bool HDUI::drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs) {
+    if(name.empty()) {
+        return false;
+    }
+    auto iter = animations.find(name);
+    if(iter == animations.end()) {
+        std::unique_ptr<HDAnimation> anim;
+        const std::string base = "hd/ui/briefing/" + name;
+        try {
+            if(pFileManager->exists(base + ".png")) {
+                anim = std::make_unique<HDAnimation>();
+                anim->tex = loadTexture(base + ".png");
+                if(pFileManager->exists(base + ".ini")) {
+                    INIFile ini(pFileManager->openFile(base + ".ini").get());
+                    anim->frames = std::max(1, ini.getIntValue("Animation", "Frames", 1));
+                    anim->fps = std::max(0.1f, static_cast<float>(ini.getDoubleValue("Animation", "FPS", 8.0)));
+                    anim->loop = ini.getBoolValue("Animation", "Loop", true);
+                }
+            }
+        } catch(std::exception& e) {
+            SDL_Log("Warning: HD animation %s could not be loaded: %s", name.c_str(), e.what());
+            anim.reset();
+        }
+        iter = animations.emplace(name, std::move(anim)).first;
+    }
+    const HDAnimation* pAnim = iter->second.get();
+    if(pAnim == nullptr) {
+        return false;
+    }
+
+    int frame = static_cast<int>(static_cast<float>(elapsedMs) * pAnim->fps / 1000.0f);
+    frame = pAnim->loop ? (frame % pAnim->frames) : std::min(frame, pAnim->frames - 1);
+    float tw = 0.0f, th = 0.0f;
+    SDL_GetTextureSize(pAnim->tex.get(), &tw, &th);
+    const float fw = tw / static_cast<float>(pAnim->frames);
+    const SDL_FRect src = { fw * static_cast<float>(frame), 0.0f, fw, th };
+    SDL_RenderTexture(renderer, pAnim->tex.get(), &src, &rect);
+    return true;
+}

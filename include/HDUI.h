@@ -107,6 +107,15 @@ public:
     /// loads a PNG from the data files as a texture (linear filtering, alpha blending); throws if it cannot be loaded
     static sdl2::texture_ptr loadImageTexture(const std::string& filename);
 
+    /**
+        Draws a frame of an HD animation (briefing pictures, mentat help, house planets) into rect.
+        File format: data/hd/ui/briefing/<name>.png = frames side by side, optional <name>.ini with
+        [Animation] Frames=N (default 1), FPS=f (default 8), Loop=1|0 (0 = stops on the last frame).
+        \param elapsedMs   time since the animation started
+        \return false if there is no HD version (draw the classic animation then)
+    */
+    bool drawAnimation(const std::string& name, const SDL_FRect& rect, Uint64 elapsedMs);
+
     /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
     SDL_Texture* getMenuPlanet();
     SDL_Texture* getMenuBackground();
@@ -186,6 +195,9 @@ private:
     TTF_Font* getFont(Font font, int pixelSize);
 
     std::unordered_map<int, sdl2::texture_ptr> iconCache;   ///< key: icon * 10000 + size in physical pixels
+
+    struct HDAnimation { sdl2::texture_ptr tex; int frames = 1; float fps = 8.0f; bool loop = true; };
+    std::unordered_map<std::string, std::unique_ptr<HDAnimation>> animations;  ///< nullptr = no HD version
 
     std::array<sdl2::mix_chunk_ptr, static_cast<int>(UISound::NUM)> sounds;
     std::array<bool, static_cast<int>(UISound::NUM)> soundLoaded{};
