@@ -135,7 +135,9 @@ void Harvester::blitToScreen()
         // HD look: spice dust hangs around the scoop
         if(bHDBody) {
             const Uint32 cycle = currentGame->getGameCycleCount();
-            currentGame->getParticleSystem().showWork(getObjectID() * 17, realX.toFloat() + 0.8f * harvesterSandOffset[drawnAngle].x,
+            // the place, not the object ID: hidden objects elsewhere change the IDs, the picture must not show it
+            const Uint32 seed = static_cast<Uint32>(location.x) * 7919u + static_cast<Uint32>(location.y) * 104729u + 17u;
+            currentGame->getParticleSystem().showWork(seed, realX.toFloat() + 0.8f * harvesterSandOffset[drawnAngle].x,
                                                       realY.toFloat() + 0.8f * harvesterSandOffset[drawnAngle].y, 0.8f, 0, cycle,
                                                       SDL_Color{ 200, 124, 66, 255 }, 0.35f, 0.25f, cycle);
         }

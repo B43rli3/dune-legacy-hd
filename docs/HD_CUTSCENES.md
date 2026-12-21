@@ -11,7 +11,7 @@ One folder per clip below `data/hd/cutscenes/`, named after the first original f
 | Clip | Original | Used in |
 |---|---|---|
 | intro1, intro2, intro3, intro9, intro10, intro11, intro4, intro6, intro7a (7A+7B), intro8a (8A+8B+8C), intro5 | INTRO*.WSA | Intro |
-| threehouses | (black in the original) | Intro, "Now three Houses fight" |
+| threehouses | (black in the original, 80 frames) | Intro, "Now three Houses fight" |
 | meanwhil | MEANWHIL.WSA, 6 stills | Meanwhile |
 | efinala, efinalb | Emperor talking / shocked (2 frames) | Meanwhile, finales |
 | hfinala, hfinalb (B+C), afinala, afinalb, ofinala (A+B+C), ofinald | house finales | Finale |
@@ -25,12 +25,17 @@ Inside a folder (all optional, but at least `base` or `frame_000`):
 - `frame_000.png`, `frame_001.png`, ... (or .jpg), numbered without gaps: animation frames drawn on top of `base`
   (full size, or only the part given in `[Overlay]`). The HD frames are spread evenly over the classic frames,
   so 4 key frames for a 60-frame WSA are fine; the clip still lasts as long as the original.
+  For stills (threehouses, bigplan, mapplan_*, which have no WSA frames) the frames run over the time the still is held
+  (`Map=` then has one entry per held frame of 100 ms).
 - `clip.ini`:
 
 ```ini
 [Clip]
 Map=0,0,1,1,2,1,0      ; optional: HD frame for every classic frame (lip sync); missing = spread evenly
 Blend=1                ; cross fade between neighboring HD frames (key frames)
+Loop=1                 ; frames loop on their own clock (drifting sand, flicker) instead of following the classic frames
+FPS=8                  ; speed of that loop
+                       ; ([Playback] is accepted as another name of [Clip])
 
 [Overlay]              ; frames only cover this part of the base picture (picture pixels), e.g. a mouth
 X=960

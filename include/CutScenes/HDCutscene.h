@@ -39,6 +39,8 @@ class Wsafile;
         data/hd/cutscenes/<clip>/clip.ini           optional:
             [Clip]
             Map=0,0,1,1,2,...   HD frame for every classic frame (lip sync); default: spread evenly over the classic frames
+            Blend=1             cross fade between neighboring frames
+            Loop=1, FPS=8       frames run in a loop on their own clock (e.g. drifting sand) instead of following the classic frames
             [Overlay]
             X=, Y=, W=, H=      where the frames are drawn on the base picture (in its pixels); default: the whole picture
 

@@ -80,6 +80,9 @@ The same step also draws:
   and darker and calms down within 6 seconds (`ParticleSystem::getWormTrack()`, up to 16 points on the screen). Not in the
   fog.
 
+- **Sonic waves**: the wave of a sonic tank ripples the air: crests run ahead in its direction and a widening wake
+  follows it for a few tiles; the crests catch a little light (`ParticleSystem::getSonicWaves()`, up to 4). Not in the fog.
+
 Particles of the HD look (`ParticleSystem`, not in the fog, fewer with a lower effect strength):
 
 - A sandworm that eats throws a fountain of sand clumps and a ring of dust (`addSandFountain()`).
@@ -92,6 +95,8 @@ Particles of the HD look (`ParticleSystem`, not in the fog, fewer with a lower e
 - Working structures puff from their chimneys (`showWork()`): steam while a refinery unloads spice, smoke while a
   factory builds; the last puffs fade when the work stops. Harvesters keep a cloud of spice dust at their scoop, and a
   carryall that hovers to pick up or drop off blows a ring of dust over the ground (`addDownwash()`).
+- Fast aircraft leave thin trails behind their wing tips (`addContrails()`), none while hovering or landing.
+- A deviator rocket trails smoke in the color of its house, and its gas lingers as a thin veil for a few seconds.
 
 **Daylight** (`Light Mood` in `[Video]`, options menu "Daylight"): noon (the default look), morning (cool, fresh),
 evening (low golden sun, deeper colors) or haze (dust in the air, flat light, more veils). `auto` gives every map its own,

@@ -36,6 +36,7 @@
 #include <GUI/dune/DuneStyle.h>
 
 #include <Menu/MainMenu.h>
+#include <Menu/MultiPlayerMenu.h>
 #include <Menu/OptionsMenu.h>
 #include <Menu/CustomGameStatsMenu.h>
 #include <Menu/CampaignStatsMenu.h>
@@ -127,11 +128,12 @@ inline std::string demangleSymbol(const char* symbolname) {
 #endif
 
 void setVideoMode(SDL_DisplayID displayIndex);
+static bool SDLCALL fullscreenEventWatch(void* userdata, SDL_Event* event);
 void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-host=<map.ini>] [--test-join=<host:port>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -193,10 +195,13 @@ void setVideoMode(SDL_DisplayID displayIndex)
     // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
     SDL_WindowFlags videoFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
-    if(settings.video.fullscreen) {
-        // borderless fullscreen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP)
-        videoFlags |= SDL_WINDOW_FULLSCREEN;
-    }
+    // full screen is switched on after the window is placed (see below): on the Mac a window created with
+    // SDL_WINDOW_FULLSCREEN ended up as a normal window when it was positioned afterwards
+#ifdef __APPLE__
+    // macOS only offers the green full screen button (and View > Enter Full Screen, Ctrl+Cmd+F) for resizable
+    // windows; the game follows any window size (updateScreenTexture(), logical presentation)
+    videoFlags |= SDL_WINDOW_RESIZABLE;
+#endif
 
     SDL_DisplayMode closestDisplayMode;
 
@@ -257,6 +262,20 @@ void setVideoMode(SDL_DisplayID displayIndex)
         exit(EXIT_FAILURE);
     }
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex));
+#ifdef __APPLE__
+    SDL_SetWindowMinimumSize(window, 640, 480);
+#endif
+    if(settings.video.fullscreen) {
+        // borderless full screen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP), like Alt+Return
+        SDL_SetWindowFullscreenMode(window, nullptr);
+        SDL_SetWindowFullscreen(window, true);
+        // macOS switches with an animation: wait for it, so the renderer below sees the full screen size
+        SDL_SyncWindow(window);
+    }
+    static bool fullscreenWatchAdded = false;
+    if(!fullscreenWatchAdded) {
+        fullscreenWatchAdded = SDL_AddEventWatch(fullscreenEventWatch, nullptr);
+    }
     // SDL2 sent text input events (chat, player name) without asking; SDL3 needs it switched on per window
     SDL_StartTextInput(window);
 
@@ -287,6 +306,32 @@ void setVideoMode(SDL_DisplayID displayIndex)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_ShowCursor();
 
+}
+
+/// keeps the full screen state for the next start (Alt+Return, and on the Mac also the green window button)
+static void rememberFullscreenSetting(bool fullscreen)
+{
+    if(settings.video.fullscreen == fullscreen) {
+        return;
+    }
+    settings.video.fullscreen = fullscreen;
+    const std::string configfilepath = getConfigFilepath();
+    INIFile myINIFile(configfilepath);
+    myINIFile.setBoolValue("Video", "Fullscreen", fullscreen);
+    if(!myINIFile.saveChangesTo(configfilepath)) {
+        SDL_Log("Warning: Cannot save the full screen setting to '%s'", configfilepath.c_str());
+    }
+}
+
+/// the green button and Ctrl+Cmd+F change full screen without the game noticing: watch the window events
+static bool SDLCALL fullscreenEventWatch(void* /*userdata*/, SDL_Event* event)
+{
+    if(event->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN) {
+        rememberFullscreenSetting(true);
+    } else if(event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+        rememberFullscreenSetting(false);
+    }
+    return true;
 }
 
 void toogleFullscreen()
@@ -630,7 +675,21 @@ void logOutputFunction(void *userdata, int category, SDL_LogPriority priority, c
 void showMissingFilesMessageBox() {
     SDL_ShowCursor();
 
-    std::string instruction = "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
+    // the packages explain in LIESMICH.txt / README.txt where the files go (see tools/package)
+#if defined(_WIN32)
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Wohin sie gehören, steht in LIESMICH.txt neben dunelegacy.exe.\n"
+                              "The files of your own Dune II are missing. README.txt next to dunelegacy.exe explains where they go.\n\n";
+#elif defined(__APPLE__)
+    // on the Mac they must not go into the app (its signature), the last folder below is the one in the user's Library
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Lege sie in den Ordner ~/Library/Application Support/Dune Legacy/data, "
+                              "mehr dazu in LIESMICH.txt, die mit der App kam.\n"
+                              "The files of your own Dune II are missing. Put them into ~/Library/Application Support/Dune Legacy/data, "
+                              "README.txt that came with the app explains more.\n\n";
+#else
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Lege sie in einen der unten genannten Ordner.\n"
+                              "The files of your own Dune II are missing. Put them into one of the folders below.\n\n";
+#endif
+    instruction += "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
 
     for(const std::string& missingFile : FileManager::getMissingFiles()) {
         instruction += " " + missingFile + "\n";
@@ -643,9 +702,16 @@ void showMissingFilesMessageBox() {
 
     instruction += "\nYou may want to add GERMAN.PAK or FRENCH.PAK for playing in these languages.";
 
-    if(!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dune Legacy", instruction.c_str(), nullptr)) {
-        fprintf(stderr, "%s\n", instruction.c_str());
-    }
+    fprintf(stderr, "%s\n", instruction.c_str());
+#ifdef _WIN32
+    // there is no game window yet: without these flags the message can open behind other windows and the start seems to hang
+    const int length = MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, nullptr, 0);
+    std::wstring text(std::max(length, 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, text.data(), length);
+    MessageBoxW(nullptr, text.c_str(), L"Dune Legacy", MB_OK | MB_ICONERROR | MB_SYSTEMMODAL | MB_SETFOREGROUND);   // MB_TOPMOST alone is not kept
+#else
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dune Legacy", instruction.c_str(), nullptr);
+#endif
 }
 
 std::string getUserLanguage() {
@@ -702,9 +768,23 @@ static bool testDustDevil = false;   ///< --test-devil
 static std::string testCutscene;          ///< --test-cutscene=intro | meanwhile,HOUSE,1|2 | finale,HOUSE: play that cut scene (then quit)
 static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
 static std::string testMapChoice;         ///< --test-mapchoice=HOUSE,MISSION: show the campaign map choice after that mission (then quit)
+static std::string testHostMap;           ///< --test-host=<map.ini>: see MultiPlayerMenu::testHostMap
+static std::string testJoinAddress;       ///< --test-join=<host:port>
+static std::string testSavegame;          ///< --test-savegame=<file>: save the game after --test-seconds (determinism test, then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
 
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
+    // a savegame instead of a map: the game goes on from there (test of loading old savegames)
+    const bool bSavegame = (mapFile.size() > 4) && (mapFile.compare(mapFile.size() - 4, 4, ".dls") == 0);
+    std::unique_ptr<GameInitSettings> pInit;
+    if(bSavegame) {
+        try {
+            pInit = std::make_unique<GameInitSettings>(mapFile);
+        } catch(std::exception& e) {
+            SDL_Log("Test savegame '%s' cannot be loaded: %s", mapFile.c_str(), e.what());
+            return;
+        }
+    } else {
     std::ifstream in(mapFile, std::ios::binary);
     if(!in) {
         SDL_Log("Test map '%s' cannot be opened", mapFile.c_str());
@@ -714,7 +794,8 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     buffer << in.rdbuf();
 
     INIFile mapIni(mapFile);
-    GameInitSettings init(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+    pInit = std::make_unique<GameInitSettings>(getBasename(mapFile, true), buffer.str(), false, settings.gameOptions);
+    GameInitSettings& init = *pInit;
     // same seed in every test run: two builds can be compared screenshot against screenshot
     init.setRandomSeed(0x44554E45);
 
@@ -733,13 +814,20 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
         }
         init.addHouseInfo(houseInfo);
     }
+    }
 
     SDL_Log("Starting test map '%s'...", mapFile.c_str());
     currentGame = new Game();
-    currentGame->initGame(init);
+    currentGame->initGame(*pInit);
+    // counted from the start of the test (a savegame starts later)
+    const Uint32 testCycle = currentGame->getGameCycleCount() + MILLI2CYCLES(seconds * 1000);
     if(!screenshotFile.empty()) {
         currentGame->testScreenshotFile = testStats.empty() ? screenshotFile : screenshotFile + ".game.png";
-        currentGame->testScreenshotCycle = MILLI2CYCLES(seconds * 1000);
+        currentGame->testScreenshotCycle = testCycle;
+    }
+    if(!testSavegame.empty()) {
+        currentGame->testSavegameFile = testSavegame;
+        currentGame->testScreenshotCycle = testCycle;
     }
     currentGame->testSelectAll = testSelectAllUnits;
     currentGame->testSelectOne = testSelectOne;
@@ -805,7 +893,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter.compare(0, 12, "--test-host=") == 0) || (parameter.compare(0, 12, "--test-join=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1020,6 +1108,12 @@ int main(int argc, char *argv[]) {
                     testMapFile = parameter.substr(11);
                 } else if(parameter.compare(0, 18, "--test-screenshot=") == 0) {
                     testScreenshotFile = parameter.substr(18);
+                } else if(parameter.compare(0, 12, "--test-host=") == 0) {
+                    testHostMap = parameter.substr(12);
+                } else if(parameter.compare(0, 12, "--test-join=") == 0) {
+                    testJoinAddress = parameter.substr(12);
+                } else if(parameter.compare(0, 16, "--test-savegame=") == 0) {
+                    testSavegame = parameter.substr(16);
                 } else if(parameter.compare(0, 15, "--test-seconds=") == 0) {
                     testSeconds = std::max(1, atoi(parameter.c_str() + 15));
                 } else if(parameter.compare(0, 16, "--test-cutscene=") == 0) {
@@ -1054,7 +1148,8 @@ int main(int argc, char *argv[]) {
 
                 // Force OpenGL rendering on macOS
                 SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
-                SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+                // "1": the green button of the window gives full screen; "0" made it only zoom the window
+                SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");
                 SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
                 // VSync disabled by default - controlled via renderer flags in setVideoMode()
                 SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");
@@ -1291,6 +1386,15 @@ int main(int argc, char *argv[]) {
                     runTestMap(testMapFile, testScreenshotFile, testSeconds);
                     bExitGame = true;
                 } else {
+                    Game::testSavegameEveryGame = testSavegame;
+                    Game::testSavegameSeconds = testSeconds;
+                    if(!testHostMap.empty() || !testJoinAddress.empty()) {
+                        MultiPlayerMenu::testHostMap = testHostMap;
+                        MultiPlayerMenu::testJoinAddress = testJoinAddress;
+                        MultiPlayerMenu().showMenu();
+                        bExitGame = true;
+                        continue;
+                    }
                     SDL_Log("Starting main menu...");
                     int menuResult = MainMenu().showMenu();
                     if (menuResult == MENU_QUIT_DEFAULT) {

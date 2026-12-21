@@ -90,8 +90,11 @@ protected:
     static std::unique_ptr<Wsafile> create_wsafile(const char* name1, const char* name2, const char* name3);
 
 private:
+    static constexpr Uint64 MAX_MUSIC_WAIT_MS = 20000;   ///< longest wait for the music after the last scene
+
     std::queue<std::unique_ptr<Scene>> scenes;  ///< List of all scenes
     bool quiting;                               ///< Quit the cutscene?
+    Uint64 scenesDoneTime = 0;                  ///< ticks when the last scene ended (then only the music may still run)
 };
 
 #endif // CUTSCENE_H

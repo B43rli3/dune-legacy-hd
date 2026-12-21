@@ -117,7 +117,14 @@ Intro::Intro() {
     blowup2 = getChunkFromFile("BLOWUP2.VOC");
 
 
-    bool bEnableVoice = (settings.general.language == "en");
+    // the original only has an English voice: play it for every language (the subtitles stay in the chosen language)
+    bool bEnableVoice = true;
+    for(int i=0;i<Voice_NUM_ENTRIES;i++) {
+        if(!pFileManager->exists(VoiceFileNames[i])) {
+            bEnableVoice = false;
+            break;
+        }
+    }
     if(bEnableVoice == true) {
         // Load english voice
         for(int i=0;i<Voice_NUM_ENTRIES;i++) {

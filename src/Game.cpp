@@ -1604,6 +1604,7 @@ void Game::applyLightMood() {
     postPass.look.emberGlow = moodLook.emberGlow * strength;
     postPass.look.bloomGlow = moodLook.bloomGlow * strength;
     postPass.look.wormSand = moodLook.wormSand * strength;
+    postPass.look.sonic = moodLook.sonic * strength;
     SDL_Log("Light mood: %d, effect strength %d %%", static_cast<int>(mood), settings.video.effectStrength);
 }
 
@@ -1883,6 +1884,11 @@ void Game::drawWorld()
             wormTrack.push_back({ point.x, point.y, point.radius, point.strength });
         }
         postPass.setWormTrack(wormTrack);
+        std::vector<PostPass::Wave> sonicWaves;
+        for(const ParticleSystem::HeatSpot& wave : particleSystem.getSonicWaves(gameCycleCount)) {
+            sonicWaves.push_back({ wave.x, wave.y, wave.radius, wave.strength });       // radius, strength = direction
+        }
+        postPass.setSonicWaves(sonicWaves);
         const float storm = getSandStorm();
         postPass.setStorm(storm);
         postPass.setDustDevils(getDustDevils(std::min(1.0f, getEffectStrength()) * (1.0f - storm)));
@@ -2536,7 +2542,14 @@ void Game::setupView()
 }
 
 
+std::string Game::testSavegameEveryGame;
+int Game::testSavegameSeconds = 0;
+
 void Game::runMainLoop() {
+    if(testSavegameFile.empty() && !testSavegameEveryGame.empty()) {
+        testSavegameFile = testSavegameEveryGame;
+        testScreenshotCycle = gameCycleCount + MILLI2CYCLES(testSavegameSeconds * 1000);
+    }
     SDL_Log("Starting game...");
     initializeGameLoop();
 
@@ -3091,6 +3104,13 @@ void Game::updateGameState() {
     }
 
     gameCycleCount++;
+
+    if(!testSavegameFile.empty() && (gameCycleCount == testScreenshotCycle)) {
+        saveGame(testSavegameFile);
+        SDL_Log("Test savegame saved to '%s' at game cycle %u", testSavegameFile.c_str(), gameCycleCount);
+        testSavegameFile.clear();
+        quitGame();
+    }
     
     // Apply any pending budget changes (deterministic, cycle-based)
     applyPendingBudgetChanges();
@@ -4486,7 +4506,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_RETURN: {
-            if(SDL_GetModState() & SDL_KMOD_ALT) {
+            if(SDL_GetModState() & FULLSCREEN_KEY_MODS) {
                 toogleFullscreen();
             } else {
                 typingChatMessage = "";

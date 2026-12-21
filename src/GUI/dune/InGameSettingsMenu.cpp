@@ -133,7 +133,7 @@ void InGameSettingsMenu::init() {
 bool InGameSettingsMenu::handleKeyPress(SDL_KeyboardEvent& key) {
     switch( key.key ) {
         case SDLK_RETURN:
-            if(SDL_GetModState() & SDL_KMOD_ALT) {
+            if(SDL_GetModState() & FULLSCREEN_KEY_MODS) {
                 toogleFullscreen();
             }
             break;
