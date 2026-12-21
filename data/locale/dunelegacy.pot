@@ -3189,3 +3189,35 @@ msgstr ""
 #: src/GameInterface.cpp
 msgid "Select all ornithopters (Hotkey: O)"
 msgstr ""
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Modern controls"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Mouse"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Right click"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Rally point (factory selected)"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Shift+Right click"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Queue orders"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Double click"
+msgstr ""
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "All units of this kind on screen"
+msgstr ""

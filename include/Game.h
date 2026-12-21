@@ -610,6 +610,38 @@ private:
     */
     bool handleSelectedObjectsActionClick(int xPos, int yPos);
 
+    /**
+        Modern controls (option): Shift+click queues the order for each selected unit instead of replacing its order.
+        The queue lives only on this computer: the next order is sent as a normal command when the unit has arrived,
+        so network games and replays see ordinary commands and stay in sync. Savegames do not keep the queue.
+    */
+    enum class QueuedOrderKind { Action, Move, Attack };
+    struct QueuedOrder { QueuedOrderKind kind; Coord pos; };
+    struct UnitOrderQueue {
+        std::deque<QueuedOrder> orders;
+        Uint32 issuedCycle = 0;         ///< game cycle the last order was sent
+        bool   waiting = false;         ///< the last order is maybe not executed yet (network delay)
+        Coord  lastLocation;            ///< to notice a unit that cannot go on
+        Uint32 stillSince = 0;
+        Coord  current;                 ///< where the order that runs now goes (for drawing), invalid if unknown
+    };
+    /// true when Shift is held and the modern controls are switched on
+    bool isQueueingOrders() const;
+    /// queue the order for a unit that is busy, else send it now; returns true if the unit took it
+    bool queueOrIssueOrder(UnitBase* pUnit, QueuedOrderKind kind, int xPos, int yPos);
+    /// a new order without Shift replaces the queued ones of the selected units
+    void clearQueuedOrdersOfSelection();
+    /// sends the next queued order of the units that have arrived (every frame, local player only)
+    void updateQueuedOrders();
+    /// lines from the selected units along their queued orders
+    void drawQueuedOrders();
+    /// double click: select all own units of this kind that are on the screen
+    void selectSameKindOnScreen(Uint32 itemID);
+
+    std::map<Uint32, UnitOrderQueue> unitOrderQueues;   ///< objectID -> queued orders (local, not saved)
+    bool bDoubleClickSelect = false;                    ///< a double click waits for the mouse button release
+    bool bForceQueueing = false;                        ///< --test-queue: queue as if Shift was held
+
 
     /**
         Selects the next structure of any of the types specified in itemIDs. If none of this type is currently selected the first one is selected.
@@ -891,6 +923,7 @@ public:
     int         testEffects = 0;
     bool        testStorm = false;      ///< --test-storm: the sand storm blows all the time
     bool        testSettings = false;   ///< --test-settings: the screenshot shows the in-game settings dialog
+    bool        testQueue = false;      ///< --test-queue: a unit of the local player gets three queued move orders
     bool        testDevil = false;      ///< --test-devil: a dust devil stands in the middle of the view
     Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:

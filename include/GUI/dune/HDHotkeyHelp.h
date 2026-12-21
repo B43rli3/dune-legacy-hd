@@ -52,7 +52,7 @@ public:
                                     + pos(SDL_SCANCODE_A) + " " + pos(SDL_SCANCODE_S) + " " + pos(SDL_SCANCODE_D) + " / "
                                     + pos(SDL_SCANCODE_Z) + " " + pos(SDL_SCANCODE_X) + " " + pos(SDL_SCANCODE_C);
 
-        const std::vector<Section> left = {
+        std::vector<Section> left = {
             { _("Units"), {
                 { "M", _("Move") }, { "A", _("Attack") }, { "C", _("Capture") }, { "H", _("Return harvester") },
                 { "R", _("Repair") }, { "D", _("Carryall drop") }, { "Q", _("Deploy MCV") }, { "Ctrl+K", _("Destruct devastator") },
@@ -63,6 +63,13 @@ public:
                 { "Ctrl+1..9", _("Make group") }, { "1..9", _("Select group") }, { "0", _("Deselect all") }, { "Ctrl+0", _("Remove from groups") },
             } },
         };
+        // the mouse: rally points are original, the rest comes with the modern controls (options)
+        std::vector<Entry> mouse = { { _("Right click"), _("Rally point (factory selected)") } };
+        if(settings.general.modernControls) {
+            mouse.push_back({ _("Shift+Right click"), _("Queue orders") });
+            mouse.push_back({ _("Double click"), _("All units of this kind on screen") });
+        }
+        left.push_back({ _("Mouse"), mouse });
         const std::vector<Section> right = {
             { _("Buildings"), {
                 { buildKeys, _("Build grid slot") }, { "P", _("Place structure") }, { "U", _("Upgrade") },
