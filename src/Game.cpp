@@ -56,6 +56,7 @@ std::mutex Game::performanceLogMutex;
 #include <mod/ModManager.h>
 
 #include <GUI/dune/InGameMenu.h>
+#include <GUI/dune/InGameSettingsMenu.h>
 #include <GUI/dune/WaitingForOtherPlayers.h>
 #include <Menu/MentatHelp.h>
 #include <Menu/BriefingMenu.h>
@@ -3019,7 +3020,18 @@ void Game::renderFrame() {
     drawScreen();
     drawHDSwitchFade();
 
-    if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
+    if(testSettings && !testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
+        // the menu pauses the game: open it now, take the screenshot in the next frame
+        testSettings = false;
+        // the dialogs center themselves on the render target: the window, as when opened by a click
+        SDL_Texture* pTarget = SDL_GetRenderTarget(renderer);
+        SDL_SetRenderTarget(renderer, nullptr);
+        onOptions();
+        if(pInGameMenu != nullptr) {
+            pInGameMenu->openWindow(InGameSettingsMenu::create());
+        }
+        SDL_SetRenderTarget(renderer, pTarget);
+    } else if(!testScreenshotFile.empty() && gameCycleCount >= testScreenshotCycle) {
         // automated visual test: read back what was just drawn, save it and end the game
         sdl2::surface_ptr pScreen = renderReadSurface(renderer);
         SavePNG(pScreen.get(), testScreenshotFile.c_str());
