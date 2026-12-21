@@ -605,12 +605,12 @@ namespace {
     }
 }
 
-void HDUI::drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed) {
+void HDUI::drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed, const std::string& name) {
     SDL_BlendMode oldMode = SDL_BLENDMODE_NONE;
     SDL_GetRenderDrawBlendMode(renderer, &oldMode);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
-    if(SDL_Texture* pBackground = getMenuBackground()) {
+    if(SDL_Texture* pBackground = getMenuBackground(name)) {
         // painted background (Grafik): scaled to cover the screen, the overflow is cut off evenly on both sides
         float texW = 0.0f;
         float texH = 0.0f;
@@ -689,7 +689,41 @@ SDL_Texture* HDUI::getMenuPlanet() {
     return loadOptional(menuPlanet, bMenuPlanetLoaded, "hd/ui/menu/planet.png");
 }
 
-SDL_Texture* HDUI::getMenuBackground() {
+SDL_Texture* HDUI::getMenuBackground(const std::string& name) {
+    // Menüs 2.0 (Grafik): one picture per menu; the house pictures fall back to the campaign picture, all to background.png
+    // a few pictures stay loaded, so going back and forth between two menus does not decode the pictures again
+    constexpr size_t KEEP_BACKGROUNDS = 3;
+    for(std::string candidate = name; !candidate.empty(); candidate = (candidate.rfind("house_", 0) == 0) ? "campaign" : "") {
+        auto iter = std::find_if(namedBackgrounds.begin(), namedBackgrounds.end(), [&](const auto& entry) { return entry.first == candidate; });
+        if(iter == namedBackgrounds.end()) {
+            sdl2::texture_ptr tex;
+            for(const char* extension : { ".jpg", ".png" }) {
+                const std::string filename = "hd/ui/menu/bg_" + candidate + extension;
+                try {
+                    if(pFileManager->exists(filename)) {
+                        tex = loadTexture(filename);
+                        SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_NONE);
+                        break;
+                    }
+                } catch(std::exception& e) {
+                    SDL_Log("Warning: %s could not be loaded: %s", filename.c_str(), e.what());
+                }
+            }
+            namedBackgrounds.emplace(namedBackgrounds.begin(), candidate, std::move(tex));
+            // names without a file cost nothing: only pictures count towards the limit
+            size_t pictures = 0;
+            namedBackgrounds.erase(std::remove_if(namedBackgrounds.begin(), namedBackgrounds.end(),
+                                                  [&](const auto& entry) { return entry.second && (++pictures > KEEP_BACKGROUNDS); }),
+                                   namedBackgrounds.end());
+            iter = namedBackgrounds.begin();
+        } else if(iter != namedBackgrounds.begin()) {
+            std::rotate(namedBackgrounds.begin(), iter, iter + 1);
+            iter = namedBackgrounds.begin();
+        }
+        if(iter->second) {
+            return iter->second.get();
+        }
+    }
     return loadOptional(menuBackground, bMenuBackgroundLoaded, "hd/ui/menu/background.png");
 }
 

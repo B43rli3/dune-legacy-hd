@@ -59,9 +59,9 @@ private:
 
     PictureLabel    selectYourHouseLabel;
 
-    PictureButton   house1Button;
-    PictureButton   house2Button;
-    PictureButton   house3Button;
+    HDPictureButton house1Button;
+    HDPictureButton house2Button;
+    HDPictureButton house3Button;
 
     HDPictureButton houseLeftButton;
     HDPictureButton houseRightButton;

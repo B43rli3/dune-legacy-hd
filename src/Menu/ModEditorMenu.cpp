@@ -28,6 +28,7 @@
 
 ModEditorMenu::ModEditorMenu(const std::string& modName)
     : MenuBase(), modName(modName), modified(false) {
+    setHDBackdropName("editor");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_editor)
     
     modPath = ModManager::instance().getModPath(modName);
     

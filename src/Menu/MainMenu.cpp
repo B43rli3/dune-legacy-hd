@@ -35,6 +35,7 @@
 
 MainMenu::MainMenu()
 {
+    setHDBackdropName("main");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_main)
     // set up window
     SDL_Texture *pBackground = pGFXManager->getUIGraphic(UI_MenuBackground);
     setBackground(pBackground);

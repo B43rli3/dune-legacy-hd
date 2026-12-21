@@ -45,6 +45,7 @@
 
 OptionsMenu::OptionsMenu() : MenuBase()
 {
+    setHDBackdropName("options");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_options)
     determineAvailableScreenResolutions();
 
     std::list<std::string> languagesList = getFileNamesList(getDuneLegacyDataDir() + "/locale", "po", true, FileListOrder_Name_Asc);
