@@ -158,8 +158,13 @@ def windows_release_build(msys):
     build = new_folder(ROOT / "build-package")
     shell = msys / "usr/bin/bash.exe"
     env = dict(os.environ, MSYSTEM="UCRT64", CHERE_INVOKING="1")
+    # __FILE__ would put the path of the checkout (with the user name) into the exe: "." instead, so every folder gives the same exe
+    prefix = f"-ffile-prefix-map={ROOT.as_posix()}=."
+    if " " in prefix:
+        sys.exit(f"the path of the checkout must not contain spaces: {ROOT}")
     for command in (f"cmake -S . -B build-package -G Ninja -DCMAKE_BUILD_TYPE=Release -DDUNELEGACY_BUILD_TESTS=OFF "
-                    f"-DDUNELEGACY_BUILD_HD_TOOLS=OFF -DCMAKE_EXE_LINKER_FLAGS=-Wl,-s,--no-insert-timestamp",   # stripped, without build time
+                    f"-DDUNELEGACY_BUILD_HD_TOOLS=OFF -DCMAKE_EXE_LINKER_FLAGS=-Wl,-s,--no-insert-timestamp "   # stripped, without build time
+                    f"-DCMAKE_C_FLAGS={prefix} -DCMAKE_CXX_FLAGS={prefix}",
                     "cmake --build build-package"):
         print(command)
         result = subprocess.run([str(shell), "-lc", command], cwd=ROOT, env=env, capture_output=True, text=True,

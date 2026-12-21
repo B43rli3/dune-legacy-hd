@@ -630,7 +630,10 @@ void logOutputFunction(void *userdata, int category, SDL_LogPriority priority, c
 void showMissingFilesMessageBox() {
     SDL_ShowCursor();
 
-    std::string instruction = "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
+    // the packages explain in LIESMICH.txt / README.txt where the files go
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Wohin sie gehören, steht in LIESMICH.txt neben dunelegacy.exe.\n"
+                              "The files of your own Dune II are missing. README.txt next to dunelegacy.exe explains where they go.\n\n";
+    instruction += "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
 
     for(const std::string& missingFile : FileManager::getMissingFiles()) {
         instruction += " " + missingFile + "\n";
@@ -643,9 +646,16 @@ void showMissingFilesMessageBox() {
 
     instruction += "\nYou may want to add GERMAN.PAK or FRENCH.PAK for playing in these languages.";
 
-    if(!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dune Legacy", instruction.c_str(), nullptr)) {
-        fprintf(stderr, "%s\n", instruction.c_str());
-    }
+    fprintf(stderr, "%s\n", instruction.c_str());
+#ifdef _WIN32
+    // there is no game window yet: without these flags the message can open behind other windows and the start seems to hang
+    const int length = MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, nullptr, 0);
+    std::wstring text(std::max(length, 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, text.data(), length);
+    MessageBoxW(nullptr, text.c_str(), L"Dune Legacy", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+#else
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dune Legacy", instruction.c_str(), nullptr);
+#endif
 }
 
 std::string getUserLanguage() {
