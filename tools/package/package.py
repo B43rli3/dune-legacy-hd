@@ -58,15 +58,20 @@ def write_zip(stage, target):
 
 
 def copy_data(target):
-    """all tracked files of data/ and the config templates"""
-    for name in run("git", "-C", ROOT, "ls-files", "-z", "data").split("\0"):
-        if name:
-            file = target / Path(name).relative_to("data")
-            file.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / name, file)
-    (target / "config").mkdir(exist_ok=True)
-    for name in CONFIG:
-        shutil.copyfile(ROOT / "config" / name, target / "config" / name)
+    """all files of data/ and the config templates, as git stores them in HEAD: the line endings of the checkout
+    (core.autocrlf) do not matter and changes that are not committed do not get in"""
+    import io
+    import tarfile
+    names = ["data"] + [f"config/{name}" for name in CONFIG]
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", "HEAD", "--"] + names,
+                             capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for member in tar.getmembers():
+            if member.isfile():
+                path = Path(member.name)
+                file = target / (path.relative_to("data") if path.parts[0] == "data" else path)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(tar.extractfile(member).read())
 
 
 def write_text(file, text, encoding, newline):
@@ -77,7 +82,8 @@ def write_text(file, text, encoding, newline):
 
 def copy_texts(target, system):
     for name in ("COPYING", "AUTHORS"):
-        shutil.copyfile(ROOT / name, target / f"{name}.txt")
+        text = subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{name}"], capture_output=True, check=True).stdout
+        (target / f"{name}.txt").write_bytes(text)
     for name in ("LIESMICH", "README"):
         text = (Path(__file__).parent / f"{name}-{system}.txt").read_text(encoding="utf-8")
         text = text.replace("@VERSION@", version()).replace("@SOURCE@", SOURCE)
