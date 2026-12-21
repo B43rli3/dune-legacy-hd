@@ -195,10 +195,8 @@ void setVideoMode(SDL_DisplayID displayIndex)
     // full pixel resolution on Retina displays (window size stays in points; see updateScreenTexture())
     SDL_WindowFlags videoFlags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
-    if(settings.video.fullscreen) {
-        // borderless fullscreen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP)
-        videoFlags |= SDL_WINDOW_FULLSCREEN;
-    }
+    // full screen is switched on after the window is placed (see below): on the Mac a window created with
+    // SDL_WINDOW_FULLSCREEN ended up as a normal window when it was positioned afterwards
 #ifdef __APPLE__
     // macOS only offers the green full screen button (and View > Enter Full Screen, Ctrl+Cmd+F) for resizable
     // windows; the game follows any window size (updateScreenTexture(), logical presentation)
@@ -267,6 +265,13 @@ void setVideoMode(SDL_DisplayID displayIndex)
 #ifdef __APPLE__
     SDL_SetWindowMinimumSize(window, 640, 480);
 #endif
+    if(settings.video.fullscreen) {
+        // borderless full screen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP), like Alt+Return
+        SDL_SetWindowFullscreenMode(window, nullptr);
+        SDL_SetWindowFullscreen(window, true);
+        // macOS switches with an animation: wait for it, so the renderer below sees the full screen size
+        SDL_SyncWindow(window);
+    }
     static bool fullscreenWatchAdded = false;
     if(!fullscreenWatchAdded) {
         fullscreenWatchAdded = SDL_AddEventWatch(fullscreenEventWatch, nullptr);
