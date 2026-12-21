@@ -1409,8 +1409,19 @@ void ParticleSystem::addToPicture(const Particle& p, float age, float originX, f
         appendDebris(p, age, originX, originY, zoom);
         return;
     }
-    if((p.kind != Kind::Light) || !lightPass.isActive()) {
+    if(p.kind != Kind::Light) {
         appendQuad((p.kind == Kind::Smoke) ? smokeQuads : glowQuads, p, age, originX, originY, zoom);
+        return;
+    }
+    // the light of explosions, rockets and muzzle flashes follows the effect strength (0 to 150 %)
+    const float effectStrength = (currentGame != nullptr) ? currentGame->getEffectStrength() : 1.0f;
+    if(effectStrength <= 0.0f) {
+        return;
+    }
+    if(!lightPass.isActive()) {
+        Particle glow = p;
+        glow.alpha = std::min(1.0f, p.alpha * effectStrength);
+        appendQuad(glowQuads, glow, age, originX, originY, zoom);
         return;
     }
 
@@ -1419,7 +1430,7 @@ void ParticleSystem::addToPicture(const Particle& p, float age, float originX, f
     const float t = age / p.life;
     const float pixels = zoom * screenTextureScale;
     const float diameter = p.size0 + (p.size1 - p.size0) * std::sqrt(t);
-    const float brightness = LIGHT_GAIN * p.alpha * (1.0f - t) * (1.0f - t) / 255.0f;
+    const float brightness = LIGHT_GAIN * effectStrength * p.alpha * (1.0f - t) * (1.0f - t) / 255.0f;
     lightPass.addLight((originX + p.x * zoom) * screenTextureScale, (originY + p.y * zoom) * screenTextureScale,
                        0.5f * diameter * LIGHT_RADIUS * pixels, p.r * brightness, p.g * brightness, p.b * brightness);
 }

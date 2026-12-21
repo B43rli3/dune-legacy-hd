@@ -67,6 +67,11 @@ private:
     void onScrollSpeedPlus();
     void onScrollSpeedMinus();
 
+    void onEffectStrengthPlus();
+    void onEffectStrengthMinus();
+    void onLightMood();
+    void showEffects();     ///< bar and button text, and the look of the running game
+
     StaticContainer windowWidget;
 
     TextButton      cancelButton;
@@ -84,12 +89,23 @@ private:
     HDPictureButton scrollSpeedMinus;
     ProgressBar     scrollSpeedBar;
 
+    // HD look only (the effects need the HD look): effect strength and light mood, shown while the menu is open
+    bool            bEffects = false;
+    HDPictureButton effectStrengthPlus;
+    HDPictureButton effectStrengthMinus;
+    ProgressBar     effectStrengthBar;
+    TextButton      lightMoodButton;
+
     Checkbox        playCreditsSFXCheckbox;
 
     int     newGamespeed;
     int     previousVolume;
     int     volume;
     int     scrollSpeed;
+    int     effectStrength = 100;
+    int     previousEffectStrength = 100;
+    std::string lightMood;
+    std::string previousLightMood;
 
 };
 
