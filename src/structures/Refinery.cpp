@@ -127,7 +127,14 @@ void Refinery::deployHarvester(Carryall* pCarryall) {
     firstRun = false;
 
     Harvester* pHarvester = static_cast<Harvester*>(harvester.getObjPointer());
-    if((pCarryall != nullptr) && pHarvester->getGuardPoint().isValid()) {
+    if(pHarvester == nullptr) {
+        // no harvester inside anymore (e.g. it was already deployed before the booked carryall arrived):
+        // nothing to hand over, the carryall goes back to its own business
+        harvester.pointTo(NONE_ID);
+        if(pCarryall != nullptr) {
+            pCarryall->setTarget(nullptr);
+        }
+    } else if((pCarryall != nullptr) && pHarvester->getGuardPoint().isValid()) {
         pCarryall->giveCargo(pHarvester);
         pCarryall->setTarget(nullptr);
         pCarryall->setDestination(pHarvester->getGuardPoint());
@@ -163,7 +170,17 @@ void Refinery::updateStructureSpecificStuff() {
     if(extractingSpice) {
         Harvester* pHarvester = static_cast<Harvester*>(harvester.getObjPointer());
 
-        if(pHarvester->getAmountOfSpice() > 0) {
+        if(pHarvester == nullptr) {
+            // the harvester inside does not exist anymore: the refinery is free again
+            extractingSpice = false;
+            harvester.pointTo(NONE_ID);
+            drawnAngle = 0;
+            if(bookings == 0) {
+                stopAnimate();
+            } else {
+                startAnimate();
+            }
+        } else if(pHarvester->getAmountOfSpice() > 0) {
             FixPoint extractionSpeed = MAXIMUMHARVESTEREXTRACTSPEED;
 
             int scale = floor(5*getHealth()/getMaxHealth());

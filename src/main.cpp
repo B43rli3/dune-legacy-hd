@@ -133,7 +133,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-host=<map.ini>] [--test-join=<host:port>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil] [--test-settings] [--test-queue] [--test-ai=CLASS] [--test-ai-damage]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-host=<map.ini>] [--test-join=<host:port>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil] [--test-settings] [--test-queue] [--test-ai=CLASS] [--test-ai-damage] [--test-stale-objects]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -768,6 +768,7 @@ static bool testSandStorm = false;   ///< --test-storm
 static bool testSettingsMenu = false;   ///< --test-settings
 static bool testQueuedOrders = false;   ///< --test-queue
 static bool testAIDamageHook = false;   ///< --test-ai-damage
+static bool testStaleObjectsHook = false;  ///< --test-stale-objects
 static bool testDustDevil = false;   ///< --test-devil
 static std::string testCutscene;          ///< --test-cutscene=intro | meanwhile,HOUSE,1|2 | finale,HOUSE: play that cut scene (then quit)
 static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
@@ -844,6 +845,7 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     currentGame->testSettings = testSettingsMenu;
     currentGame->testQueue = testQueuedOrders;
     currentGame->testAIDamage = testAIDamageHook;
+    currentGame->testStaleObjects = testStaleObjectsHook ? 1 : 0;
     currentGame->testDevil = testDustDevil;
     currentGame->runMainLoop();
     if(!testStats.empty() && !screenshotFile.empty()) {
@@ -903,7 +905,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter.compare(0, 12, "--test-host=") == 0) || (parameter.compare(0, 12, "--test-join=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil") || (parameter == "--test-settings") || (parameter == "--test-queue") || (parameter.compare(0, 10, "--test-ai=") == 0) || (parameter == "--test-ai-damage")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter.compare(0, 12, "--test-host=") == 0) || (parameter.compare(0, 12, "--test-join=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil") || (parameter == "--test-settings") || (parameter == "--test-queue") || (parameter.compare(0, 10, "--test-ai=") == 0) || (parameter == "--test-ai-damage") || (parameter == "--test-stale-objects")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1155,6 +1157,8 @@ int main(int argc, char *argv[]) {
                     testQueuedOrders = true;
                 } else if(parameter == "--test-ai-damage") {
                     testAIDamageHook = true;
+                } else if(parameter == "--test-stale-objects") {
+                    testStaleObjectsHook = true;
                 } else if(parameter.compare(0, 10, "--test-ai=") == 0) {
                     testAIClass = parameter.substr(10);
                 } else if(parameter == "--test-devil") {

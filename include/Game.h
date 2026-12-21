@@ -925,6 +925,7 @@ public:
     bool        testSettings = false;   ///< --test-settings: the screenshot shows the in-game settings dialog
     bool        testQueue = false;      ///< --test-queue: a unit of the local player gets three queued move orders
     bool        testAIDamage = false;   ///< --test-ai-damage: an AI unit whose target is gone is hit (campaign AI crash)
+    int         testStaleObjects = 0;   ///< --test-stale-objects: stage of the test with objects that vanish in the same game cycle
     bool        testDevil = false;      ///< --test-devil: a dust devil stands in the middle of the view
     Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:

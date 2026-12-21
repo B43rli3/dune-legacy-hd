@@ -270,7 +270,7 @@ void InfantryBase::checkPos() {
                             for(const Uint32& infantryID : infantryList) {
                                 if(infantryID != getObjectID()) {
                                     ObjectBase* pObject = currentGame->getObjectManager().getObject(infantryID);
-                                    if(pObject->getLocation() == Coord(i,j)) {
+                                    if((pObject != nullptr) && (pObject->getLocation() == Coord(i,j))) {
                                         // Don't destroy immortal human infantry
                                         bool isImmortal = immortalityEnabled && (pObject->getOwner() == pLocalHouse);
                                         if(!isImmortal) {
