@@ -3200,3 +3200,35 @@ msgstr "Temps / FPS"
 #: include/GUI/dune/HDHotkeyHelp.h
 msgid "Zoom level"
 msgstr "Niveau de zoom"
+
+#: src/Menu/OptionsMenu.cpp
+msgid "Modern controls"
+msgstr "Commandes modernes"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Mouse"
+msgstr "Souris"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Right click"
+msgstr "Clic droit"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Rally point (factory selected)"
+msgstr "Point de ralliement (usine choisie)"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Shift+Right click"
+msgstr "Maj+Clic droit"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Queue orders"
+msgstr "Enchaîner les ordres"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "Double click"
+msgstr "Double clic"
+
+#: include/GUI/dune/HDHotkeyHelp.h
+msgid "All units of this kind on screen"
+msgstr "Toutes les unités de ce type à l'écran"

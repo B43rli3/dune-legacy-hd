@@ -276,7 +276,10 @@ void CampaignAIPlayer::onDamage(const ObjectBase* pObject, int damage, Uint32 da
     }
     
     // Optional immediate retaliation if capable
-    if(pUnit->canAttack(pDamager) && (!pUnit->hasATarget() || pUnit->getTarget()->getTarget() != pUnit)) {
+    // hasATarget() only checks the stored ID: a target destroyed earlier in this game cycle is already gone,
+    // getTarget() then gives nullptr (crash on the Mac playtest, SIGSEGV at 0x60)
+    const ObjectBase* pCurrentTarget = pUnit->getTarget();
+    if(pUnit->canAttack(pDamager) && ((pCurrentTarget == nullptr) || (pCurrentTarget->getTarget() != pUnit))) {
         doAttackObject(pUnit, pDamager, true);
     }
 }

@@ -12,13 +12,13 @@ if(APPLE)
     # Set bundle properties
     set_target_properties(dunelegacy PROPERTIES
         MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_BUNDLE_NAME "Dune Legacy"
+        MACOSX_BUNDLE_BUNDLE_NAME "Dune Legacy HD"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "dunelegacy.icns"
         MACOSX_BUNDLE_GUI_IDENTIFIER "net.dunelegacy.DuneLegacy"
-        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/IDE/xCode/Info.plist"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacOSXBundleInfo.plist.in"
         MACOSX_BUNDLE_COPYRIGHT "© Dune Legacy Team"
         XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "net.dunelegacy.DuneLegacy"
     )

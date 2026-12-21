@@ -133,7 +133,7 @@ void realign_buttons();
 
 static void printUsage() {
     fprintf(stderr, "Usage:\n\tdunelegacy [--showlog] [--fullscreen|--window] [--PlayerName=X] [--ServerPort=X]\n");
-    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-host=<map.ini>] [--test-join=<host:port>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil] [--test-settings]\n");
+    fprintf(stderr, "\tdunelegacy --test-map=<map.ini> [--test-screenshot=<out.png>] [--test-seconds=N] [--test-savegame=<out.sav>] [--test-host=<map.ini>] [--test-join=<host:port>] [--test-select] [--test-select-one=N] [--test-stats=custom|campaign] [--test-mapchoice=HOUSE,MISSION] [--test-briefing=HOUSE,MISSION] [--test-cutscene=intro|meanwhile,HOUSE,1|2|finale,HOUSE] [--test-reveal] [--test-effects] [--test-muzzle] [--test-construction] [--test-storm] [--test-devil] [--test-settings] [--test-queue] [--test-ai=CLASS] [--test-ai-damage]\n");
     fprintf(stderr, "\t\tAutomated visual test: start the map directly (first house = you, others = qBotDefend,\n");
     fprintf(stderr, "\t\tall on one team), save a screenshot after N seconds of game time (default 3) and quit.\n");
 }
@@ -587,6 +587,7 @@ void createDefaultConfigFile(const std::string& configfilepath, const std::strin
                                 "Language = %s               # en = English, fr = French, de = German\n"
                                 "Scroll Speed = 50           # Amount to scroll the map when the cursor is near the screen border\n"
                                 "Show Tutorial Hints = true  # Show tutorial hints during the game\n"
+                                "Modern Controls = false     # Shift queues orders, double click selects all units of a kind on the screen\n"
                                 "\n"
                                 "[Video]\n"
                                 "# Minimum resolution is 640x480\n"
@@ -765,6 +766,8 @@ static bool testSelectAllUnits = false;   ///< --test-select: select all own uni
 static bool testRevealMap = false;        ///< --test-reveal: show the whole map (no shroud)
 static bool testSandStorm = false;   ///< --test-storm
 static bool testSettingsMenu = false;   ///< --test-settings
+static bool testQueuedOrders = false;   ///< --test-queue
+static bool testAIDamageHook = false;   ///< --test-ai-damage
 static bool testDustDevil = false;   ///< --test-devil
 static std::string testCutscene;          ///< --test-cutscene=intro | meanwhile,HOUSE,1|2 | finale,HOUSE: play that cut scene (then quit)
 static std::string testBriefing;          ///< --test-briefing=HOUSE,MISSION: show the mentat briefing of that mission (then quit)
@@ -773,6 +776,8 @@ static std::string testHostMap;           ///< --test-host=<map.ini>: see MultiP
 static std::string testJoinAddress;       ///< --test-join=<host:port>
 static std::string testSavegame;          ///< --test-savegame=<file>: save the game after --test-seconds (determinism test, then quit)
 static int testShowEffects = 0;      ///< --test-effects: show all explosions and some rockets again and again; --test-muzzle: units fire; --test-construction: all structures are set up again and again
+
+static std::string testAIClass = "qBotDefend";    ///< --test-ai=<player class>: the AI of the other houses
 
 static void runTestMap(const std::string& mapFile, const std::string& screenshotFile, int seconds) {
     // a savegame instead of a map: the game goes on from there (test of loading old savegames)
@@ -806,12 +811,13 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
         if(!mapIni.hasSection(houseName)) {
             continue;
         }
-        GameInitSettings::HouseInfo houseInfo((HOUSETYPE) h, 1);
+        // one team for all as before; with --test-ai every house fights for itself
+        GameInitSettings::HouseInfo houseInfo((HOUSETYPE) h, (testAIClass == "qBotDefend") ? 1 : h + 1);
         if(!bHumanAssigned) {
             houseInfo.addPlayerInfo(GameInitSettings::PlayerInfo(settings.general.playerName, HUMANPLAYERCLASS));
             bHumanAssigned = true;
         } else {
-            houseInfo.addPlayerInfo(GameInitSettings::PlayerInfo(houseName, "qBotDefend"));
+            houseInfo.addPlayerInfo(GameInitSettings::PlayerInfo(houseName, testAIClass));
         }
         init.addHouseInfo(houseInfo);
     }
@@ -836,6 +842,8 @@ static void runTestMap(const std::string& mapFile, const std::string& screenshot
     currentGame->testEffects = testShowEffects;
     currentGame->testStorm = testSandStorm;
     currentGame->testSettings = testSettingsMenu;
+    currentGame->testQueue = testQueuedOrders;
+    currentGame->testAIDamage = testAIDamageHook;
     currentGame->testDevil = testDustDevil;
     currentGame->runMainLoop();
     if(!testStats.empty() && !screenshotFile.empty()) {
@@ -895,7 +903,7 @@ int main(int argc, char *argv[]) {
                 // special parameter which does not overwrite settings
                 bShowDebugLog = true;
             } else if((parameter == "-f") || (parameter == "--fullscreen") || (parameter == "-w") || (parameter == "--window") || (parameter.compare(0, 13, "--PlayerName=") == 0) || (parameter.compare(0, 13, "--ServerPort=") == 0)
-                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter.compare(0, 12, "--test-host=") == 0) || (parameter.compare(0, 12, "--test-join=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil") || (parameter == "--test-settings")) {
+                      || (parameter.compare(0, 11, "--test-map=") == 0) || (parameter.compare(0, 18, "--test-screenshot=") == 0) || (parameter.compare(0, 15, "--test-seconds=") == 0) || (parameter.compare(0, 16, "--test-savegame=") == 0) || (parameter.compare(0, 12, "--test-host=") == 0) || (parameter.compare(0, 12, "--test-join=") == 0) || (parameter == "--test-select") || (parameter.compare(0, 18, "--test-select-one=") == 0) || (parameter.compare(0, 13, "--test-stats=") == 0) || (parameter.compare(0, 17, "--test-mapchoice=") == 0) || (parameter.compare(0, 16, "--test-briefing=") == 0) || (parameter.compare(0, 16, "--test-cutscene=") == 0) || (parameter == "--test-reveal") || (parameter == "--test-effects") || (parameter == "--test-muzzle") || (parameter == "--test-construction") || (parameter == "--test-storm") || (parameter == "--test-devil") || (parameter == "--test-settings") || (parameter == "--test-queue") || (parameter.compare(0, 10, "--test-ai=") == 0) || (parameter == "--test-ai-damage")) {
                 // normal parameter for overwriting settings
                 // handle later
             } else {
@@ -1013,6 +1021,7 @@ int main(int argc, char *argv[]) {
             settings.general.language = myINIFile.getStringValue("General","Language","en");
             settings.general.scrollSpeed = myINIFile.getIntValue("General","Scroll Speed",50);
             settings.general.showTutorialHints = myINIFile.getBoolValue("General","Show Tutorial Hints",true);
+            settings.general.modernControls = myINIFile.getBoolValue("General","Modern Controls",false);
             settings.video.width = myINIFile.getIntValue("Video","Width",640);
             settings.video.height = myINIFile.getIntValue("Video","Height",480);
             settings.video.physicalWidth= myINIFile.getIntValue("Video","Physical Width",640);
@@ -1142,6 +1151,12 @@ int main(int argc, char *argv[]) {
                     testSandStorm = true;
                 } else if(parameter == "--test-settings") {
                     testSettingsMenu = true;
+                } else if(parameter == "--test-queue") {
+                    testQueuedOrders = true;
+                } else if(parameter == "--test-ai-damage") {
+                    testAIDamageHook = true;
+                } else if(parameter.compare(0, 10, "--test-ai=") == 0) {
+                    testAIClass = parameter.substr(10);
                 } else if(parameter == "--test-devil") {
                     testDustDevil = true;
                 }

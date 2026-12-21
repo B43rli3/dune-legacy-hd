@@ -167,6 +167,7 @@ public:
         std::string     language;           ///< Language code: "en" = English, "fr" = French, "de" = German
         int             scrollSpeed;        ///< Scroll speed in pixels
         bool            showTutorialHints;  ///< If true, tutorial hints are shown during the game
+        bool            modernControls = false; ///< Shift queues orders, double click selects all units of a kind on the screen
     } general;
 
     class VideoClass {
