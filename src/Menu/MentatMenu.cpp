@@ -227,7 +227,7 @@ void MentatMenu::draw() {
     const bool bHD = (getHDMentat() != nullptr);
     if(bHD) {
         // the dark menu backdrop also fills the bars around the 640x400 screen
-        HDUI::get()->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+        HDUI::get()->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true, "house_" + HDUI::getHudHouseName(house));
     }
     // in HD the painted eyes and mouth replace the classic animations (ring, book and shoulder are not used)
     eyesAnim.setVisible(!bHD);

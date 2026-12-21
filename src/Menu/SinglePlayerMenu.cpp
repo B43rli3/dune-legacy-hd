@@ -39,6 +39,7 @@
 #include <sand.h>
 
 SinglePlayerMenu::SinglePlayerMenu() : MenuBase() {
+    setHDBackdropName("singleplayer");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_singleplayer)
     // set up window
     SDL_Texture *pBackground = pGFXManager->getUIGraphic(UI_MenuBackground);
     setBackground(pBackground);

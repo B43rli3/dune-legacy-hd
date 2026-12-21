@@ -55,6 +55,7 @@ constexpr int kEnemyAIOptionCount = sizeof(kEnemyAIClasses) / sizeof(kEnemyAICla
 
 SinglePlayerSkirmishMenu::SinglePlayerSkirmishMenu() : MenuBase()
 {
+    setHDBackdropName("skirmish");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_skirmish)
     currentHouseChoiceScrollPos = 0;
     selectedButton = 1;
     mission = 1;

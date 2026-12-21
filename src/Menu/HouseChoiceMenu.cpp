@@ -165,7 +165,7 @@ HouseChoiceMenu::~HouseChoiceMenu() = default;
 void HouseChoiceMenu::draw() {
     if(HDUI* pUI = HDUI::get()) {
         // the menu is transparent: in the HD look the dark menu backdrop fills the whole screen behind it
-        pUI->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true);
+        pUI->drawMenuBackdrop(SDL_FRect{ 0.0f, 0.0f, static_cast<float>(getRendererWidth()), static_cast<float>(getRendererHeight()) }, true, "campaign");
         // a dark panel behind the crests: their pictures have a black background
         SDL_Color glow = pUI->getGlowColor();
         glow.a = 150;

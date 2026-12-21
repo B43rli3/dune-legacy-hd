@@ -116,7 +116,7 @@ public:
         Backdrop of the full screen menus: dark metal with a warm glow of the desert horizon at the bottom,
         a vignette and a thin frame line. Replaces the golden classic menu background.
     */
-    void drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed = false);
+    void drawMenuBackdrop(const SDL_FRect& rect, bool bDimmed = false, const std::string& name = "");
 
     /// loads a PNG from the data files as a texture (linear filtering, alpha blending); throws if it cannot be loaded
     static sdl2::texture_ptr loadImageTexture(const std::string& filename);
@@ -176,7 +176,9 @@ public:
 
     /// optional HD menu pictures (data/hd/ui/menu/planet.png, background.png), loaded on first use; nullptr if missing
     SDL_Texture* getMenuPlanet();
-    SDL_Texture* getMenuBackground();
+    /// the painted menu background: hd/ui/menu/bg_<name>.jpg|png if present, otherwise hd/ui/menu/background.png;
+    /// names with a house (e.g. "house_atreides") fall back to "campaign" first. nullptr if there is none.
+    SDL_Texture* getMenuBackground(const std::string& name = "");
 
     /// big title text with a soft glow (menus); returns its width
     float drawTitle(const std::string& text, float sizePx, const SDL_FRect& rect, SDL_Color glow);
@@ -244,6 +246,8 @@ private:
     sdl2::texture_ptr menuBackground;
     bool bMenuPlanetLoaded = false;
     bool bMenuBackgroundLoaded = false;
+    /// the last used bg_<name> pictures, most recent first (a few only: 3840x2160 each); nullptr if the name has no file
+    std::vector<std::pair<std::string, sdl2::texture_ptr>> namedBackgrounds;
     SDL_Texture* loadOptional(sdl2::texture_ptr& tex, bool& bLoaded, const std::string& filename);
     std::unordered_map<std::string, SDL_Color> colors;
     std::array<SDL_Color, 6> houseGlow{};

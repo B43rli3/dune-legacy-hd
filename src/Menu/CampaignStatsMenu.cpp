@@ -41,6 +41,7 @@
 
 CampaignStatsMenu::CampaignStatsMenu(int level) : MenuBase()
 {
+    setHDBackdropName("campaign");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_campaign)
     calculateScore(level);
 
     Uint32 colorYou = SDL2RGB(getHouseRampColor(houseToPaletteIndex[pLocalHouse->getHouseID()] + 1));

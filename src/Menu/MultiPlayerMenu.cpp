@@ -17,6 +17,7 @@
 #include <misc/FileSystem.h>
 
 MultiPlayerMenu::MultiPlayerMenu() : MenuBase() {
+    setHDBackdropName("multiplayer");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_multiplayer)
     // set up window
     SDL_Texture *pBackground = pGFXManager->getUIGraphic(UI_MenuBackground);
     setBackground(pBackground);

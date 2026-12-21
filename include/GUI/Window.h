@@ -266,10 +266,14 @@ public:
     /// HD look: the painted menu background is darkened so texts stay readable; menus with little on it (main menu) turn this off
     void setHDBackdropDimmed(bool bDimmed) { bHDBackdropDimmed = bDimmed; }
 
+    /// HD look: which painted menu background to use (hd/ui/menu/bg_<name>.jpg|png, see HDUI::getMenuBackground)
+    void setHDBackdropName(const std::string& name) { hdBackdropName = name; }
+
 protected:
     std::string hdTitle;                                            ///< title of the HD dialog
     std::vector<std::pair<std::string, SDL_FRect>> hdCaptions;      ///< extra texts of the HD dialog
     bool bHDBackdropDimmed = true;
+    std::string hdBackdropName;                                     ///< painted background of the menu, "" = the common one
     std::vector<SDL_FRect> hdFields;                                ///< fields on the HD backdrop
 
 

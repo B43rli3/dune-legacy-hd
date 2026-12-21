@@ -27,6 +27,7 @@
 #include <functional>
 
 ModMenu::ModMenu() : MenuBase(), selectedModIndex(-1) {
+    setHDBackdropName("main");     // HD look: painted background of this menu (Grafik, hd/ui/menu/bg_main)
     // Set up window
     SDL_Texture* pBackground = pGFXManager->getUIGraphic(UI_MenuBackground);
     setBackground(pBackground);
