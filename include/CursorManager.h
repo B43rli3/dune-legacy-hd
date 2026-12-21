@@ -34,6 +34,11 @@ public:
 
     /// shows the normal cursor in the size that fits the window (also used by the menus)
     static void showNormalCursor();
+    /// shows the current cursor again (and rebuilds the cursors if the window scale or look changed); used after window
+    /// events, because macOS sometimes replaces the game cursor with its own arrow
+    static void refreshCursor();
+    /// re-applies the cursor on window, focus and full screen events (call once after SDL_Init)
+    static void installEventWatch();
     /// frees all cursors; must be called before SDL_Quit()
     static void freeCursors();
 
