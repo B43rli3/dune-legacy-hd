@@ -103,7 +103,12 @@ OptionsMenu::OptionsMenu() : MenuBase()
 
     languageDropDownBox.setOnSelectionChange(std::bind(&OptionsMenu::onChangeOption, this, std::placeholders::_1));
     languageHBox.addWidget(&languageDropDownBox, 100);
-    languageHBox.addWidget(Spacer::create(), 190);
+    languageHBox.addWidget(Spacer::create(), 20);
+    // Shift queues orders, double click selects all units of a kind on the screen (off = as in the original)
+    modernControlsCheckbox.setText(_("Modern controls"));
+    modernControlsCheckbox.setChecked(settings.general.modernControls);
+    modernControlsCheckbox.setOnClick(std::bind(&OptionsMenu::onChangeOption, this, true));
+    languageHBox.addWidget(&modernControlsCheckbox, 170);
     languageHBox.addWidget(Spacer::create(), 0.5);
 
     mainVBox.addWidget(&languageHBox, 0.01);
@@ -342,6 +347,7 @@ void OptionsMenu::onChangeOption(bool bInteractive) {
     bChanged |= ((pPlayerData == nullptr) || (settings.ai.campaignAI != pPlayerData->getPlayerClass()));
     bChanged |= (settings.general.playIntro != introCheckbox.isChecked());
     bChanged |= (settings.general.showTutorialHints != showTutorialHintsCheckbox.isChecked());
+    bChanged |= (settings.general.modernControls != modernControlsCheckbox.isChecked());
     bChanged |= (settings.video.screenShake != screenShakeCheckbox.isChecked());
     bChanged |= (settings.video.effectStrength != effectStrengthDropDownBox.getSelectedEntryIntData());
     bChanged |= (settings.video.lightMood != getSelectedLightMood());
@@ -392,6 +398,7 @@ void OptionsMenu::onOptionsOK() {
     settings.general.language = languageFilename.substr(languageFilename.size()-5,2);
     settings.general.playIntro = introCheckbox.isChecked();
     settings.general.showTutorialHints = showTutorialHintsCheckbox.isChecked();
+    settings.general.modernControls = modernControlsCheckbox.isChecked();
     settings.video.screenShake = screenShakeCheckbox.isChecked();
     if(effectStrengthDropDownBox.getSelectedEntryIntData() >= 0) {
         settings.video.effectStrength = effectStrengthDropDownBox.getSelectedEntryIntData();
@@ -488,6 +495,7 @@ void OptionsMenu::saveConfiguration2File() {
 
     myINIFile.setBoolValue("General","Play Intro",settings.general.playIntro);
     myINIFile.setBoolValue("General","Show Tutorial Hints",settings.general.showTutorialHints);
+    myINIFile.setBoolValue("General","Modern Controls",settings.general.modernControls);
     myINIFile.setBoolValue("Video","Screen Shake",settings.video.screenShake);
     myINIFile.setIntValue("Video","Effect Strength",settings.video.effectStrength);
     myINIFile.setStringValue("Video","Light Mood",settings.video.lightMood);

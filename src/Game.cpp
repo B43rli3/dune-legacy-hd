@@ -1904,6 +1904,7 @@ void Game::drawWorld()
             pStructure->drawGatheringPointLine();
         }
     }
+    drawQueuedOrders();
 
     /* draw selection rectangles */
     currentGameMap->for_each(x1, y1, x2, y2,
@@ -2314,6 +2315,9 @@ void Game::doInput()
                                     if (mouse->x < sideBarPos.x && mouse->y >= topBarPos.h) {
                                         // it isn't on the gamebar
 
+                                        // modern controls: a double click selects all units of that kind (at the release)
+                                        bDoubleClickSelect = settings.general.modernControls && (mouse->clicks >= 2);
+
                                         if(!selectionMode) {
                                             // if we have started the selection rectangle
                                             // the starting point of the selection rectangele
@@ -2399,6 +2403,16 @@ void Game::doInput()
                                                         screenborder->screen2worldX(finalMouseX),
                                                         screenborder->screen2worldY(finalMouseY),
                                                         SDL_GetModState() & SDL_KMOD_SHIFT);
+
+                        if(bDoubleClickSelect) {
+                            bDoubleClickSelect = false;
+                            if(selectedList.size() == 1) {
+                                const ObjectBase* pClicked = objectManager.getObject(*selectedList.begin());
+                                if((pClicked != nullptr) && pClicked->isAUnit() && (pClicked->getOwner() == pLocalHouse)) {
+                                    selectSameKindOnScreen(pClicked->getItemID());
+                                }
+                            }
+                        }
 
                         if(selectedList.size() == 1) {
                             ObjectBase* pObject = objectManager.getObject( *selectedList.begin());
@@ -3054,6 +3068,24 @@ void Game::renderFrame() {
 void Game::processInput() {
     // Process all input through doInput() which handles both menu and game input
     doInput();
+    if(testQueue && (gameCycleCount >= 100)) {
+        // automated test: the first own ground unit walks a square by three queued orders
+        testQueue = false;
+        settings.general.modernControls = true;
+        for(UnitBase* pUnit : unitList) {
+            if((pUnit->getOwner() == pLocalHouse) && pUnit->isAGroundUnit() && pUnit->isRespondable() && (pUnit->getItemID() != Unit_Harvester)) {
+                const Coord start = pUnit->getLocation();
+                bForceQueueing = true;
+                for(const Coord& step : { Coord(4, 0), Coord(4, 4), Coord(0, 4), Coord(0, 0) }) {
+                    queueOrIssueOrder(pUnit, QueuedOrderKind::Move, start.x + step.x, start.y + step.y);
+                }
+                bForceQueueing = false;
+                SDL_Log("Queue test: unit %u at %d,%d gets 4 orders at cycle %u", pUnit->getObjectID(), start.x, start.y, gameCycleCount);
+                break;
+            }
+        }
+    }
+    updateQueuedOrders();
     
     // Handle menu state changes after input processing
     if(pInGameMenu != nullptr) {
@@ -3906,6 +3938,7 @@ void Game::selectAll(const std::set<Uint32>& aList)
 }
 
 void Game::setAttackModeOfSelection(ATTACKMODE newAttackMode) {
+    clearQueuedOrdersOfSelection();
     UnitBase* pLastUnit = nullptr;
     for(Uint32 objectID : selectedList) {
         UnitBase* pUnit = dynamic_cast<UnitBase*>(objectManager.getObject(objectID));
@@ -4480,6 +4513,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
         } break;
 
         case SDLK_H: {
+            clearQueuedOrdersOfSelection();
             for(Uint32 objectID : selectedList) {
                 ObjectBase* pObject = objectManager.getObject(objectID);
                 if(pObject->getItemID() == Unit_Harvester) {
@@ -4490,6 +4524,7 @@ void Game::handleKeyInput(SDL_KeyboardEvent& keyboardEvent) {
 
 
         case SDLK_R: {
+            clearQueuedOrdersOfSelection();
             for(Uint32 objectID : selectedList) {
                 ObjectBase* pObject = objectManager.getObject(objectID);
                 if(pObject->isAStructure()) {
@@ -4663,7 +4698,7 @@ bool Game::handleSelectedObjectsAttackClick(int xPos, int yPos) {
         House* pOwner = pObject->getOwner();
         if(pObject->isAUnit() && (pOwner == pLocalHouse) && pObject->isRespondable()) {
             pResponder = static_cast<UnitBase*>(pObject);
-            pResponder->handleAttackClick(xPos,yPos);
+            queueOrIssueOrder(pResponder, QueuedOrderKind::Attack, xPos, yPos);
         } else if((pObject->getItemID() == Structure_Palace) && ((pOwner->getHouseID() == HOUSE_HARKONNEN) || (pOwner->getHouseID() == HOUSE_SARDAUKAR))) {
             Palace* pPalace = static_cast<Palace*>(pObject);
             if(pPalace->isSpecialWeaponReady()) {
@@ -4688,7 +4723,7 @@ bool Game::handleSelectedObjectsMoveClick(int xPos, int yPos) {
         ObjectBase* pObject = objectManager.getObject(objectID);
         if (pObject->isAUnit() && (pObject->getOwner() == pLocalHouse) && pObject->isRespondable()) {
             pResponder = static_cast<UnitBase*>(pObject);
-            pResponder->handleMoveClick(xPos,yPos);
+            queueOrIssueOrder(pResponder, QueuedOrderKind::Move, xPos, yPos);
         }
     }
 
@@ -4720,6 +4755,7 @@ bool Game::handleSelectedObjectsRequestCarryallDropClick(int xPos, int yPos) {
         ObjectBase* pObject = objectManager.getObject(objectID);
         if (pObject->isAGroundUnit() && (pObject->getOwner() == pLocalHouse) && pObject->isRespondable()) {
             pResponder = static_cast<UnitBase*>(pObject);
+            unitOrderQueues.erase(objectID);
             pResponder->handleRequestCarryallDropClick(xPos,yPos);
         }
     }
@@ -4750,6 +4786,7 @@ bool Game::handleSelectedObjectsCaptureClick(int xPos, int yPos) {
             ObjectBase* pObject = objectManager.getObject(objectID);
             if (pObject->isInfantry() && (pObject->getOwner() == pLocalHouse) && pObject->isRespondable()) {
                 pResponder = static_cast<InfantryBase*>(pObject);
+                unitOrderQueues.erase(objectID);
                 pResponder->handleCaptureClick(xPos,yPos);
             }
         }
@@ -4773,7 +4810,11 @@ bool Game::handleSelectedObjectsActionClick(int xPos, int yPos) {
     for(Uint32 objectID : selectedList) {
         ObjectBase* pObject = objectManager.getObject(objectID);
         if(pObject->getOwner() == pLocalHouse && pObject->isRespondable()) {
-            pObject->handleActionClick(xPos, yPos);
+            if(pObject->isAUnit()) {
+                queueOrIssueOrder(static_cast<UnitBase*>(pObject), QueuedOrderKind::Action, xPos, yPos);
+            } else {
+                pObject->handleActionClick(xPos, yPos);
+            }
 
             //if this object obey the command
             if((pResponder == nullptr) && pObject->isRespondable())
@@ -4980,4 +5021,171 @@ void Game::dumpCombatStats() {
     combatStats.launcherRocketsKillOrni = 0;
     combatStats.launcherRocketsExpired = 0;
     SDL_Log("[Combat Stats] ================================================================================");
+}
+
+bool Game::isQueueingOrders() const {
+    return settings.general.modernControls && (bForceQueueing || ((SDL_GetModState() & SDL_KMOD_SHIFT) != 0)) && !bReplay;
+}
+
+bool Game::queueOrIssueOrder(UnitBase* pUnit, QueuedOrderKind kind, int xPos, int yPos) {
+    const auto issue = [&]() {
+        switch(kind) {
+            case QueuedOrderKind::Move:     pUnit->handleMoveClick(xPos, yPos);     break;
+            case QueuedOrderKind::Attack:   pUnit->handleAttackClick(xPos, yPos);   break;
+            case QueuedOrderKind::Action:
+            default:                        pUnit->handleActionClick(xPos, yPos);   break;
+        }
+    };
+
+    if(!isQueueingOrders()) {
+        // an order without Shift replaces everything that was queued
+        unitOrderQueues.erase(pUnit->getObjectID());
+        issue();
+        return true;
+    }
+
+    UnitOrderQueue& queue = unitOrderQueues[pUnit->getObjectID()];
+    const bool busy = queue.waiting || !queue.orders.empty() || pUnit->wasForced() || pUnit->isMoving();
+    if(busy) {
+        if(!queue.current.isValid()) {
+            queue.current = pUnit->getDestination();
+        }
+        queue.orders.push_back({ kind, Coord(xPos, yPos) });
+    } else {
+        issue();
+        queue.issuedCycle = gameCycleCount;
+        queue.waiting = true;
+        queue.lastLocation = pUnit->getLocation();
+        queue.stillSince = gameCycleCount;
+        queue.current = Coord(xPos, yPos);
+    }
+    return true;
+}
+
+void Game::clearQueuedOrdersOfSelection() {
+    for(Uint32 objectID : selectedList) {
+        unitOrderQueues.erase(objectID);
+    }
+}
+
+void Game::updateQueuedOrders() {
+    if(unitOrderQueues.empty()) {
+        return;
+    }
+    if(!settings.general.modernControls || bReplay || bPause) {
+        if(!settings.general.modernControls || bReplay) {
+            unitOrderQueues.clear();
+        }
+        return;
+    }
+
+    const Uint32 ORDER_DELAY = MILLI2CYCLES(1000);  // a sent order reaches every computer within this time
+    const Uint32 STUCK_TIME = MILLI2CYCLES(3000);   // a unit that stands this long without its order being done gave up
+
+    for(auto it = unitOrderQueues.begin(); it != unitOrderQueues.end();) {
+        UnitBase* pUnit = dynamic_cast<UnitBase*>(objectManager.getObject(it->first));
+        UnitOrderQueue& queue = it->second;
+        if((pUnit == nullptr) || (pUnit->getOwner() != pLocalHouse) || !pUnit->isActive()) {
+            it = unitOrderQueues.erase(it);
+            continue;
+        }
+
+        if(pUnit->isMoving() || (pUnit->getLocation() != queue.lastLocation)) {
+            queue.lastLocation = pUnit->getLocation();
+            queue.stillSince = gameCycleCount;
+        }
+
+        if(queue.waiting) {
+            if(gameCycleCount - queue.issuedCycle < ORDER_DELAY) {
+                ++it;
+                continue;
+            }
+            queue.waiting = false;
+        }
+
+        const bool arrived = !pUnit->wasForced() || (!pUnit->isMoving() && (gameCycleCount - queue.stillSince >= STUCK_TIME));
+        if(!arrived) {
+            ++it;
+            continue;
+        }
+
+        if(queue.orders.empty()) {
+            it = unitOrderQueues.erase(it);
+            continue;
+        }
+
+        const QueuedOrder order = queue.orders.front();
+        queue.orders.pop_front();
+        SDL_Log("Queued order: unit %u at %d,%d goes on to %d,%d at cycle %u", it->first, pUnit->getLocation().x, pUnit->getLocation().y, order.pos.x, order.pos.y, gameCycleCount);
+        if(pUnit->isRespondable()) {
+            switch(order.kind) {
+                case QueuedOrderKind::Move:     pUnit->handleMoveClick(order.pos.x, order.pos.y);     break;
+                case QueuedOrderKind::Attack:   pUnit->handleAttackClick(order.pos.x, order.pos.y);   break;
+                case QueuedOrderKind::Action:
+                default:                        pUnit->handleActionClick(order.pos.x, order.pos.y);   break;
+            }
+        }
+        queue.issuedCycle = gameCycleCount;
+        queue.waiting = true;
+        queue.stillSince = gameCycleCount;
+        queue.current = order.pos;
+        ++it;
+    }
+}
+
+void Game::drawQueuedOrders() {
+    if(unitOrderQueues.empty()) {
+        return;
+    }
+    for(Uint32 objectID : selectedList) {
+        const auto it = unitOrderQueues.find(objectID);
+        const ObjectBase* pUnit = objectManager.getObject(objectID);
+        if((it == unitOrderQueues.end()) || (pUnit == nullptr) || it->second.orders.empty()) {
+            continue;
+        }
+        const Coord center = pUnit->getCenterPoint();
+        int lastX = screenborder->world2screenX(center.x);
+        int lastY = screenborder->world2screenY(center.y);
+        std::vector<Coord> points;
+        if(it->second.current.isValid()) {
+            points.push_back(it->second.current);
+        }
+        for(const QueuedOrder& order : it->second.orders) {
+            points.push_back(order.pos);
+        }
+        for(size_t i = 0; i < points.size(); i++) {
+            const Coord world = points[i] * TILESIZE + Coord(TILESIZE/2, TILESIZE/2);
+            const int x = screenborder->world2screenX(world.x);
+            const int y = screenborder->world2screenY(world.y);
+            renderDrawLine(renderer, lastX, lastY, x, y, COLOR_HALF_TRANSPARENT);
+            const int r = 2 + currentZoomlevel;
+            const SDL_FRect dot = { static_cast<float>(x - r), static_cast<float>(y - r), static_cast<float>(2*r + 1), static_cast<float>(2*r + 1) };
+            SDL_SetRenderDrawColor(renderer, 255, 255, 255, (i == 0) ? 110 : 200);
+            SDL_RenderFillRect(renderer, &dot);
+            lastX = x;
+            lastY = y;
+        }
+    }
+}
+
+void Game::selectSameKindOnScreen(Uint32 itemID) {
+    std::set<Uint32> sameKind;
+    for(UnitBase* pUnit : unitList) {
+        if((pUnit->getOwner() == pLocalHouse) && (pUnit->getItemID() == itemID) && pUnit->isRespondable() && pUnit->isVisible(pLocalHouse->getTeamID())) {
+            const Coord center = pUnit->getCenterPoint();
+            if(screenborder->isInsideScreen(center, Coord(TILESIZE, TILESIZE))) {
+                sameKind.insert(pUnit->getObjectID());
+            }
+        }
+    }
+    if(sameKind.size() <= 1) {
+        return;
+    }
+    unselectAll(selectedList);
+    selectedList.clear();
+    for(Uint32 objectID : sameKind) {
+        objectManager.getObject(objectID)->setSelected(true);
+        selectedList.insert(objectID);
+    }
+    selectionChanged();
 }

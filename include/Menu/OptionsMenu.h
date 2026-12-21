@@ -77,6 +77,7 @@ private:
 
     HBox        languageHBox;
     DropDownBox languageDropDownBox;
+    Checkbox    modernControlsCheckbox;
     HBox        generalHBox;
     DropDownBox aiDropDownBox;
     Checkbox    introCheckbox;
