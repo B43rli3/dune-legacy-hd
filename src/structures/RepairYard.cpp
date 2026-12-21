@@ -64,7 +64,9 @@ void RepairYard::init() {
 RepairYard::~RepairYard() {
     if(repairingAUnit) {
         unBook();
-        repairUnit.getUnitPointer()->destroy();
+        if(UnitBase* pRepairUnit = repairUnit.getUnitPointer()) {
+            pRepairUnit->destroy();
+        }
     }
 }
 
@@ -92,7 +94,12 @@ void RepairYard::deployRepairUnit(Carryall* pCarryall) {
     lastAnimFrame = 3;
 
     UnitBase* pRepairUnit = repairUnit.getUnitPointer();
-    if(pCarryall != nullptr) {
+    if(pRepairUnit == nullptr) {
+        // no unit inside anymore (e.g. it was already deployed before the booked carryall arrived)
+        if(pCarryall != nullptr) {
+            pCarryall->setTarget(nullptr);
+        }
+    } else if(pCarryall != nullptr) {
         pCarryall->giveCargo(pRepairUnit);
         pCarryall->setTarget(nullptr);
         pCarryall->setDestination(pRepairUnit->getGuardPoint());
@@ -108,7 +115,7 @@ void RepairYard::deployRepairUnit(Carryall* pCarryall) {
 
     repairUnit.pointTo(NONE_ID);
 
-    if(getOwner() == pLocalHouse) {
+    if((pRepairUnit != nullptr) && (getOwner() == pLocalHouse)) {
         soundPlayer->playVoice(VehicleRepaired,getOwner()->getHouseID());
     }
 }
@@ -130,6 +137,16 @@ void RepairYard::updateStructureSpecificStuff() {
 
     if (repairingAUnit == true) {
         GroundUnit* pRepairUnit = static_cast<GroundUnit*>(repairUnit.getUnitPointer());
+
+        if (pRepairUnit == nullptr) {
+            // the unit inside does not exist anymore: the repair yard is free again
+            unBook();
+            repairingAUnit = false;
+            repairUnit.pointTo(NONE_ID);
+            firstAnimFrame = 2;
+            lastAnimFrame = 3;
+            return;
+        }
 
         if (pRepairUnit->getHealth() * 100 / pRepairUnit->getMaxHealth() < 100) {
             if (owner->takeCredits(UNIT_REPAIRCOST) > 0) {

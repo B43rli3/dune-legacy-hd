@@ -80,6 +80,8 @@ std::mutex Game::performanceLogMutex;
 #include <structures/Palace.h>
 #include <structures/TurretBase.h>
 #include <units/Harvester.h>
+#include <structures/Refinery.h>
+#include <structures/RepairYard.h>
 #include <units/MCV.h>
 #include <units/Devastator.h>
 #include <units/InfantryBase.h>
@@ -3091,6 +3093,81 @@ void Game::processInput() {
             }
         }
         SDL_Log("AI damage test: %d AI units hit with a vanished target at cycle %u", hits, gameCycleCount);
+    }
+    if((testStaleObjects == 1) && (gameCycleCount >= 100)) {
+        // automated test, stage 1: a repair yard and a refinery think a unit is inside that does not exist anymore,
+        // and a refinery without harvester is asked to hand one out (the old code crashed in all three cases)
+        testStaleObjects = 2;
+        RepairYard* pRepairYard = nullptr;
+        std::vector<Refinery*> refineries;
+        for(StructureBase* pStructure : structureList) {
+            if(pStructure->getOwner() != pLocalHouse) {
+                continue;
+            }
+            if((pStructure->getItemID() == Structure_RepairYard) && (pRepairYard == nullptr)) {
+                pRepairYard = static_cast<RepairYard*>(pStructure);
+            } else if(pStructure->getItemID() == Structure_Refinery) {
+                refineries.push_back(static_cast<Refinery*>(pStructure));
+            }
+        }
+        std::vector<UnitBase*> ownGroundUnits;
+        Harvester* pHarvester = nullptr;
+        for(UnitBase* pUnit : unitList) {
+            if((pUnit->getOwner() != pLocalHouse) || !pUnit->isAGroundUnit() || !pUnit->isRespondable()) {
+                continue;
+            }
+            if((pUnit->getItemID() == Unit_Harvester) && (pHarvester == nullptr)) {
+                pHarvester = static_cast<Harvester*>(pUnit);
+            } else if(pUnit->getItemID() != Unit_Harvester) {
+                ownGroundUnits.push_back(pUnit);
+            }
+        }
+        int cases = 0;
+        if((pRepairYard != nullptr) && !ownGroundUnits.empty()) {
+            UnitBase* pGone = ownGroundUnits.back();
+            ownGroundUnits.pop_back();
+            pRepairYard->book();
+            pRepairYard->assignUnit(ObjectPointer(pGone->getObjectID()));
+            pGone->destroy();
+            cases++;
+        }
+        if(!refineries.empty() && (pHarvester != nullptr)) {
+            refineries.front()->assignHarvester(pHarvester);
+            pHarvester->destroy();
+            cases++;
+        }
+        if(refineries.size() >= 2) {
+            refineries.back()->book();
+            refineries.back()->deployHarvester(nullptr);
+            cases++;
+        }
+        SDL_Log("Stale object test, stage 1: %d cases at cycle %u", cases, gameCycleCount);
+    } else if((testStaleObjects == 2) && (gameCycleCount >= 200)) {
+        // stage 2: a unit drives to the repair yard, the yard is destroyed and the unit gets a new order in the same game cycle
+        // (UnitBase::setTarget looked at the yard that was already gone)
+        testStaleObjects = 0;
+        RepairYard* pRepairYard = nullptr;
+        for(StructureBase* pStructure : structureList) {
+            if((pStructure->getOwner() == pLocalHouse) && (pStructure->getItemID() == Structure_RepairYard)) {
+                pRepairYard = static_cast<RepairYard*>(pStructure);
+                break;
+            }
+        }
+        UnitBase* pDriver = nullptr;
+        for(UnitBase* pUnit : unitList) {
+            if((pUnit->getOwner() == pLocalHouse) && pUnit->isAGroundUnit() && pUnit->isRespondable() && (pUnit->getItemID() != Unit_Harvester)) {
+                pDriver = pUnit;
+                break;
+            }
+        }
+        if((pRepairYard != nullptr) && (pDriver != nullptr)) {
+            pDriver->doMove2Object(pRepairYard);
+            pRepairYard->destroy();
+            pDriver->doMove2Pos(pDriver->getLocation(), false);
+            SDL_Log("Stale object test, stage 2: unit %u got a new order after its repair yard was destroyed at cycle %u", pDriver->getObjectID(), gameCycleCount);
+        } else {
+            SDL_Log("Stale object test, stage 2: no repair yard or ground unit of the local player on this map");
+        }
     }
     if(testQueue && (gameCycleCount >= 100)) {
         // automated test: the first own ground unit walks a square by three queued orders

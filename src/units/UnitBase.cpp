@@ -1382,7 +1382,8 @@ bool UnitBase::isInWeaponRange(const ObjectBase* object) const {
         return false;
     }
 
-    Coord targetLocation = target.getObjPointer()->getClosestPoint(location);
+    // every caller passes target.getObjPointer(): measure to the object that was passed in, it is never nullptr here
+    Coord targetLocation = object->getClosestPoint(location);
 
     return (blockDistance(location, targetLocation) <= getWeaponRange());
 }
@@ -1527,9 +1528,16 @@ void UnitBase::setTarget(const ObjectBase* newTarget) {
     bFollow = false;
     targetAngle = INVALID;
 
-    if(goingToRepairYard && target && (target.getObjPointer()->getItemID() == Structure_RepairYard)) {
-        static_cast<RepairYard*>(target.getObjPointer())->unBook();
-        goingToRepairYard = false;
+    if(goingToRepairYard && target) {
+        // the stored ID can belong to a repair yard that was destroyed earlier in this game cycle
+        // (e.g. this unit is destroyed or gets a new order before its own update noticed it): nothing to unbook then
+        ObjectBase* pOldTarget = target.getObjPointer();
+        if(pOldTarget == nullptr) {
+            goingToRepairYard = false;
+        } else if(pOldTarget->getItemID() == Structure_RepairYard) {
+            static_cast<RepairYard*>(pOldTarget)->unBook();
+            goingToRepairYard = false;
+        }
     }
 
     ObjectBase::setTarget(newTarget);
