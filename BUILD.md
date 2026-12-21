@@ -235,6 +235,7 @@ cmake --build build --config Release
 Packages of the HD version that run without any developer tools, made from a finished release build:
 
 ```bash
+python tools/package/package.py windows --release --msys C:/msys64             # clean release build + zip, reproducible
 python tools/package/package.py windows --build build-win --msys C:/msys64   # zip with all DLLs
 python3 tools/package/package.py mac --build build                           # zip with the app and all libraries
 ```
