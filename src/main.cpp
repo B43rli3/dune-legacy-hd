@@ -276,6 +276,7 @@ void setVideoMode(SDL_DisplayID displayIndex)
     if(!fullscreenWatchAdded) {
         fullscreenWatchAdded = SDL_AddEventWatch(fullscreenEventWatch, nullptr);
     }
+    CursorManager::installEventWatch();
     // SDL2 sent text input events (chat, player name) without asking; SDL3 needs it switched on per window
     SDL_StartTextInput(window);
 

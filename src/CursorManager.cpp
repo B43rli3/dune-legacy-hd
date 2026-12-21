@@ -291,11 +291,82 @@ CursorCache& getCursorCache() {
     if(newCache.capture == nullptr) newCache.capture = createCenteredCursor(UI_CursorCapture_Zoomlevel0, scale);
     if(newCache.carryallDrop == nullptr) newCache.carryallDrop = createCenteredCursor(UI_CursorCarryallDrop_Zoomlevel0, scale);
 
+    // switch to the matching new cursor before the old ones are destroyed: SDL falls back to the system arrow when the
+    // current cursor is destroyed, and nobody sets it again in the menus
+    if(SDL_Cursor* pCurrent = SDL_GetCursor()) {
+        SDL_Cursor* pReplacement = nullptr;
+        if(pCurrent == cursorCache.normal) pReplacement = newCache.normal;
+        else if(pCurrent == cursorCache.move) pReplacement = newCache.move;
+        else if(pCurrent == cursorCache.attack) pReplacement = newCache.attack;
+        else if(pCurrent == cursorCache.capture) pReplacement = newCache.capture;
+        else if(pCurrent == cursorCache.carryallDrop) pReplacement = newCache.carryallDrop;
+        if(pReplacement != nullptr) {
+            SDL_SetCursor(pReplacement);
+        }
+    }
+
     freeCursorCache(cursorCache);
     cursorCache = newCache;
     SDL_Log("Mouse cursor scale: %.2f (%s)", scale, hd ? "HD" : "classic");
     return cursorCache;
 }
+}
+
+namespace {
+/// Re-applies the game cursor after the window system may have replaced it with its own arrow (macOS does that after
+/// full screen switches, focus changes, Mission Control or the menu bar / Dock showing up in full screen)
+bool SDLCALL cursorEventWatch(void* /*userdata*/, SDL_Event* event) {
+    switch(event->type) {
+        case SDL_EVENT_WINDOW_SHOWN:
+        case SDL_EVENT_WINDOW_EXPOSED:
+        case SDL_EVENT_WINDOW_RESIZED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+        case SDL_EVENT_WINDOW_RESTORED:
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+            CursorManager::refreshCursor();
+            break;
+#ifdef __APPLE__
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            CursorManager::refreshCursor();
+            break;
+        case SDL_EVENT_MOUSE_MOTION: {
+            // macOS does not always honour the cursor of the window (e.g. after the menu bar slid in, or while a
+            // button is held): renew it now and then while the mouse moves
+            static Uint64 lastRefresh = 0;
+            const Uint64 now = SDL_GetTicks();
+            if(now - lastRefresh >= 250) {
+                lastRefresh = now;
+                CursorManager::refreshCursor();
+            }
+        } break;
+#endif
+        default:
+            break;
+    }
+    return true;
+}
+}
+
+void CursorManager::refreshCursor() {
+    // rebuild the cursors if the window moved to a display with another scale; the current one is swapped over
+    getCursorCache();
+    // SDL_SetCursor() with the current cursor does nothing; nullptr makes SDL show the current cursor again
+    // (on macOS this renews the cursor area of the window)
+    SDL_SetCursor(nullptr);
+}
+
+void CursorManager::installEventWatch() {
+    static bool added = false;
+    if(!added) {
+        added = SDL_AddEventWatch(cursorEventWatch, nullptr);
+    }
 }
 
 CursorManager::CursorManager() : initialized(false) {
@@ -318,6 +389,7 @@ void CursorManager::showNormalCursor() {
     if(SDL_Cursor* pCursor = getCursorCache().normal) {
         SDL_SetCursor(pCursor);
         SDL_ShowCursor();
+        SDL_SetCursor(nullptr);     // shows it again even if it was already the current cursor (e.g. on a new window)
     }
 }
 
@@ -326,6 +398,10 @@ void CursorManager::freeCursors() {
 }
 
 void CursorManager::cleanup() {
+    if(initialized) {
+        // back to the menus: no attack or move cursor left over from the game
+        showNormalCursor();
+    }
     initialized = false;
 }
 
