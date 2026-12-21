@@ -128,6 +128,7 @@ inline std::string demangleSymbol(const char* symbolname) {
 #endif
 
 void setVideoMode(SDL_DisplayID displayIndex);
+static bool SDLCALL fullscreenEventWatch(void* userdata, SDL_Event* event);
 void realign_buttons();
 
 static void printUsage() {
@@ -198,6 +199,11 @@ void setVideoMode(SDL_DisplayID displayIndex)
         // borderless fullscreen on the desktop resolution (SDL2: SDL_WINDOW_FULLSCREEN_DESKTOP)
         videoFlags |= SDL_WINDOW_FULLSCREEN;
     }
+#ifdef __APPLE__
+    // macOS only offers the green full screen button (and View > Enter Full Screen, Ctrl+Cmd+F) for resizable
+    // windows; the game follows any window size (updateScreenTexture(), logical presentation)
+    videoFlags |= SDL_WINDOW_RESIZABLE;
+#endif
 
     SDL_DisplayMode closestDisplayMode;
 
@@ -258,6 +264,13 @@ void setVideoMode(SDL_DisplayID displayIndex)
         exit(EXIT_FAILURE);
     }
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex));
+#ifdef __APPLE__
+    SDL_SetWindowMinimumSize(window, 640, 480);
+#endif
+    static bool fullscreenWatchAdded = false;
+    if(!fullscreenWatchAdded) {
+        fullscreenWatchAdded = SDL_AddEventWatch(fullscreenEventWatch, nullptr);
+    }
     // SDL2 sent text input events (chat, player name) without asking; SDL3 needs it switched on per window
     SDL_StartTextInput(window);
 
@@ -288,6 +301,32 @@ void setVideoMode(SDL_DisplayID displayIndex)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_ShowCursor();
 
+}
+
+/// keeps the full screen state for the next start (Alt+Return, and on the Mac also the green window button)
+static void rememberFullscreenSetting(bool fullscreen)
+{
+    if(settings.video.fullscreen == fullscreen) {
+        return;
+    }
+    settings.video.fullscreen = fullscreen;
+    const std::string configfilepath = getConfigFilepath();
+    INIFile myINIFile(configfilepath);
+    myINIFile.setBoolValue("Video", "Fullscreen", fullscreen);
+    if(!myINIFile.saveChangesTo(configfilepath)) {
+        SDL_Log("Warning: Cannot save the full screen setting to '%s'", configfilepath.c_str());
+    }
+}
+
+/// the green button and Ctrl+Cmd+F change full screen without the game noticing: watch the window events
+static bool SDLCALL fullscreenEventWatch(void* /*userdata*/, SDL_Event* event)
+{
+    if(event->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN) {
+        rememberFullscreenSetting(true);
+    } else if(event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+        rememberFullscreenSetting(false);
+    }
+    return true;
 }
 
 void toogleFullscreen()
@@ -1104,7 +1143,8 @@ int main(int argc, char *argv[]) {
 
                 // Force OpenGL rendering on macOS
                 SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "1");
-                SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+                // "1": the green button of the window gives full screen; "0" made it only zoom the window
+                SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");
                 SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
                 // VSync disabled by default - controlled via renderer flags in setVideoMode()
                 SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");

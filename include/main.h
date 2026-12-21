@@ -22,6 +22,13 @@
 
 #include <string>
 
+/// Alt+Return toggles full screen; on the Mac also Cmd+Return (macOS itself adds Ctrl+Cmd+F and the green button)
+#ifdef __APPLE__
+constexpr SDL_Keymod FULLSCREEN_KEY_MODS = SDL_KMOD_ALT | SDL_KMOD_GUI;
+#else
+constexpr SDL_Keymod FULLSCREEN_KEY_MODS = SDL_KMOD_ALT;
+#endif
+
 
 /**
     Return an appropriate factor between logical and physical resolution.

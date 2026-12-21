@@ -112,7 +112,7 @@ bool InGameMenu::handleKeyPress(SDL_KeyboardEvent& key) {
         } break;
 
         case SDLK_RETURN:
-            if(SDL_GetModState() & SDL_KMOD_ALT) {
+            if(SDL_GetModState() & FULLSCREEN_KEY_MODS) {
                 toogleFullscreen();
             }
             break;
