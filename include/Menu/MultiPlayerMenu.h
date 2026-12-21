@@ -38,7 +38,16 @@ public:
     */
     void onChildWindowClose(Window* pChildWindow) override;
 
+    void update() override;
+
+    /// Automated network test: --test-host=<map.ini> opens a LAN game on that map and starts it when a second
+    /// player has joined, --test-join=<host:port> joins it. Combine with --test-savegame to compare both players.
+    static std::string testHostMap;
+    static std::string testJoinAddress;
+
 private:
+    bool bTestStarted = false;
+
     void showDisconnectMessageBox(int cause);
 
     void onCreateLANGame();

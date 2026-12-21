@@ -2542,7 +2542,14 @@ void Game::setupView()
 }
 
 
+std::string Game::testSavegameEveryGame;
+int Game::testSavegameSeconds = 0;
+
 void Game::runMainLoop() {
+    if(testSavegameFile.empty() && !testSavegameEveryGame.empty()) {
+        testSavegameFile = testSavegameEveryGame;
+        testScreenshotCycle = gameCycleCount + MILLI2CYCLES(testSavegameSeconds * 1000);
+    }
     SDL_Log("Starting game...");
     initializeGameLoop();
 
@@ -3097,6 +3104,13 @@ void Game::updateGameState() {
     }
 
     gameCycleCount++;
+
+    if(!testSavegameFile.empty() && (gameCycleCount == testScreenshotCycle)) {
+        saveGame(testSavegameFile);
+        SDL_Log("Test savegame saved to '%s' at game cycle %u", testSavegameFile.c_str(), gameCycleCount);
+        testSavegameFile.clear();
+        quitGame();
+    }
     
     // Apply any pending budget changes (deterministic, cycle-based)
     applyPendingBudgetChanges();
