@@ -223,7 +223,8 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
     }
     // own structures that were hit a moment ago blink (twice per second, like the alert dot)
     const bool bBlinkOn = std::fmod(static_cast<float>(SDL_GetTicks() % 100000) / 1000.0f, 0.5f) < 0.25f;
-    const SDL_Color attackedColor = (HDUI::get() != nullptr) ? HDUI::get()->getColor("bad") : SDL_Color{ 229, 72, 58, 255 };
+    // a light warm white: stands out on every house color (red on the red Harkonnen blocks was hard to see, QS)
+    const SDL_Color attackedColor = { 255, 238, 205, 255 };
     for(int pass = 0; pass < 2; pass++) {
         // structures below, units on top
         for(const Mark& mark : marks) {
