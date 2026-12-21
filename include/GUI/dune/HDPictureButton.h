@@ -22,6 +22,7 @@
 #include <GUI/PictureLabel.h>
 #include <HDUI.h>
 #include <HDIcons.h>
+#include <sand.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -42,6 +43,9 @@ public:
     /// draw an HD icon instead of a text in the HD look
     void setHDIcon(HDIcon icon) { hdIcon = icon; }
 
+    /// draw a house card in the HD look: the painted crest (hud/crest_<house>) and the house name below it; -1 = off
+    void setHDCrest(int house) { hdCrest = house; }
+
     void draw(Point position) override {
         HDUI* pUI = HDUI::get();
         if(pUI == nullptr || !isVisible()) {
@@ -49,6 +53,9 @@ public:
             return;
         }
         const bool bDown = bToggleState || bPressed;
+        if(hdCrest >= 0 && drawHDCrest(*pUI, position, bDown)) {
+            return;
+        }
         const HDUI::Part part = !isEnabled() ? HDUI::ButtonDisabled : bDown ? HDUI::ButtonPressed : bHover ? HDUI::ButtonHover : HDUI::ButtonNormal;
         const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
                                  static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
@@ -95,9 +102,43 @@ public:
     }
 
 private:
+    /// house card: card frame, crest, house name in the title font with the house glow; false if there is no crest art
+    bool drawHDCrest(HDUI& ui, Point position, bool bDown) {
+        const std::string crest = "crest_" + HDUI::getHudHouseName(hdCrest);
+        if(ui.getHudArt(crest) == nullptr) {
+            return false;
+        }
+        const SDL_FRect rect = { static_cast<float>(position.x), static_cast<float>(position.y),
+                                 static_cast<float>(getSize().x), static_cast<float>(getSize().y) };
+        const float lift = bDown ? 1.0f : 0.0f;
+        // card: dark field, house glow on hover
+        SDL_Color glow = ui.getGlowColor(hdCrest);
+        glow.a = bHover ? 255 : 110;
+        ui.drawPart(HDUI::Field, rect, glow);
+        // crest: as large as the card allows above the name plate
+        const float nameH = 30.0f;
+        const float side = std::min(rect.w - 20.0f, rect.h - nameH - 18.0f);
+        const SDL_FRect crestRect = { rect.x + (rect.w - side) / 2.0f, rect.y + 8.0f + lift, side, side };
+        const Uint8 shade = bHover ? 255 : 225;
+        ui.drawHud(crest, crestRect, SDL_Color{ shade, shade, shade, 255 });
+        // name plate
+        const SDL_FRect plate = { rect.x + 12.0f, rect.y + rect.h - nameH - 6.0f + lift, rect.w - 24.0f, nameH };
+        ui.drawPart(HDUI::PlateSand, plate, SDL_Color{ 0, 0, 0, 0 });
+        SDL_Color nameGlow = ui.getGlowColor(hdCrest);
+        nameGlow.a = bHover ? 200 : 120;
+        const std::string name = getHouseNameByNumber(static_cast<HOUSETYPE>(hdCrest));
+        float sizePx = 20.0f;
+        while((sizePx > 11.0f) && (ui.getTextWidth(name, HDUI::Title, sizePx) > plate.w - 12.0f)) {
+            sizePx -= 0.5f;
+        }
+        ui.drawTitle(name, sizePx, plate, nameGlow);
+        return true;
+    }
+
     std::string hdLabel;
     int hdArrow = 0;
     HDIcon hdIcon = HDIcon::NUM;
+    int hdCrest = -1;
 };
 
 /**
