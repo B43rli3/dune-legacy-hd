@@ -103,6 +103,8 @@ public:
     void setObjectID(int newObjectID);
 
     virtual void setTarget(const ObjectBase* newTarget);
+    /// automated test (--test-ai-damage): a target that is already gone, as after a destruction in the same game cycle
+    void setTargetIDForTest(Uint32 objectID) { target.pointTo(objectID); }
     void setVisible(int teamID, bool status);
 
     /**

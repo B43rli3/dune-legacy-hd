@@ -3068,6 +3068,30 @@ void Game::renderFrame() {
 void Game::processInput() {
     // Process all input through doInput() which handles both menu and game input
     doInput();
+    if(testAIDamage && (gameCycleCount >= 100)) {
+        // automated test: every AI unit gets a target that no longer exists and is then hit by an enemy;
+        // the campaign AI looked at the target of the target and crashed (Mac playtest, main cc4808d)
+        testAIDamage = false;
+        int hits = 0;
+        std::vector<UnitBase*> units;
+        for(UnitBase* pListed : unitList) {
+            units.push_back(pListed);
+        }
+        for(UnitBase* pUnit : units) {
+            if((pUnit->getOwner() == pLocalHouse) || !pUnit->isRespondable() || !pUnit->isActive()) {
+                continue;
+            }
+            for(const UnitBase* pEnemy : units) {
+                if(pEnemy->getOwner()->getTeamID() != pUnit->getOwner()->getTeamID()) {
+                    pUnit->setTargetIDForTest(0x7FFFFFF0);
+                    pUnit->getOwner()->noteDamageLocation(pUnit, 1, pEnemy->getObjectID());
+                    hits++;
+                    break;
+                }
+            }
+        }
+        SDL_Log("AI damage test: %d AI units hit with a vanished target at cycle %u", hits, gameCycleCount);
+    }
     if(testQueue && (gameCycleCount >= 100)) {
         // automated test: the first own ground unit walks a square by three queued orders
         testQueue = false;
