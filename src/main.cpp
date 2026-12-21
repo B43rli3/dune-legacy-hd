@@ -652,7 +652,7 @@ void showMissingFilesMessageBox() {
     const int length = MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, nullptr, 0);
     std::wstring text(std::max(length, 1), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, instruction.c_str(), -1, text.data(), length);
-    MessageBoxW(nullptr, text.c_str(), L"Dune Legacy", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+    MessageBoxW(nullptr, text.c_str(), L"Dune Legacy", MB_OK | MB_ICONERROR | MB_SYSTEMMODAL | MB_SETFOREGROUND);   // MB_TOPMOST alone is not kept
 #else
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dune Legacy", instruction.c_str(), nullptr);
 #endif
