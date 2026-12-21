@@ -37,6 +37,11 @@ public:
         hdRadar.addPing(static_cast<float>(tileX), static_cast<float>(tileY), color);
     }
 
+    /// HD look: the mark of this structure blinks for a few seconds (it was hit)
+    void addAttacked(Uint32 objectID) {
+        hdRadar.addAttacked(objectID);
+    }
+
     /**
         Constructor
     */

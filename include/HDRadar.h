@@ -44,6 +44,9 @@ public:
         Uint32 color;       ///< dune color (RGBA as in Colors.h)
         bool bUnit;         ///< units are dots, structures are blocks
         int angle = -1;     ///< vehicles: direction 0..7 (0 = east, counter clockwise) drawn as an arrow head; -1 = dot
+        bool bSelected = false;     ///< selected by the local player: light outline
+        bool bAir = false;          ///< aircraft: a small shadow below and right of the arrow
+        bool bAttacked = false;     ///< own structure that was hit a moment ago: blinks
     };
 
     /**
@@ -80,6 +83,12 @@ public:
     /// a new alert close to a recent one (6 tiles, 4 seconds) is skipped so a battle does not flood the map
     void addPing(float tileX, float tileY, SDL_Color color);
 
+    /// remembers that the object was hit now (drawing only): its mark blinks for a few seconds, see isAttacked
+    void addAttacked(Uint32 objectID);
+
+    /// true while the object was hit during the last few seconds
+    bool isAttacked(Uint32 objectID) const;
+
     /// draws only the camera frame (also used while the radar shows its static animation)
     static void drawViewFrame(const SDL_FRect& rect);
 
@@ -107,6 +116,7 @@ private:
         SDL_Color color;
     };
     std::vector<Ping> pings;
+    std::vector<std::pair<Uint32, Uint64>> attacked;     ///< object id and time of the last hit
     int textureWidth = 0;
     int textureHeight = 0;
     std::vector<Uint8> pixels;

@@ -245,7 +245,11 @@ void RadarView::drawHD(const SDL_Rect& radarPosition, const RadarScaleInfo& scal
         if(pObject->isAUnit() && !pObject->isInfantry()) {
             angle = static_cast<UnitBase*>(pObject)->getAngle();
         }
-        hdMarks.push_back(HDRadar::Mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit(), angle });
+        HDRadar::Mark mark{ static_cast<float>(tileX), static_cast<float>(tileY), 1.0f, 1.0f, color, pObject->isAUnit(), angle };
+        mark.bSelected = pObject->isSelected() && (pObject->getOwner() == pLocalHouse);
+        mark.bAir = pObject->isAFlyingUnit();
+        mark.bAttacked = !pObject->isAUnit() && hdRadar.isAttacked(pObject->getObjectID());
+        hdMarks.push_back(mark);
         return (bRadar || debug) ? getColorByTerrainType(pTile->getType()) : COLOR_BLACK;
     };
 

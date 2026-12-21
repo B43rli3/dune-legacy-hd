@@ -26,6 +26,8 @@
 #include <Map.h>
 #include <ScreenBorder.h>
 #include <SoundPlayer.h>
+#include <HDUI.h>
+#include <GameInterface.h>
 
 #include <misc/draw_util.h>
 
@@ -343,6 +345,12 @@ bool Sandworm::sleepOrDie() {
 
 void Sandworm::setTarget(const ObjectBase* newTarget) {
     GroundUnit::setTarget(newTarget);
+
+    if((newTarget != nullptr) && (newTarget->getOwner() == pLocalHouse) && (HDUI::get() != nullptr) && (currentGame != nullptr)) {
+        // HD mini map: a sand colored alert ring where the worm hunts one of the local player's units (drawing only)
+        const Coord location = newTarget->getLocation();
+        currentGame->getGameInterface().getRadarView().addPing(location.x, location.y, HDUI::get()->getColor("warn"));
+    }
 
     if( (newTarget != nullptr) && (newTarget->getOwner() == pLocalHouse)
         && ((warningWormSignPlayedFlags & (1 << pLocalHouse->getHouseID())) == 0) ) {
