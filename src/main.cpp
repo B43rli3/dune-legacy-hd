@@ -631,9 +631,20 @@ void logOutputFunction(void *userdata, int category, SDL_LogPriority priority, c
 void showMissingFilesMessageBox() {
     SDL_ShowCursor();
 
-    // the packages explain in LIESMICH.txt / README.txt where the files go
+    // the packages explain in LIESMICH.txt / README.txt where the files go (see tools/package)
+#if defined(_WIN32)
     std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Wohin sie gehören, steht in LIESMICH.txt neben dunelegacy.exe.\n"
                               "The files of your own Dune II are missing. README.txt next to dunelegacy.exe explains where they go.\n\n";
+#elif defined(__APPLE__)
+    // on the Mac they must not go into the app (its signature), the last folder below is the one in the user's Library
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Lege sie in den Ordner ~/Library/Application Support/Dune Legacy/data, "
+                              "mehr dazu in LIESMICH.txt, die mit der App kam.\n"
+                              "The files of your own Dune II are missing. Put them into ~/Library/Application Support/Dune Legacy/data, "
+                              "README.txt that came with the app explains more.\n\n";
+#else
+    std::string instruction = "Die Dateien deines eigenen Dune II fehlen. Lege sie in einen der unten genannten Ordner.\n"
+                              "The files of your own Dune II are missing. Put them into one of the folders below.\n\n";
+#endif
     instruction += "Dune Legacy uses the data files from original Dune II. The following files are missing:\n";
 
     for(const std::string& missingFile : FileManager::getMissingFiles()) {
