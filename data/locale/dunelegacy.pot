@@ -3177,3 +3177,15 @@ msgstr ""
 #: include/GUI/dune/HDHotkeyHelp.h
 msgid "Zoom level"
 msgstr ""
+
+#: src/GameInterface.cpp
+msgid "MENTAT"
+msgstr ""
+
+#: src/GameInterface.cpp
+msgid "Ornithopter"
+msgstr ""
+
+#: src/GameInterface.cpp
+msgid "Select all ornithopters (Hotkey: O)"
+msgstr ""

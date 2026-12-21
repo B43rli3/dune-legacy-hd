@@ -24,7 +24,7 @@ msgstr "Verbessern"
 
 #: include/GUI/ObjectInterfaces/BuilderInterface.h:51
 msgid "Upgrade this structure (Hotkey: U)"
-msgstr "Diese Gebäude upgraden (Hotkey: U)"
+msgstr "Dieses Gebäude ausbauen (Hotkey: U)"
 
 #: include/GUI/ObjectInterfaces/DefaultStructureInterface.h:46
 msgid "Repair this structure (Hotkey: R)"
@@ -1850,7 +1850,7 @@ msgstr "Spieler hat noch Gebäude/Einheiten"
 
 #: src/MapEditor/MapSettingsWindow.cpp:221
 msgid "Tech Level"
-msgstr "Tech Level"
+msgstr "Techstufe"
 
 #: src/MapEditor/MapSettingsWindow.cpp:227
 msgid "Level 1:  Concrete, Windtrap, Refinery"
@@ -2051,7 +2051,7 @@ msgstr "Foot (Soldaten, Trooper)"
 
 #: src/MapEditor/TeamsWindow.cpp:141
 msgid "Wheeled (Trike, Raider, Quad)"
-msgstr "Wheeled (Trike, Raider, Quad)"
+msgstr "Radfahrzeuge (Trike, Raider, Quad)"
 
 #: src/MapEditor/TeamsWindow.cpp:142
 msgid "Tracked (Tank, Launcher, Siege Tank,...)"
@@ -2681,7 +2681,7 @@ msgstr "@DUNE.GER|205"
 
 #: src/sand.cpp:387
 msgid "Sonic/Devast./Devia."
-msgstr "Sonic/Devast./Devia."
+msgstr "Schall/Devast./Devia."
 
 #: src/sand.cpp:388
 msgid "@DUNE.ENG|199#Infantry"
@@ -3247,3 +3247,15 @@ msgstr "Zeit / FPS"
 #: include/GUI/dune/HDHotkeyHelp.h
 msgid "Zoom level"
 msgstr "Zoomstufe"
+
+#: src/GameInterface.cpp
+msgid "MENTAT"
+msgstr "MENTAT"
+
+#: src/GameInterface.cpp
+msgid "Ornithopter"
+msgstr "Ornithopter"
+
+#: src/GameInterface.cpp
+msgid "Select all ornithopters (Hotkey: O)"
+msgstr "Alle Ornithopter auswählen (Hotkey: O)"
