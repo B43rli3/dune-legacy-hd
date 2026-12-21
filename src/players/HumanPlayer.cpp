@@ -80,6 +80,9 @@ void HumanPlayer::onDamage(const ObjectBase* pObject, int damage, Uint32 damager
     if((getHouse() == pLocalHouse) && (pObject->getOwner() == getHouse()) && (HDUI::get() != nullptr) && (currentGame != nullptr)) {
         const Coord location = pObject->getLocation();
         currentGame->getGameInterface().getRadarView().addPing(location.x, location.y, HDUI::get()->getColor("bad"));
+        if(pObject->isAStructure()) {
+            currentGame->getGameInterface().getRadarView().addAttacked(pObject->getObjectID());
+        }
     }
 
     if((lastAttackNotificationCycle != INVALID_GAMECYCLE)

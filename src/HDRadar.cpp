@@ -26,6 +26,8 @@
 #include <cmath>
 
 namespace {
+    constexpr Uint64 ATTACKED_TIME = 3000;     ///< how long a hit structure blinks on the mini map (ms)
+
     constexpr int MAX_TEXTURE_SIZE = 256;
 
     void fillRect(float x, float y, float w, float h) {
@@ -215,9 +217,13 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
             continue;   // arrow heads get their own edge
         }
         const SDL_FRect r = markRect(mark);
-        const float e = mark.bUnit ? 0.75f : 0.5f;
-        addRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e, SDL_Color{ 0, 0, 0, 160 });
+        // selected: a light edge instead of the dark one (drawn below all fills, so the tiles of a structure join)
+        const float e = mark.bSelected ? 1.0f : (mark.bUnit ? 0.75f : 0.5f);
+        addRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e, mark.bSelected ? SDL_Color{ 255, 246, 220, 235 } : SDL_Color{ 0, 0, 0, 160 });
     }
+    // own structures that were hit a moment ago blink (twice per second, like the alert dot)
+    const bool bBlinkOn = std::fmod(static_cast<float>(SDL_GetTicks() % 100000) / 1000.0f, 0.5f) < 0.25f;
+    const SDL_Color attackedColor = (HDUI::get() != nullptr) ? HDUI::get()->getColor("bad") : SDL_Color{ 229, 72, 58, 255 };
     for(int pass = 0; pass < 2; pass++) {
         // structures below, units on top
         for(const Mark& mark : marks) {
@@ -241,11 +247,23 @@ void HDRadar::draw(const SDL_Rect& radarPosition, const RadarScaleInfo& scaleInf
                     vertices.push_back({ SDL_FPoint{ cx - dx * l * 0.4f - dy * l * 0.45f, cy - dy * l * 0.4f + dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } });
                     vertices.push_back({ SDL_FPoint{ cx - dx * l * 0.4f + dy * l * 0.45f, cy - dy * l * 0.4f - dx * l * 0.45f }, fc, SDL_FPoint{ 0.0f, 0.0f } });
                 };
-                arrow(1.6f, SDL_Color{ 0, 0, 0, 170 });
+                if(mark.bAir) {
+                    // aircraft: a soft shadow on the ground below and right of the arrow, so they read as flying
+                    const float off = std::clamp(s * 0.8f, 1.5f, 3.0f);
+                    const float sx = dx, sy = dy;
+                    const float ox = cx + off, oy = cy + off;
+                    const SDL_FColor shadow = { 0.0f, 0.0f, 0.0f, 0.45f };
+                    vertices.push_back({ SDL_FPoint{ ox + sx * len * 0.6f, oy + sy * len * 0.6f }, shadow, SDL_FPoint{ 0.0f, 0.0f } });
+                    vertices.push_back({ SDL_FPoint{ ox - sx * len * 0.4f - sy * len * 0.45f, oy - sy * len * 0.4f + sx * len * 0.45f }, shadow, SDL_FPoint{ 0.0f, 0.0f } });
+                    vertices.push_back({ SDL_FPoint{ ox - sx * len * 0.4f + sy * len * 0.45f, oy - sy * len * 0.4f - sx * len * 0.45f }, shadow, SDL_FPoint{ 0.0f, 0.0f } });
+                }
+                // selected: a light edge instead of the dark one
+                arrow(1.6f, mark.bSelected ? SDL_Color{ 255, 246, 220, 235 } : SDL_Color{ 0, 0, 0, 170 });
                 arrow(0.0f, SDL_Color{ c.r, c.g, c.b, 255 });
                 continue;
             }
-            addRect(r.x, r.y, r.w, r.h, SDL_Color{ c.r, c.g, c.b, 255 });
+            const SDL_Color fill = (mark.bAttacked && bBlinkOn) ? attackedColor : c;
+            addRect(r.x, r.y, r.w, r.h, SDL_Color{ fill.r, fill.g, fill.b, 255 });
             if(mark.bUnit) {
                 // light top edge: a hint of volume
                 addRect(r.x, r.y, r.w, std::max(0.5f, r.h * 0.35f), SDL_Color{ 255, 255, 255, 70 });
@@ -314,6 +332,28 @@ void HDRadar::addPing(float tileX, float tileY, SDL_Color color) {
     pings.push_back(Ping{ tileX, tileY, now, color });
 }
 
+void HDRadar::addAttacked(Uint32 objectID) {
+    const Uint64 now = SDL_GetTicks();
+    for(auto& entry : attacked) {
+        if(entry.first == objectID) {
+            entry.second = now;
+            return;
+        }
+    }
+    attacked.erase(std::remove_if(attacked.begin(), attacked.end(), [now](const auto& entry) { return now - entry.second > ATTACKED_TIME; }), attacked.end());
+    attacked.emplace_back(objectID, now);
+}
+
+bool HDRadar::isAttacked(Uint32 objectID) const {
+    const Uint64 now = SDL_GetTicks();
+    for(const auto& entry : attacked) {
+        if(entry.first == objectID) {
+            return now - entry.second <= ATTACKED_TIME;
+        }
+    }
+    return false;
+}
+
 void HDRadar::drawViewFrame(const SDL_FRect& rect) {
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
@@ -321,14 +361,14 @@ void HDRadar::drawViewFrame(const SDL_FRect& rect) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 140);
     frameRect(SDL_FRect{ rect.x - 1.0f, rect.y - 1.0f, rect.w + 2.0f, rect.h + 2.0f }, 1.0f);
 
-    // thin light frame
-    SDL_SetRenderDrawColor(renderer, 255, 244, 220, 170);
+    // thin brass frame (HUD variant A: the camera frame is a brass frame on the war table)
+    SDL_SetRenderDrawColor(renderer, 226, 186, 112, 210);
     frameRect(rect, 1.0f);
 
-    // brighter corner marks
+    // brighter polished brass corners
     const float len = std::clamp(std::min(rect.w, rect.h) * 0.3f, 2.0f, 7.0f);
     const float t = 1.5f;
-    SDL_SetRenderDrawColor(renderer, 255, 250, 235, 255);
+    SDL_SetRenderDrawColor(renderer, 255, 226, 160, 255);
     fillRect(rect.x, rect.y, len, t);                               fillRect(rect.x, rect.y, t, len);
     fillRect(rect.x + rect.w - len, rect.y, len, t);                fillRect(rect.x + rect.w - t, rect.y, t, len);
     fillRect(rect.x, rect.y + rect.h - t, len, t);                  fillRect(rect.x, rect.y + rect.h - len, t, len);
