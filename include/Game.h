@@ -890,6 +890,7 @@ public:
     /// 1 = --test-effects: show all explosions and a few rockets again and again; 2 = --test-muzzle: own units fire in 16 directions
     int         testEffects = 0;
     bool        testStorm = false;      ///< --test-storm: the sand storm blows all the time
+    bool        testSettings = false;   ///< --test-settings: the screenshot shows the in-game settings dialog
     bool        testDevil = false;      ///< --test-devil: a dust devil stands in the middle of the view
     Uint32      lastTestEffectsCycle = 0xFFFFFFFF;
 private:
