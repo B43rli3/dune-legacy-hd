@@ -134,8 +134,18 @@ int CutScene::draw()
         }
     }
 
-    if(scenes.empty() == true && !musicPlayer->isMusicPlaying()) {
-        quit();
+    if(scenes.empty() == true) {
+        // after the last picture only the music may still end; never wait for it longer than MAX_MUSIC_WAIT_MS
+        const Uint64 now = SDL_GetTicks();
+        if(scenesDoneTime == 0) {
+            scenesDoneTime = now;
+        }
+        if(!musicPlayer->isMusicPlaying()) {
+            quit();
+        } else if(now - scenesDoneTime > MAX_MUSIC_WAIT_MS) {
+            SDL_Log("Cut scene: music still playing %d s after the last scene, ending the cut scene", static_cast<int>(MAX_MUSIC_WAIT_MS / 1000));
+            quit();
+        }
     }
 
     return nextFrameTime;

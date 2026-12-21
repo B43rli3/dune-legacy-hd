@@ -45,7 +45,13 @@ HoldPictureVideoEvent::~HoldPictureVideoEvent() = default;
 
 int HoldPictureVideoEvent::draw()
 {
-    if(HDCutscene::draw(hdPicture)) {
+    // an HD still (not a frame of a WSA animation) may animate over the time it is held: frame = frame of this hold
+    HDCutsceneRef hd = hdPicture;
+    if(!hd.empty() && hd.numFrames <= 1) {
+        hd.frame = currentFrame;
+        hd.numFrames = numFrames2Hold;
+    }
+    if(HDCutscene::draw(hd)) {
         // HD picture drawn
     } else if(pTexture != nullptr) {
         SDL_Rect dest = calcAlignedDrawingRect(pTexture.get(), HAlign::Center, bCenterVertical ? VAlign::Center : VAlign::Top);

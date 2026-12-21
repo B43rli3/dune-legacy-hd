@@ -81,6 +81,8 @@ namespace {
         std::vector<LazyTexture> frames;
         std::vector<int> map;       ///< HD frame per classic frame (empty = spread evenly)
         bool bBlend = false;        ///< cross fade between neighboring HD frames (key frames)
+        bool bLoop = false;         ///< the frames run in a loop on their own clock instead of following the classic frames
+        float fps = 8.0f;           ///< speed of that loop
         bool bHasOverlayRect = false;
         SDL_FRect overlay{};        ///< where the frames go on the base picture
         float width = 0.0f;         ///< size of the picture (base or first frame), 0 = not known yet
@@ -162,7 +164,7 @@ namespace {
             try {
                 INIFile ini(pFileManager->openFile(dir + "clip.ini").get());
 
-                const std::string mapString = trim(ini.getStringValue("Clip", "Map", ""));
+                const std::string mapString = trim(ini.getStringValue(ini.hasSection("Clip") ? "Clip" : "Playback", "Map", ""));
                 for(const std::string& s : mapString.empty() ? std::vector<std::string>() : splitStringToStringVector(mapString, ",")) {
                     try {
                         clip.map.push_back(std::stoi(trim(s)));
@@ -170,7 +172,11 @@ namespace {
                         clip.map.push_back(0);
                     }
                 }
-                clip.bBlend = ini.getBoolValue("Clip", "Blend", false);
+                // [Playback] is accepted as another name of [Clip] (first Grafik deliveries used it)
+                const std::string clipSection = ini.hasSection("Clip") ? "Clip" : "Playback";
+                clip.bBlend = ini.getBoolValue(clipSection, "Blend", false);
+                clip.bLoop = ini.getBoolValue(clipSection, "Loop", false);
+                clip.fps = std::max(0.1f, ini.getFloatValue(clipSection, "FPS", 8.0f));
 
                 if(ini.hasSection("Overlay")) {
                     clip.bHasOverlayRect = true;
@@ -381,13 +387,23 @@ bool draw(const HDCutsceneRef& ref, Uint8 alpha, bool bWhiteBehind) {
     drawTex(clip.base.get(), whole, alpha, SDL_BLENDMODE_BLEND);
 
     if(!clip.frames.empty()) {
+        const int n = static_cast<int>(clip.frames.size());
         int index = 0;
+        int next = 0;
         float blend = 0.0f;
-        mapFrame(clip, ref, index, blend);
+        if(clip.bLoop) {
+            const float pos = static_cast<float>(now - clip.firstShown) * clip.fps / 1000.0f;
+            index = static_cast<int>(std::floor(pos)) % n;
+            next = (index + 1) % n;
+            blend = clip.bBlend ? (pos - std::floor(pos)) : 0.0f;
+        } else {
+            mapFrame(clip, ref, index, blend);
+            next = std::min(index + 1, n - 1);
+        }
         const SDL_FRect frameRect = clip.bHasOverlayRect ? clip.overlay : whole;
         drawTex(clip.frames[index].get(), frameRect, alpha, SDL_BLENDMODE_BLEND);
-        if(blend > 0.0f) {
-            drawTex(clip.frames[index + 1].get(), frameRect, static_cast<Uint8>(alpha * blend), SDL_BLENDMODE_BLEND);
+        if(blend > 0.0f && next != index) {
+            drawTex(clip.frames[next].get(), frameRect, static_cast<Uint8>(alpha * blend), SDL_BLENDMODE_BLEND);
         }
     }
 
